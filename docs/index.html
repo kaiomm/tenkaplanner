@@ -9,6 +9,11 @@
 <!-- Live character data + translations from TenkaAssist, so new characters show up automatically -->
 <script src="https://inittt.github.io/tenkaassist/js/common.js"></script>
 <script src="https://inittt.github.io/tenkaassist/js/characterJson.js"></script>
+<!-- TenkaAssist's common.js swaps in its own tab icon: take it out, ours follow -->
+<script>document.querySelectorAll('link[rel="icon"][href$="/images/icons/main.webp"]').forEach(l => l.remove());</script>
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="icon-512.png" sizes="512x512">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-view="harem">
