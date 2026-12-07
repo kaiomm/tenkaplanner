@@ -14,7 +14,7 @@ ALLOWED_ORIGINS = "https://kaiomm.github.io,http://localhost:8765"
 # where the page lives; password reset links point here
 SITE_URL = "https://kaiomm.github.io/TenkaPlanner/"
 # recovery emails are sent through this Gmail account (its app password is a secret: npx wrangler secret put SMTP_PASS)
-SMTP_USER = ""
+SMTP_USER = "tenkaplanner@gmail.com"
 MAIL_FROM_NAME = "TenkaPlanner"
 
 [[d1_databases]]
