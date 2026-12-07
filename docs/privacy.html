@@ -31,7 +31,8 @@
   <h2>1. Summary</h2>
   <ul>
     <li>You can use the app without an account. Your data then stays only in your browser.</li>
-    <li>Signing in with Google is optional and is used only to sync your app data between your own devices.</li>
+    <li>Signing in (with Google, or with a TenkaPlanner username and password) is optional and is used only to sync your
+    app data between your own devices.</li>
     <li>We do not sell, rent or share your data, show ads, or use analytics or tracking cookies.</li>
   </ul>
 
@@ -56,7 +57,22 @@
   data (sets, bond levels and page settings), a version number, the time of the last change, and a short device label
   such as "Chrome on Windows". Your name, email and picture are not part of this record.</p>
 
-  <h3>2.4 Technical data</h3>
+  <h3>2.4 TenkaPlanner accounts (username and password)</h3>
+  <p>If you create a TenkaPlanner account instead of using Google, our account server (running on Cloudflare Workers,
+  with a Cloudflare D1 database) stores:</p>
+  <ul>
+    <li>your username;</li>
+    <li>your password, only as a salted PBKDF2-SHA256 hash (the password itself is never stored);</li>
+    <li>your recovery email address, only if you choose to add one;</li>
+    <li>your app data (sets, bond levels and page settings), a version number, the time of the last change and a short
+    device label such as "Chrome on Windows";</li>
+    <li>for each browser where you are signed in, a hashed sign-in token with the times it was created and last used;</li>
+    <li>short-lived counters per IP address to limit repeated sign-in attempts (deleted after a few minutes to an hour).</li>
+  </ul>
+  <p>The recovery email is used only to send you your username or a password reset link when you ask for it. Those
+  emails are sent through Resend (an email delivery service).</p>
+
+  <h3>2.5 Technical data</h3>
   <p>The app itself does not collect IP addresses, logs or analytics. The hosting provider (GitHub Pages) and Google
   (Firebase) may process standard technical data such as IP addresses to deliver their services, under their own privacy
   policies.</p>
@@ -76,6 +92,9 @@
   <ul>
     <li><strong>Google Firebase</strong> (Authentication and Cloud Firestore) to sign you in and store your sync record
     (<a href="https://firebase.google.com/support/privacy">Firebase privacy information</a>);</li>
+    <li><strong>Cloudflare</strong> (Workers and D1) to run the TenkaPlanner account server and store TenkaPlanner
+    accounts (<a href="https://www.cloudflare.com/privacypolicy/">Cloudflare privacy policy</a>);</li>
+    <li><strong>Resend</strong> to deliver account recovery emails (<a href="https://resend.com/legal/privacy-policy">Resend privacy policy</a>);</li>
     <li><strong>GitHub Pages</strong> to host the website.</li>
   </ul>
   <p>We may disclose information only if required by law.</p>
@@ -85,6 +104,8 @@
     <li>Cloud data is stored in Google Cloud Firestore and is encrypted in transit (HTTPS) and at rest by Google.</li>
     <li>Database security rules allow each signed-in user to read and write only their own record; no other user can
     access it.</li>
+    <li>TenkaPlanner account passwords are stored only as salted hashes, sign-in tokens only as hashes, and repeated
+    sign-in attempts are rate limited.</li>
     <li>Access to the project's administration console is limited to the app's maintainer and protected by Google
     account security.</li>
   </ul>
@@ -93,7 +114,9 @@
   <ul>
     <li><strong>Local data</strong> stays in your browser until you delete it (clear this site's data in your browser
     settings). Signing out keeps it on your device.</li>
-    <li><strong>Cloud data and sign-in record</strong> are kept while you use sync. You can ask for deletion at any time by
+    <li><strong>TenkaPlanner accounts:</strong> you can delete your account and its cloud copy yourself at any time
+    (sync button → Delete account). Deletion is immediate and permanent.</li>
+    <li><strong>Google accounts: cloud data and sign-in record</strong> are kept while you use sync. You can ask for deletion at any time by
     opening an issue at <a href="https://github.com/kaiomm/TenkaPlanner/issues">github.com/kaiomm/TenkaPlanner/issues</a>;
     your cloud record and Firebase Authentication account will be deleted within 30 days.</li>
     <li>You can revoke TenkaPlanner's access to your Google Account at any time at

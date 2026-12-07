@@ -1,0 +1,17 @@
+# TenkaPlanner account server (Cloudflare Workers + D1). Setup steps: README.md, "Account server".
+name = "tenkaplanner-api"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+[vars]
+# sites allowed to call the API (comma separated)
+ALLOWED_ORIGINS = "https://kaiomm.github.io,http://localhost:8765"
+# where the page lives; password reset links point here
+SITE_URL = "https://kaiomm.github.io/TenkaPlanner/"
+# sender for recovery emails, on a domain verified in Resend (the API key is a secret: wrangler secret put RESEND_API_KEY)
+MAIL_FROM = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tenkaplanner"
+database_id = "61d5981a-c499-4bf9-b88b-6b5d8d8b9df7"
