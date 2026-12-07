@@ -3,66 +3,122 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Privacy policy · TenkaPlanner</title>
+<title>Privacy Policy · TenkaPlanner</title>
+<meta name="description" content="Privacy Policy for TenkaPlanner: what data the app accesses, how it is used, stored, shared, protected, retained and deleted.">
 <link rel="stylesheet" href="css/style.css">
 <style>
-  main.doc { max-width: 720px; margin: 0 auto; padding: 24px 16px 40px; line-height: 1.6; }
+  main.doc { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; line-height: 1.6; }
   main.doc h1 { font-size: 22px; display: block; }
-  main.doc h2 { font-size: 16px; margin: 24px 0 6px; }
+  main.doc h2 { font-size: 17px; margin: 28px 0 6px; }
+  main.doc h3 { font-size: 15px; margin: 16px 0 4px; }
   main.doc a { color: var(--accent); }
   main.doc li { margin: 4px 0; }
+  main.doc table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  main.doc th, main.doc td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
 </style>
 </head>
 <body>
 <main class="doc">
-  <h1>TenkaPlanner privacy policy</h1>
-  <p class="muted">Last updated: December 7, 2026</p>
+  <h1>Privacy Policy for TenkaPlanner</h1>
+  <p class="muted">Effective date: December 7, 2026 · Last updated: December 7, 2026</p>
 
-  <p>TenkaPlanner is a free, fan-made planning tool for TenkafuMa. It is not affiliated with the game.
-  This page explains what it stores and why.</p>
+  <p>TenkaPlanner (<a href="https://kaiomm.github.io/TenkaPlanner/">https://kaiomm.github.io/TenkaPlanner/</a>, "the app",
+  "we") is a free, fan-made web app for players of the game TenkafuMa. It lets you record which characters you own and
+  their bond levels, organise them into sets, and plan upgrades and pulls. It is not affiliated with the game's publisher.
+  This Privacy Policy explains what information the app accesses, how it is used, stored, shared and protected, how
+  long it is kept, and how you can delete it.</p>
 
-  <h2>Without signing in</h2>
-  <p>Everything you enter (your character sets, bond levels and page settings) is saved only in your own browser's
-  local storage. Nothing is sent to us.</p>
-
-  <h2>If you sign in with Google</h2>
-  <p>Signing in is optional and only used to sync your data between your devices. It uses Google sign-in through
-  Firebase (a Google service). When you sign in:</p>
+  <h2>1. Summary</h2>
   <ul>
-    <li><strong>From your Google account</strong> the page receives your Google user ID, name, email address and profile
-    picture, the basic information Google shares with every sign-in. The email is only shown on the page so you can see which
-    account is signed in. Name and picture are not used.</li>
-    <li><strong>Stored in the cloud</strong> (Google Cloud Firestore): one record per user, kept under your user ID,
-    containing your sets, bond levels and page settings, a version number, the time of the last change and a short
-    device label (such as "Chrome on Windows"). Your name, email and picture are not part of this record.</li>
-    <li><strong>Firebase Authentication</strong> keeps its own account entry (user ID, email, and sign-in dates) so you can
-    sign in again. It is visible only to the site's maintainer.</li>
-  </ul>
-  <p>Security rules let each signed-in user read and write only their own record. No one else can read it.</p>
-
-  <h2>What we don't do</h2>
-  <ul>
-    <li>No ads, analytics or tracking cookies.</li>
-    <li>Your data is never sold or shared with anyone, and is only used to provide the sync feature.</li>
-    <li>The page doesn't ask for access to anything else in your Google account (no Drive, Gmail, contacts, etc.).</li>
+    <li>You can use the app without an account. Your data then stays only in your browser.</li>
+    <li>Signing in with Google is optional and is used only to sync your app data between your own devices.</li>
+    <li>We do not sell, rent or share your data, show ads, or use analytics or tracking cookies.</li>
   </ul>
 
-  <h2>Other services the page loads</h2>
-  <p>Character data and translations are loaded from <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a>
-  and character names from <a href="https://tkfmdata.com/">TKFM Data Room</a>. The site is hosted on GitHub Pages.
-  These services may keep standard server logs (such as IP addresses) under their own privacy policies.</p>
+  <h2>2. Information we access and collect</h2>
+  <h3>2.1 Data you enter in the app</h3>
+  <p>Your character sets, bond levels and page settings (language, sort order, planner options). Without signing in,
+  this is saved only in your browser's local storage on your device and is never sent to us.</p>
 
-  <h2>Deleting your data</h2>
+  <h3>2.2 Google user data (only if you choose "Sign in with Google")</h3>
+  <p>The app uses Google Sign-In through Firebase Authentication and requests only the basic sign-in scopes
+  (<code>openid</code>, <code>email</code>, <code>profile</code>). From your Google Account it receives:</p>
+  <table>
+    <tr><th>Data</th><th>How the app uses it</th></tr>
+    <tr><td>Google account ID (user ID)</td><td>To identify your sync record so only you can access it.</td></tr>
+    <tr><td>Email address</td><td>Shown on the page ("Signed in as …") so you know which account is syncing. Kept by Firebase Authentication so you can sign in again.</td></tr>
+    <tr><td>Name and profile picture</td><td>Not used and not stored by the app.</td></tr>
+  </table>
+  <p>The app does not request access to any other Google data (no Gmail, Drive, Contacts, Calendar or other Google services).</p>
+
+  <h3>2.3 Sync data stored in the cloud</h3>
+  <p>When you are signed in, the app stores one record for your account in Google Cloud Firestore, containing: your app
+  data (sets, bond levels and page settings), a version number, the time of the last change, and a short device label
+  such as "Chrome on Windows". Your name, email and picture are not part of this record.</p>
+
+  <h3>2.4 Technical data</h3>
+  <p>The app itself does not collect IP addresses, logs or analytics. The hosting provider (GitHub Pages) and Google
+  (Firebase) may process standard technical data such as IP addresses to deliver their services, under their own privacy
+  policies.</p>
+
+  <h2>3. How we use information</h2>
+  <p>Information is used only to provide and improve the app's user-facing features:</p>
   <ul>
-    <li>Data in your browser: clear this site's data in your browser settings.</li>
-    <li>Cloud data and your sign-in entry: open an issue on
-    <a href="https://github.com/kaiomm/TenkaPlanner/issues">GitHub</a> asking for deletion, and both will be removed.
-    You can also remove TenkaPlanner's access at any time from
-    <a href="https://myaccount.google.com/connections">your Google account's connections</a>.</li>
+    <li>to save your app data and keep it in sync across the devices where you sign in;</li>
+    <li>to show you which Google account is signed in;</li>
+    <li>to resolve conflicts when two of your devices changed data at the same time.</li>
+  </ul>
+  <p>It is not used for advertising, profiling, selling, or training machine-learning or AI models.</p>
+
+  <h2>4. How we share information</h2>
+  <p>We do not sell, rent, trade or share your information with third parties. Your data is processed only by the
+  service providers that run the app on our behalf:</p>
+  <ul>
+    <li><strong>Google Firebase</strong> (Authentication and Cloud Firestore) to sign you in and store your sync record
+    (<a href="https://firebase.google.com/support/privacy">Firebase privacy information</a>);</li>
+    <li><strong>GitHub Pages</strong> to host the website.</li>
+  </ul>
+  <p>We may disclose information only if required by law.</p>
+
+  <h2>5. How we store and protect information</h2>
+  <ul>
+    <li>Cloud data is stored in Google Cloud Firestore and is encrypted in transit (HTTPS) and at rest by Google.</li>
+    <li>Database security rules allow each signed-in user to read and write only their own record; no other user can
+    access it.</li>
+    <li>Access to the project's administration console is limited to the app's maintainer and protected by Google
+    account security.</li>
   </ul>
 
-  <h2>Changes</h2>
-  <p>If this policy changes, the new version will be posted on this page with a new date.</p>
+  <h2>6. Data retention and deletion</h2>
+  <ul>
+    <li><strong>Local data</strong> stays in your browser until you delete it (clear this site's data in your browser
+    settings). Signing out keeps it on your device.</li>
+    <li><strong>Cloud data and sign-in record</strong> are kept while you use sync. You can ask for deletion at any time by
+    opening an issue at <a href="https://github.com/kaiomm/TenkaPlanner/issues">github.com/kaiomm/TenkaPlanner/issues</a>;
+    your cloud record and Firebase Authentication account will be deleted within 30 days.</li>
+    <li>You can revoke TenkaPlanner's access to your Google Account at any time at
+    <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
+  </ul>
+
+  <h2>7. Google API Services User Data Policy</h2>
+  <p>TenkaPlanner's use and transfer of information received from Google APIs to any other app will adhere to the
+  <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+  including the Limited Use requirements.</p>
+
+  <h2>8. Other content loaded by the app</h2>
+  <p>Character data and translations are loaded from <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a>,
+  and character names and icons from <a href="https://tkfmdata.com/">TKFM Data Room</a>. No personal data is sent to
+  them; like any website, they may receive your IP address when your browser loads their files.</p>
+
+  <h2>9. Children</h2>
+  <p>The app is not directed at children under 13 and does not knowingly collect personal information from them.</p>
+
+  <h2>10. Changes to this policy</h2>
+  <p>If this policy changes, the updated version will be posted on this page with a new "Last updated" date.</p>
+
+  <h2>11. Contact</h2>
+  <p>Questions or requests about this policy or your data: open an issue at
+  <a href="https://github.com/kaiomm/TenkaPlanner/issues">github.com/kaiomm/TenkaPlanner/issues</a>.</p>
 
   <p><a href="./">← Back to TenkaPlanner</a></p>
 </main>
