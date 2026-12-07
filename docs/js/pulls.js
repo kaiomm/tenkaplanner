@@ -104,7 +104,7 @@ async function puRun() {
 
     // 2) applied pulls -> new starting bonds; the first copy of a new character obtains it at bond I, each further copy adds 1 (max V)
     const N = pullN(), data = await loadTeamData(status);
-    const owned = new Set(pool.ids), cache = loadSimCache(), used = {};
+    const owned = new Set(pool.ids), cache = await loadSimCache(), used = {};
     const over = new Map(), applied = [];
     const presses = new Map();
     for (const id of pullApplied()) presses.set(id, (presses.get(id) || 0) + 1);
@@ -203,12 +203,12 @@ function puRender() {
     ${appliedBox}
     <p class="muted" style="margin:8px 0">Damage gain from ${pullRes.n === 1 ? "one more copy" : pullRes.n + " more copies"} of each character, compared with
       ${pullRes.applied.length ? "your best after the combined pulls" : "your current best"} (${totals(B)}).
-      Click a column to sort; click a row to see the new best sets; <b>Combine</b> treats that pull as done and recalculates the rest on top of it.</p>
+      Click a column to sort; click a row to see the new best sets; <b>+</b> (combine) treats that pull as done and recalculates the rest on top of it.</p>
     <table class="putable">
       <tr>${combine ? "<th></th>" : ""}<th class="l">Character</th><th class="l">Bond</th><th class="l">Banner</th>${th(1, "Best team")}${th(2, "2 teams")}${th(3, "3 teams")}${th(4, "4 teams")}</tr>
       ${rows.map(s => `
         <tr data-purow="${s.id}" style="cursor:pointer">
-          ${combine ? `<td class="l"><button data-puapply="${s.id}" ${!s.isNew && s.from >= 5 ? "disabled" : ""} style="font-size:11px;padding:1px 8px">Combine</button></td>` : ""}
+          ${combine ? `<td class="l"><button class="puadd" data-puapply="${s.id}" ${!s.isNew && s.from >= 5 ? "disabled" : ""} title="Combine: treat this pull as done and recalculate the rest on top of it" aria-label="Combine">+</button></td>` : ""}
           <td class="l"><span class="who" style="display:inline-flex;gap:8px;align-items:center">${plMini(s.id)}<b>${esc(nameOf(byId.get(s.id)))}</b></span></td>
           <td class="l">${bondTxt(s)}</td>
           ${(b => b ? `<td class="l muted" title="${esc(b.members)}">${esc(b.label)}</td>` : `<td class="l muted">—</td>`)(bannerOf(s.id))}

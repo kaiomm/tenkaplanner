@@ -27,7 +27,12 @@ input[type=text] { padding: 4px 8px; }
 .set .count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .set .btns { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
 .set .btns button { padding: 2px 8px; font-size: 12px; }
-.filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.addset { min-height: 64px; background: transparent; border: 2px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 26px; font-weight: 300; }
+.addset:hover { border-color: var(--muted); color: var(--text); }
+/* the filter groups (rendered into #filters) and the static tools group wrap together as one bar */
+.filterbar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.filters { display: contents; }
+.fgroup { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chip { --ring-bg: var(--panel2); border-radius: 999px; padding: 3px 10px; font-size: 12px; user-select: none; }
 .chip.in { background: var(--g); color: #111; border-color: transparent; }
 .chip.out { text-decoration: line-through; }
@@ -59,6 +64,7 @@ dialog textarea { width: 100%; min-height: 90px; padding: 6px; }
 dialog::backdrop { background: rgba(0,0,0,.6); }
 #planner { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 12px; }
 #planner select { padding: 3px 6px; }
+#planner .pair { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .plbar { height: 6px; background: var(--panel2); border-radius: 3px; margin-top: 8px; overflow: hidden; }
 .plbar div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .plrow { display: grid; grid-template-columns: 28px 170px 1fr auto; gap: 10px; align-items: center; padding: 6px 4px; border-top: 1px solid var(--line); }
@@ -83,13 +89,25 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 .mini.big { width: 52px; height: 52px; }
 #planner a { color: var(--accent); text-decoration: none; white-space: nowrap; }
 #planner a:hover { text-decoration: underline; }
-@media (max-width: 700px) { .plrow { grid-template-columns: 24px 1fr; } .plrow .team, .plrow a { grid-column: 2; } }
+@media (max-width: 700px) { .plrow { grid-template-columns: 24px 1fr; } .plrow > .team, .plrow > .grp, .plrow > a { grid-column: 2; } }
 #planner[data-mode="up"] .pl-pull, #planner[data-mode="pull"] .pl-up,
 #planner[data-mode="str"] .pl-up, #planner[data-mode="str"] .pl-pull, #planner[data-mode="str"] .pl-sim,
 #planner:not([data-mode="str"]) .pl-str { display: none; }
 .putable .new { font-size: 10px; font-weight: 700; color: var(--accent); margin-left: 6px; }
 .putable td.rk { color: var(--muted); width: 1%; }
-.seg { display: inline-flex; gap: 4px; margin-right: 6px; }
+/* page tabs */
+.tabs { display: flex; gap: 2px; margin: 0 -14px 10px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 12px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.tabs button:hover { color: var(--text); }
+.tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+body:not([data-view="harem"]) .harem-only { display: none !important; }
+body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
+@media (max-width: 600px) {
+  h1 { flex-wrap: wrap; row-gap: 6px; }
+  .tabs { gap: 0; }
+  .tabs button { flex: 1; padding: 6px 4px; font-size: 13px; line-height: 1.2; white-space: normal; }
+}
 .puchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .puchip { display: inline-flex; align-items: center; gap: 4px; background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px 2px 2px; font-size: 12px; }
 .puchip img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 2px solid var(--line); }
@@ -103,9 +121,20 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 .putable .gain { font-weight: 700; color: #57c785; }
 .putable .zero { color: var(--muted); }
 .putable .pct { color: var(--muted); font-size: 11px; margin-left: 4px; }
+.puadd { width: 24px; height: 24px; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; font-weight: 600; }
+.puadd:disabled { opacity: .35; cursor: default; }
+/* on phones, results tables scroll sideways on their own (not the whole page) and the Character column stays in view */
+@media (max-width: 700px) {
+  .putable { display: block; overflow-x: auto; }
+  .putable th, .putable td { padding: 5px 6px; }
+  .putable tr:not([data-strdetail]):not([data-pudetail]) > :nth-child(2) { position: sticky; left: 0; z-index: 1; background: var(--panel); }
+  /* an opened row's details stay on screen while the table is scrolled, one box per line */
+  .putable [data-pudetail] .pusets { position: sticky; left: 0; width: calc(100vw - 64px); grid-template-columns: 1fr; white-space: normal; }
+  .putable [data-strdetail] > td { white-space: normal; }
+}
 .puapplied { border: 1px solid var(--accent); border-radius: 8px; padding: 8px; margin: 8px 0; }
 .puapplied .gain { color: #57c785; font-weight: 700; }
-.pusets { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; padding: 6px 0; }
+.pusets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 10px; padding: 6px 0; }
 .puset { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--bg); }
 .puset.up { border-color: #57c785; }
 .puset-h { font-weight: 600; margin-bottom: 6px; font-variant-numeric: tabular-nums; }

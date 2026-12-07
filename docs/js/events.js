@@ -6,6 +6,11 @@ document.addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
   const d = t.dataset;
   if (d.mark !== undefined) return toggleMember(+d.mark, +d.id);
+  if (d.addset !== undefined) {
+    state.sets.push({ name: "New set", ids: [] }); save(); render();
+    const names = document.querySelectorAll("#sets .name"); names[names.length - 1]?.select();   // ready to rename
+    return;
+  }
   if (d.bond !== undefined) return changeBond(+d.id, +d.bond);
   if (d.copy !== undefined) {
     const code = codeFor(+d.copy);
@@ -51,7 +56,6 @@ document.addEventListener("change", e => {
 });
 $("nested").onchange = e => { state.nested = e.target.checked; save(); };
 $("lang").onchange = e => { state.lang = e.target.value; save(); render(); };
-$("addSet").onclick = () => { state.sets.push({ name: "New set", ids: [] }); save(); render(); };
 $("backup").onclick = async () => {
   const out = backupJson();
   const v = await ask("Backup", "Copy this JSON to keep a backup. To restore, paste a backup here and press OK.", out);

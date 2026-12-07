@@ -10,7 +10,9 @@ const TEAM_DATA = "https://raw.githubusercontent.com/inittt/tenkaassist_data/mai
 const SIM_SCRIPTS = [`${BASE}/js/characterJson.js`, `${BASE}/simulator/calculator.v3.js`, `${BASE}/make/autocalc.v3.js`, `${BASE}/js/header.js`];
 const SIM_STORE = "tkfm-sim-v1";         // cached damage per "teamId|updatedAt|bonds"
 const PL_SHOW = 15;                       // candidates listed
-let teamData = null;                      // decompressed TenkaAssist team list (kept for the session)
+let teamData = null;                      // decompressed TenkaAssist team list
+let teamVer = "", teamChecked = 0;        // fingerprint of that list, and when GitHub was last asked about it
+const TEAM_STORE = "tkfm-teams-v1";       // Cache Storage name for the saved list + localStorage key for {checked, ver}
 let ranked = null;                        // [{d, ids, bonds, dmg}] sorted best first, for the last run
 let rankedRaw = null;                     // same teams in TenkaAssist's processing order
 let deckState = null;                     // multi-team search state (threshold, combinations)
@@ -23,7 +25,8 @@ const plSetsDefault = () => {
   const find = n => (state.sets.find(s => s.name.trim().toLowerCase() === n) || {}).name;
   return { pool: find("obtained") || state.sets[0].name, target: find("max lvl") || (state.sets[1] || state.sets[0]).name, hp: 30 };
 };
-const poolKey = pool => sortedIds(pool.ids).map(id => id + ":" + bondOf(id)).join(",");
+// includes the team list version, so results from an older list count as out of date
+const poolKey = pool => teamVer + "#" + sortedIds(pool.ids).map(id => id + ":" + bondOf(id)).join(",");
 
 function plUI() {
   state.planner = { ...plSetsDefault(), ...(state.planner || {}) };
@@ -35,13 +38,64 @@ function plUI() {
   $("plDecks").value = String(state.planner.decks || 1);
 }
 
+// The team list is saved in the browser between visits. TenkaAssist publishes a new one at 0, 6, 12 and 18h Korean
+// time (03, 09, 15, 21 UTC), and GitHub caches the file for up to 5 minutes, so GitHub is only asked again once
+// such a time (+10 min) has passed since the last check. Even then the browser revalidates the file, so an unchanged
+// list is not downloaded again, and a fingerprint tells whether it really changed.
+function lastTeamUpdate(now = Date.now()) {
+  const slot = 6 * 3600e3, offset = 3 * 3600e3 + 10 * 60e3;
+  return Math.floor((now - offset) / slot) * slot + offset;
+}
+async function teamFingerprint(buf) {
+  if (self.crypto && crypto.subtle) {
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", buf));
+    return [...h.slice(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  const u = new Uint8Array(buf); let x = u.length;
+  for (let i = 0; i < u.length; i += 997) x = (x * 31 + u[i]) >>> 0;
+  return "n" + x.toString(16);
+}
+async function parseTeams(buf) {
+  const text = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  return JSON.parse(text).map(d => ({ ...d, ids: d.compstr.split(" ").map(Number) }));
+}
 async function loadTeamData(status) {
-  if (teamData) return teamData;
-  status("downloading TenkaAssist team list (~6 MB)…");
-  const res = await fetch(TEAM_DATA);
-  if (!res.ok) throw new Error("team list download failed (" + res.status + ")");
-  const text = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).text();
-  teamData = JSON.parse(text).map(d => ({ ...d, ids: d.compstr.split(" ").map(Number) }));
+  const due = lastTeamUpdate();
+  if (teamData && teamChecked >= due) return teamData;
+  let meta = {};
+  try { meta = JSON.parse(localStorage.getItem(TEAM_STORE)) || {}; } catch { /* none saved */ }
+  const cache = self.caches ? await caches.open(TEAM_STORE).catch(() => null) : null;
+  const saved = async () => { const r = cache && await cache.match(TEAM_DATA); return r ? r.arrayBuffer() : null; };
+  // saved copy already checked since the last update time: use it without asking GitHub
+  if (!teamData && meta.ver && meta.checked >= due) {
+    const buf = await saved();
+    if (buf) {
+      status("loading saved team list…");
+      teamData = await parseTeams(buf); teamVer = meta.ver; teamChecked = meta.checked;
+      return teamData;
+    }
+  }
+  status(teamData || meta.ver ? "checking for a new TenkaAssist team list…" : "downloading TenkaAssist team list (~6 MB)…");
+  let buf;
+  try {
+    const res = await fetch(TEAM_DATA, { cache: "no-cache" });
+    if (!res.ok) throw new Error("team list download failed (" + res.status + ")");
+    buf = await res.arrayBuffer();
+  } catch (e) {
+    // offline or blocked: keep using what there is, and try again next time
+    if (teamData) return teamData;
+    const old = await saved();
+    if (!old) throw e;
+    teamData = await parseTeams(old); teamVer = meta.ver || "saved";
+    return teamData;
+  }
+  const ver = await teamFingerprint(buf), now = Date.now();
+  if (!teamData || ver !== teamVer) {   // new list, or first load in this page
+    teamData = await parseTeams(buf); teamVer = ver;
+    if (cache && ver !== meta.ver) await cache.put(TEAM_DATA, new Response(buf)).catch(() => { /* storage full */ });
+  }
+  teamChecked = now;
+  try { localStorage.setItem(TEAM_STORE, JSON.stringify({ checked: now, ver })); } catch { /* storage full */ }
   return teamData;
 }
 
@@ -107,12 +161,37 @@ async function simulateHere(jobs, onProgress) {
 }
 
 // Damage cache shared by both planners: "teamId|updatedAt|bonds" -> damage.
-function loadSimCache() { try { return JSON.parse(localStorage.getItem(SIM_STORE)) || {}; } catch { return {}; } }
+// Saved damage only counts for the calculator it came from: a fingerprint of TenkaAssist's calculator scripts is kept
+// with it, and when TenkaAssist changes them, everything is simulated again once.
+const SIM_VER_STORE = "tkfm-sim-ver";
+let simVer = "";
+async function simVersion() {
+  try {
+    const bufs = await Promise.all(SIM_SCRIPTS.map(async u => {
+      const r = await fetch(u);
+      if (!r.ok) throw new Error(u + " " + r.status);
+      return r.arrayBuffer();
+    }));
+    const all = new Uint8Array(bufs.reduce((n, b) => n + b.byteLength, 0));
+    let o = 0;
+    for (const b of bufs) { all.set(new Uint8Array(b), o); o += b.byteLength; }
+    simVer = await teamFingerprint(all.buffer);
+  } catch (e) { console.warn("Couldn't check TenkaAssist's calculator version:", e); }   // keep the last known one
+  return simVer || localStorage.getItem(SIM_VER_STORE) || "";
+}
+async function loadSimCache() {
+  const ver = await simVersion();
+  if (ver !== localStorage.getItem(SIM_VER_STORE)) return {};   // calculator changed (or nothing saved yet)
+  try { return JSON.parse(localStorage.getItem(SIM_STORE)) || {}; } catch { return {}; }
+}
 function saveSimCache(cache, used) {
   // keep everything used recently; drop the rest once the cache gets large
   let out = { ...cache, ...used };
   if (Object.keys(out).length > 80000) out = used;
-  try { localStorage.setItem(SIM_STORE, JSON.stringify(out)); } catch { /* storage full: skip caching */ }
+  try {
+    localStorage.setItem(SIM_STORE, JSON.stringify(out));
+    if (simVer) localStorage.setItem(SIM_VER_STORE, simVer);
+  } catch { /* storage full: skip caching */ }
 }
 
 // Score one registered team with the given bonds, using TenkaAssist's rule (all-5 / all-1 teams use stored damage).
@@ -149,7 +228,7 @@ async function simulateTeams(teams, used, status, progress, what) {
 async function rankTeams(pool, status, progress) {
   const data = await loadTeamData(status);
   const owned = new Set(pool.ids);
-  const cache = loadSimCache(), used = {}, teams = [];
+  const cache = await loadSimCache(), used = {}, teams = [];
   for (let i = data.length - 1; i >= 0; i--) {   // TenkaAssist walks its list from the end
     const d = data[i];
     if (d.ids.every(id => owned.has(id))) teams.push(scoreTeam(d, bondOf, cache, used));

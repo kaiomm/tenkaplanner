@@ -6,18 +6,20 @@
 // Stats tab, which counts appearances in the all-time top 20% and so favours characters that have been out longest
 // or fit many teams, each measure here is about damage, and the share is only taken over teams registered since
 // the character came out.
-let strRes = null, strKey = "";
-const STR_DEF = { basis: "5", pos: "any", show: "all", q: "", sortK: "top10" };
+let strRes = null, strKey = "", strStatus = "";
+const STR_DEF = { basis: "5", elv: false, pos: "any", show: "all", q: "", sortK: "top10" };
 const strOpt = () => ({ ...STR_DEF, ...(state.strength || {}) });
 const setStr = patch => { state.strength = { ...strOpt(), ...patch }; save(); };
 const parseDay = s => { const m = /^(\d\d)\/(\d\d)\/(\d\d)/.exec(s || ""); return m ? Date.UTC(2000 + +m[1], m[2] - 1, +m[3]) : 0; };
 const ownedAny = id => state.sets.some(s => s.ids.includes(id));
+// ELV: TenkaAssist also stores each team's damage with its saved ELV setup (bond V only), so ELV implies bond V.
+const strKeyNow = () => { const o = strOpt(); return [teamVer, o.elv ? "elv" : o.basis, o.pos, state.planner.hp].join("|"); };
 
 async function strCompute() {
-  const o = strOpt(), hp = state.planner.hp, key = [o.basis, o.pos, hp].join("|");
-  if (strRes && strKey === key) return;
   const status = s => { $("plStatus").textContent = s; };
-  const data = await loadTeamData(status);
+  const data = await loadTeamData(status);   // no network unless a TenkaAssist update time has passed
+  const o = strOpt(), hp = state.planner.hp, key = strKeyNow();
+  if (strRes && strKey === key) { status(strStatus); return; }
   status("ranking characters…");
   await new Promise(r => setTimeout(r));
   const t0 = performance.now();
@@ -28,7 +30,7 @@ async function strCompute() {
   for (const d of data) {
     if (d.day === undefined) d.day = parseDay(d.create_at);
     for (const id of d.ids) if (!first.has(id) || d.day < first.get(id)) first.set(id, d.day);
-    const dmg = o.basis === "1" ? d.dmg1 : d.dmg5;
+    const dmg = o.elv ? d.dmgElv : o.basis === "1" ? d.dmg1 : d.dmg5;   // teams without that damage are left out
     if (dmg > 0 && (byId.get(d.ids[0])?.hpUp || 0) >= hp) teams.push({ d, dmg });
   }
   // For each release day: the damage a team registered since then needs to be in that period's top 20%.
@@ -67,7 +69,8 @@ async function strCompute() {
   }
   for (const k of ["best", "top10", "share", "n"]) rows.slice().sort((a, b) => b[k] - a[k]).forEach((r, i) => { (r.rank ||= {})[k] = i + 1; });
   strRes = rows; strKey = key;
-  status(`${rows.length} characters from ${teams.length.toLocaleString()} teams · ${((performance.now() - t0) / 1000).toFixed(1)}s`);
+  strStatus = `${rows.length} characters from ${teams.length.toLocaleString()} teams · ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+  status(strStatus);
 }
 
 async function strRun() {
@@ -80,7 +83,8 @@ async function strRun() {
 
 function strUI() {
   const o = strOpt();
-  $("strBasis").value = o.basis; $("strPos").value = o.pos; $("strQ").value = o.q;
+  $("strBasis").value = o.elv ? "5" : o.basis; $("strBasis").disabled = o.elv; $("strElv").checked = o.elv;
+  $("strPos").value = o.pos; $("strQ").value = o.q;
   const opts = [["all", "All characters"], ...state.sets.map(s => ["set:" + s.name, "In " + s.name]), ["none", "Not obtained"]];
   if (!opts.some(([v]) => v === o.show)) o.show = "all";
   $("strShow").innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}" ${v === o.show ? "selected" : ""}>${esc(l)}</option>`).join("");
@@ -88,7 +92,7 @@ function strUI() {
 
 function strRender() {
   const out = $("strOut");
-  if (!strRes || strKey !== [strOpt().basis, strOpt().pos, state.planner.hp].join("|")) { out.innerHTML = `<p class="muted">Loading…</p>`; return; }
+  if (!strRes || strKey !== strKeyNow()) { out.innerHTML = `<p class="muted">Loading…</p>`; return; }
   const o = strOpt(), q = o.q.trim().toLowerCase(), today = Date.now();
   const shown = strRes.filter(r => {
     const c = byId.get(r.id);
@@ -102,7 +106,7 @@ function strRender() {
   const day = t => (t === minDay ? "≤ " : "") + new Date(t).toISOString().slice(0, 10);
   const posTxt = { any: "", leader: " as leader", member: " outside the leader slot" }[o.pos];
   out.innerHTML = `
-    <p class="muted" style="margin:8px 0">From the damage stored with each registered team at bond ${o.basis === "1" ? "Ⅰ" : "Ⅴ"}${posTxt}${state.planner.hp ? `, leader HP ≥ ${state.planner.hp}` : ""}.
+    <p class="muted" style="margin:8px 0">From the damage stored with each registered team at bond ${o.elv ? "Ⅴ with each team's saved ELV setup" : o.basis === "1" ? "Ⅰ" : "Ⅴ"}${posTxt}${state.planner.hp ? `, leader HP ≥ ${state.planner.hp}` : ""}.
       <b>Best team</b>: the strongest team it is in. <b>Top 10 avg</b>: average of its 10 strongest teams (each set of five members counted once), steadier than one optimised team.
       <b>Top share</b>: of the top 20% of teams registered since it came out, the share it is in — the Stats tab's idea, without the head start older characters get.
       Teams are only those players registered, so characters few people own or test can rank lower than they deserve. Click a row for its best teams.</p>
@@ -128,6 +132,7 @@ function strRender() {
 }
 
 $("strBasis").onchange = e => { setStr({ basis: e.target.value }); strRun(); };
+$("strElv").onchange = e => { setStr({ elv: e.target.checked }); strUI(); strRun(); };
 $("strPos").onchange = e => { setStr({ pos: e.target.value }); strRun(); };
 $("strShow").onchange = e => { setStr({ show: e.target.value }); strRender(); };
 $("strQ").oninput = e => { setStr({ q: e.target.value }); strRender(); };

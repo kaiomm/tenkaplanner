@@ -20,7 +20,7 @@ function renderSets() {
         <button data-clear="${i}" title="Remove everyone from this set">Clear</button>
         ${state.sets.length > 1 ? `<button data-del="${i}" title="Delete this set">✕</button>` : ""}
       </div>
-    </div>`).join("");
+    </div>`).join("") + `<button class="addset" data-addset title="Add another set" aria-label="Add another set">+</button>`;
 }
 
 function renderFilters() {
@@ -32,15 +32,15 @@ function renderFilters() {
   const elChips = ELEMENTS.map((e, i) => `<button class="chip ${filter.el === i ? "on" : ""}" data-fel="${i}" title="${e}"><img src="${elIcon(i)}" style="width:16px;vertical-align:-3px"></button>`).join("");
   const roChips = ROLES.map((r, i) => `<button class="chip ${filter.ro === i ? "on" : ""}" data-fro="${i}" title="${r}"><img src="${roIcon(i)}" style="width:16px;vertical-align:-3px"></button>`).join("");
   const bondChips = [1, 2, 3, 4, 5].map(b => `<button class="chip ${filter.bond === b ? "on" : ""}" data-fbond="${b}" title="Bond ${b}">${roman(b)}</button>`).join("");
+  // one group per category, so a line break never splits a category
   $("filters").innerHTML = `
-    <span class="muted">Filter:</span> ${setChips}
-    <span class="muted">|</span> ${elChips}
-    <span class="muted">|</span> ${roChips}
-    <span class="muted">|</span> ${bondChips}
-    <input type="text" id="q" placeholder="Search name…" value="${esc(filter.q)}" style="width:150px">
-    <button class="chip" data-freset="1">Reset</button>
-    <span class="muted">|</span>
-    <button class="chip on" data-sort="1" title="Toggle order: default (game order) or by element, then role">Sort: ${state.sort === "element" ? "Element" : "Default"}</button>`;
+    <span class="fgroup"><span class="muted">Filter:</span> ${setChips}</span>
+    <span class="fgroup">${elChips}</span>
+    <span class="fgroup">${roChips}</span>
+    <span class="fgroup">${bondChips}</span>
+    <span class="fgroup"><input type="text" id="q" placeholder="Search name…" value="${esc(filter.q)}" style="width:150px">
+    <button class="chip" data-freset="1">Reset</button></span>
+    <span class="fgroup"><button class="chip on" data-sort="1" title="Toggle order: default (game order) or by element, then role">Sort: ${state.sort === "element" ? "Element" : "Default"}</button></span>`;
 }
 
 function passes(c) {

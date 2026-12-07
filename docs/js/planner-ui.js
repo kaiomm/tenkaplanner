@@ -1,4 +1,4 @@
-// TenkaPlanner: Planner mode switching and shared planner controls.
+// TenkaPlanner: Page tabs (My Harem and the planners) and shared planner controls.
 // Plain script, loaded in order by index.html; all files share one global scope.
 
 function plRefresh() {
@@ -8,19 +8,25 @@ function plRefresh() {
   else plRender();
 }
 function plSetMode(mode) {
-  state.planner.mode = mode; save();
+  if (state.planner.mode !== mode) { state.planner.mode = mode; save(); }
   $("planner").dataset.mode = mode;
-  $("plModeUp").classList.toggle("on", mode === "up");
-  $("plModePull").classList.toggle("on", mode === "pull");
-  $("plModeStr").classList.toggle("on", mode === "str");
   plRefresh();
 }
+// Tabs: "harem" is the sets + character grid; the others are the planner panel in one of its modes.
+const VIEWS = ["harem", "up", "pull", "str"];
+function setView(v) {
+  if (!VIEWS.includes(v)) v = "harem";
+  if (state.view !== v) { state.view = v; save(); }
+  document.body.dataset.view = v;
+  for (const b of document.querySelectorAll("#tabs [data-view]")) {
+    const on = b.dataset.view === v;
+    b.classList.toggle("on", on); b.setAttribute("aria-selected", on);
+  }
+  $("planner").hidden = v === "harem";
+  if (v !== "harem") { plUI(); plSetMode(v); }
+}
+$("tabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b) setView(b.dataset.view); };
 $("puN").onchange = e => { state.pulls = { ...(state.pulls || {}), n: +e.target.value }; save(); puRender(); };
-$("plModeUp").onclick = () => plSetMode("up");
-$("plModePull").onclick = () => plSetMode("pull");
-$("plModeStr").onclick = () => plSetMode("str");
-
-$("planBtn").onclick = () => { const p = $("planner"); p.hidden = !p.hidden; if (!p.hidden) { plUI(); plSetMode(state.planner.mode || "up"); } };
 $("plRun").onclick = () => (state.planner.mode === "pull" ? puRun() : plRun());
 for (const id of ["plPool", "plTarget", "plHp", "plDecks"]) $(id).onchange = () => {
   state.planner = { ...state.planner, pool: $("plPool").value, target: $("plTarget").value, hp: +$("plHp").value, decks: +$("plDecks").value };
