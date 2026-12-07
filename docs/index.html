@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TenkaPlanner</title>
+<!-- Live character data + translations from TenkaAssist, so new characters show up automatically -->
+<script src="https://inittt.github.io/tenkaassist/js/common.js"></script>
+<script src="https://inittt.github.io/tenkaassist/js/characterJson.js"></script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>TenkaPlanner <span class="sp"></span>
+    <label class="muted" style="font-size:12px; font-weight:400"><input type="checkbox" id="nested"> Nested stages</label>
+    <select id="lang" title="Name language"><option value="en">EN</option><option value="ko">KO</option><option value="jp">JP</option><option value="sc">SC</option><option value="tc">TC</option></select>
+    <button id="planBtn" title="Find which character to upgrade next, from the best teams">Plan upgrades</button>
+    <button id="addSet" title="Add another set">+ Set</button>
+    <button id="backup" title="Export / import your bonds and sets as JSON">Backup</button>
+    <button id="syncBtn" hidden>Sign in to sync</button>
+  </h1>
+  <div class="sets" id="sets"></div>
+  <div class="filters" id="filters"></div>
+</header>
+<main>
+  <section id="planner" hidden>
+    <div class="row">
+      <span class="seg"><button id="plModeUp" class="chip">Upgrade planner</button><button id="plModePull" class="chip">Pull planner</button><button id="plModeStr" class="chip">Character strength</button></span>
+      <span class="pl-sim"><span class="muted">Teams using</span> <select id="plPool"></select></span>
+      <span class="pl-str"><span class="muted">Damage at</span>
+      <select id="strBasis"><option value="5">Bond Ⅴ</option><option value="1">Bond Ⅰ</option></select>
+      <span class="muted">Position</span>
+      <select id="strPos"><option value="any">Any</option><option value="leader">Leader</option><option value="member">Not leader</option></select>
+      <span class="muted">Show</span> <select id="strShow"></select>
+      <input type="text" id="strQ" placeholder="Search…" style="width:130px"></span>
+      <span class="pl-up"><span class="muted">→ next for</span> <select id="plTarget"></select></span>
+      <span class="muted">Leader HP ≥</span>
+      <select id="plHp"><option>0</option><option>10</option><option>15</option><option>20</option><option>25</option><option selected>30</option><option>35</option><option>40</option><option>45</option><option>50</option></select>
+      <span class="pl-pull"><span class="muted">Pulls each</span>
+      <select id="puN"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></span>
+      <span class="pl-up"><span class="muted">Teams</span>
+      <select id="plDecks"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></span>
+      <button id="plRun" class="pl-sim">Run</button>
+      <span class="muted" id="plStatus"></span>
+    </div>
+    <div class="pl-pull" id="puPick"></div>
+    <div class="plbar" id="plBar" hidden><div></div></div>
+    <div id="plOut" class="pl-up"></div>
+    <div id="puOut" class="pl-pull"></div>
+    <div id="strOut" class="pl-str"></div>
+  </section>
+  <div class="muted" id="summary" style="margin-bottom:8px"></div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<dialog id="dlg">
+  <h3 id="dlgTitle" style="margin-top:0"></h3>
+  <p id="dlgText" class="muted" style="margin-top:0"></p>
+  <textarea id="dlgArea" spellcheck="false"></textarea>
+  <div class="row" style="justify-content:flex-end; margin-top:8px">
+    <button id="dlgCancel">Cancel</button>
+    <button id="dlgOk">OK</button>
+  </div>
+</dialog>
+<div id="toast"></div>
+
+<!-- page code: plain scripts sharing one global scope, in this order -->
+<script src="js/config.js"></script>
+<script src="js/fullnames.js"></script>
+<script src="js/codec.js"></script>
+<script src="js/state.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/events.js"></script>
+<script src="js/names.js"></script>
+<script src="js/planner.js"></script>
+<script src="js/pulls.js"></script>
+<script src="js/strength.js"></script>
+<script src="js/planner-ui.js"></script>
+<script src="js/main.js"></script>
+<footer class="muted" style="font-size:12px; padding:16px 14px 24px; border-top:1px solid var(--line); margin-top:16px">
+  Fan-made tool, not affiliated with the game. Character data, team list and damage simulator from
+  <a href="https://inittt.github.io/tenkaassist/" target="_blank" style="color:var(--accent)">TenkaAssist</a>; full names and icons from
+  <a href="https://tkfmdata.com/" target="_blank" style="color:var(--accent)">TKFM Data Room</a>.
+  Your data and settings stay in this browser unless you sign in to sync them.
+</footer>
+<script type="module" src="sync.js"></script>
+</body>
+</html>
