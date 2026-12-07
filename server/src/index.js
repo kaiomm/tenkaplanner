@@ -16,7 +16,8 @@
 //   POST   /recover/reset      {token, newPassword}          -> {ok}
 // Errors: {error: "<code>"} with a 4xx/5xx status. The page turns codes into messages.
 //
-// Settings (wrangler.toml [vars]): ALLOWED_ORIGINS, SITE_URL, MAIL_FROM. Secret: RESEND_API_KEY (recovery emails).
+// Settings (wrangler.toml [vars]): ALLOWED_ORIGINS, SITE_URL, SMTP_USER, MAIL_FROM_NAME.
+// Secret: SMTP_PASS (app password of the SMTP_USER Gmail account; recovery emails are sent through it).
 
 const ITERATIONS = 100000;          // PBKDF2-SHA256; the Workers runtime allows at most 100000
 const SESSION_DAYS = 365;           // a session unused for this long expires
@@ -240,7 +241,6 @@ async function newSession(db, userId) {
   return token;
 }
 
-// Fixed-window counter in D1: at most `max` hits per `seconds` for this action (and caller IP, when req is given).
 async function limit(env, req, action, max, seconds) {
   const ip = req ? req.headers.get("cf-connecting-ip") || "local" : "";
   const k = req ? `${action}:${ip}` : action, t = now();
@@ -281,17 +281,26 @@ async function checkPassword(password, stored) {
   return diff === 0;
 }
 
-// ---------- email (Resend: https://resend.com)
+// ---------- email: SMTP (a Gmail account with an app password) over Cloudflare TCP sockets
 
 async function sendMail(env, to, subject, text) {
-  if (!env.RESEND_API_KEY || !env.MAIL_FROM) {
+  if (!env.SMTP_USER || !env.SMTP_PASS) {
     if (env.DEV_LOG_MAIL) { console.log(`[mail to ${to}] ${subject}\n${text}`); return; }
     fail(503, "mail_unavailable");
   }
-  const r = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, text }),
-  });
-  if (!r.ok) { console.error("mail failed", r.status, await r.text()); fail(502, "mail_failed"); }
+  let mailer;
+  try {
+    const { WorkerMailer } = await import("worker-mailer");
+    mailer = await WorkerMailer.connect({
+      host: env.SMTP_HOST || "smtp.gmail.com", port: Number(env.SMTP_PORT || 465), secure: true,
+      credentials: { username: env.SMTP_USER, password: env.SMTP_PASS }, authType: "plain",
+      socketTimeoutMs: 15000, responseTimeoutMs: 15000,
+    });
+    await mailer.send({ from: { name: env.MAIL_FROM_NAME || "TenkaPlanner", email: env.SMTP_USER }, to: { email: to }, subject, text });
+  } catch (e) {
+    console.error("mail failed", e && e.message);
+    fail(502, "mail_failed");
+  } finally {
+    if (mailer) try { await mailer.close(); } catch {}
+  }
 }

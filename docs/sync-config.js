@@ -14,4 +14,4 @@ export const firebaseConfig = {
 
 // Username + password accounts: address of the account server (Cloudflare Worker in server/), no trailing slash.
 // On localhost the local dev server (npx wrangler dev) is used instead.
-export const accountApi = ["localhost", "127.0.0.1"].includes(location.hostname) ? "http://127.0.0.1:8787" : "https://tenkaplanner-api.kaiomm.workers.dev";
+export const accountApi = ["localhost", "127.0.0.1"].includes(location.hostname) ? "http://127.0.0.1:8787" : "https://tenkaplanner-api.kaiomm.party";
