@@ -90,6 +90,7 @@ main { padding: 12px 14px 40px; }
 .dots i { height: 4px; border-radius: 2px; background: var(--g); }
 .dots i.off { background: var(--line); opacity: .5; }
 .carddlg { width: min(220px, 80vw); padding: 0; border: 0; background: transparent; overflow: visible; }
+.carddlg .card.none { opacity: 1; }
 .card .nm { font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bond { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .bond button { width: 30px; padding: 2px 0; font-weight: 700; }
