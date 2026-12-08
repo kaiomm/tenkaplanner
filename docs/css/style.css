@@ -100,14 +100,10 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 .mini.e0 { border-color: #ff5a4f; } .mini.e1 { border-color: #3d9bff; } .mini.e2 { border-color: #44c767; } .mini.e3 { border-color: #ffd23f; } .mini.e4 { border-color: #a45cff; }
 .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mini .b { position: absolute; right: 1px; bottom: 0; font-size: 10px; font-weight: 700; color: var(--accent); text-shadow: 0 0 3px #000, 0 0 3px #000; }
-/* highlighted character: black-and-white "police tape" ring around the element border */
-/* same size as the old outline: 3px wide, 1px outside the border */
+/* highlighted character: black dots drawn over the element border, so its color shows between them */
 .mini.need { overflow: visible; }
 .mini.need img { border-radius: 4px; }
-.mini.need::after { content: ""; position: absolute; inset: -6px; border-radius: 10px; padding: 3px; pointer-events: none;
-  background: repeating-linear-gradient(-45deg, #fff 0 4px, #111 4px 8px);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.mini.need::after { content: ""; position: absolute; inset: -2px; border: 3px dotted #000; border-radius: 6px; pointer-events: none; }
 .mini.big { width: 52px; height: 52px; }
 #planner a { color: var(--accent); text-decoration: none; white-space: nowrap; }
 #planner a:hover { text-decoration: underline; }
