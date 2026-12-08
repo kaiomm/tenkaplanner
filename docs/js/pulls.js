@@ -38,12 +38,12 @@ function puPickRender() {
   const opts = chars.filter(c => !ids.includes(c.id)).map(c => `<option value="${esc(nameOf(c))}">${esc(fullNameOf(c))}</option>`).join("");
   $("puPick").innerHTML = `
     <div class="puchips">
-      <span class="muted">Pullable (${ids.length}${custom ? ", edited" : ", current banners"}):</span>
+      <span class="muted">${tx("pu.pullable", { n: ids.length, how: tx(custom ? "pu.edited" : "pu.current") })}</span>
       ${ids.map(id => `<span class="puchip"><img class="e${byId.get(id)?.element}" src="${BASE}/images/characters/cs${id}_0_0.webp">${esc(nameOf(byId.get(id)))}
-        <span class="muted">${inPool(id) ? roman(bondOf(id)) : "new"}</span><button data-purm="${id}" title="Remove">✕</button></span>`).join("")}
-      <input type="text" id="puAdd" list="puAddList" placeholder="Add character…" style="width:150px"><datalist id="puAddList">${opts}</datalist>
-      ${ids.length ? `<button class="chip" id="puClear">Clear</button>` : ""}
-      ${custom ? `<button class="chip" id="puReset">Use current banners</button>` : ""}
+        <span class="muted">${inPool(id) ? roman(bondOf(id)) : tx("pu.new")}</span><button data-purm="${id}" title="${tx("pu.remove")}">✕</button></span>`).join("")}
+      <input type="text" id="puAdd" list="puAddList" placeholder="${tx("pu.add")}" style="width:150px"><datalist id="puAddList">${opts}</datalist>
+      ${ids.length ? `<button class="chip" id="puClear">${tx("pu.clear")}</button>` : ""}
+      ${custom ? `<button class="chip" id="puReset">${tx("pu.useBanners")}</button>` : ""}
     </div>`;
   $("puAdd").onchange = e => {
     // accept the short name or any full name (English, Japanese, Chinese, Korean)
@@ -88,10 +88,10 @@ const puKey = pool => [poolKey(pool), state.planner.hp, pullN(), pullApplied().j
 async function puRun() {
   if (plBusy) return;
   const P = state.planner, pool = state.sets[setIdx(P.pool)];
-  if (!pool || !pool.ids.length) return toast(`“${P.pool}” is empty`);
+  if (!pool || !pool.ids.length) return toast(tx("st.empty", { name: nameLabel(P.pool) }));
   plBusy = true; $("plRun").disabled = true; $("plBar").hidden = false;
   const bar = $("plBar").firstElementChild; bar.style.width = "0";
-  const status = s => { $("plStatus").textContent = s; };
+  const status = (...p) => txSet($("plStatus"), ...p);
   const t0 = performance.now();
   try {
     // 1) current state (reuses the upgrade planner's ranking when it is up to date)
@@ -130,11 +130,11 @@ async function puRun() {
       for (const d of data) if (d.ids.includes(id) && d.ids.every(x => owned2.has(x))) s.teams.push(scoreTeam(d, bondFn, cache, used));
     }
     const all = appliedTeams.concat(scen.flatMap(s => s.teams));
-    const simulated = await simulateTeams(all, used, status, f => { bar.style.width = (50 + f * 50).toFixed(1) + "%"; }, "teams with the pulled bonds");
+    const simulated = await simulateTeams(all, used, status, f => { bar.style.width = (50 + f * 50).toFixed(1) + "%"; }, "st.simPulled");
     saveSimCache(cache, used);
 
     // 4) best team / sets: starting point (with applied pulls), then after each further pull
-    status("comparing best teams…");
+    status("st.comparing");
     await new Promise(r => setTimeout(r));
     const base = over.size ? now.filter(t => !t.ids.some(x => over.has(x))).concat(appliedTeams.filter(hpOk)) : now;
     base.sort((a, b) => b.dmg - a.dmg);
@@ -145,10 +145,10 @@ async function puRun() {
       s.best = bestAll(list);
     }
     pullRes = { key: puKey(pool), n: N, nowBest, baseBest, applied, scen };
-    status(`done in ${((performance.now() - t0) / 1000).toFixed(1)}s` + (simulated ? ` · ${simulated.toLocaleString()} teams simulated` : ""));
+    status("st.done", { s: ((performance.now() - t0) / 1000).toFixed(1) }, simulated ? "st.simulated" : null, { n: simulated.toLocaleString() });
     puRender();
   } catch (e) {
-    console.error(e); status("failed: " + e.message);
+    console.error(e); status("st.failed", { err: e.message });
   } finally {
     plBusy = false; $("plRun").disabled = false; $("plBar").hidden = true;
   }
@@ -156,7 +156,7 @@ async function puRun() {
 
 function puRender() {
   const out = $("puOut");
-  if (!pullRes) { out.innerHTML = `<p class="muted">Press Run to simulate ${pullN() === 1 ? "one pull" : pullN() + " pulls"} of each character above.</p>`; return; }
+  if (!pullRes) { out.innerHTML = `<p class="muted">${pullN() === 1 ? tx("pu.press1") : tx("pu.pressN", { n: pullN() })}</p>`; return; }
   const P = state.planner, pool = state.sets[setIdx(P.pool)];
   const sortK = (state.pulls && state.pulls.sortK) || 4;
   const stale = !pool || pullRes.key !== puKey(pool);
@@ -174,41 +174,40 @@ function puRender() {
     `<div class="team">${t.ids.map(id => plMini(id, { need: hl(id) })).join("")}<span class="dmg">${fmtDmg(t.dmg)}</span></div>`).join("");
   // one block per configuration: new total and gain vs the reference, then its teams
   const configOf = (set, ref, k, hl) => {
-    const title = k === 1 ? "Best team" : `Best ${k} teams`;
-    if (!set) return `<div class="puset"><div class="puset-h">${title}</div><span class="muted">none possible</span></div>`;
+    const title = k === 1 ? tx("pu.best1") : tx("pu.bestK", { k });
+    if (!set) return `<div class="puset"><div class="puset-h">${title}</div><span class="muted">${tx("pu.nonePossible")}</span></div>`;
     const g = set.sum - (ref?.sum || 0);
     return `<div class="puset ${g > 0 ? "up" : ""}"><div class="puset-h">${title} · ${fmtDmg(set.sum)}
-      ${g > 0 ? `<span class="gain">+${fmtDmg(g)}</span>` : `<span class="zero">unchanged</span>`}</div>
+      ${g > 0 ? `<span class="gain">+${fmtDmg(g)}</span>` : `<span class="zero">${tx("pu.unchanged")}</span>`}</div>
       <div class="grp">${teamOf(set, hl)}</div></div>`;
   };
-  const bondTxt = s => s.isNew ? `new → ${roman(s.to)}` : s.from >= 5 ? "Ⅴ (maxed)" : `${roman(s.from)} → ${roman(s.to)}`;
+  const bondTxt = s => s.isNew ? tx("pu.newTo", { b: roman(s.to) }) : s.from >= 5 ? tx("pu.maxed") : `${roman(s.from)} → ${roman(s.to)}`;
   const th = (k, label) => `<th data-pusort="${k}" class="${sortK === k ? "on" : ""}">${label}${sortK === k ? " ▾" : ""}</th>`;
-  const totals = sets => `team ${fmtDmg(sets[0]?.sum || 0)} · 2 teams ${fmtDmg(sets[1]?.sum || 0)} · 3 teams ${fmtDmg(sets[2]?.sum || 0)} · 4 teams ${fmtDmg(sets[3]?.sum || 0)}`;
+  const totals = sets => tx("pu.totals", { a: fmtDmg(sets[0]?.sum || 0), b: fmtDmg(sets[1]?.sum || 0), c: fmtDmg(sets[2]?.sum || 0), d: fmtDmg(sets[3]?.sum || 0) });
 
   const appliedBox = combine && pullRes.applied.length ? `
     <div class="puapplied">
-      <div class="row"><b>Combined pulls</b>
+      <div class="row"><b>${tx("pu.combined")}</b>
         ${pullRes.applied.map(a => `<span class="puchip"><img class="e${byId.get(a.id)?.element}" src="${BASE}/images/characters/cs${a.id}_0_0.webp">${esc(nameOf(byId.get(a.id)))}
-          <span class="muted">${bondTxt(a)}${a.count > 1 ? ` (×${a.count})` : ""}</span><button data-puunapply="${a.id}" title="Undo one">✕</button></span>`).join("")}
-        <button class="chip" id="puClearApplied">Clear</button></div>
-      <p class="muted" style="margin:6px 0 0">Together vs now: ${[1, 2, 3, 4].map(k => {
+          <span class="muted">${bondTxt(a)}${a.count > 1 ? ` (×${a.count})` : ""}</span><button data-puunapply="${a.id}" title="${tx("pu.undo")}">✕</button></span>`).join("")}
+        <button class="chip" id="puClearApplied">${tx("pu.clear")}</button></div>
+      <p class="muted" style="margin:6px 0 0">${tx("pu.together")} ${[1, 2, 3, 4].map(k => {
         const g = (B[k - 1]?.sum || 0) - (NOW[k - 1]?.sum || 0);
-        return `${k === 1 ? "best team" : k + " teams"} ${fmtDmg(B[k - 1]?.sum || 0)} ${g > 0 ? `<span class="gain">+${fmtDmg(g)}</span>${pct(g, NOW[k - 1]?.sum)}` : "(unchanged)"}`;
-      }).join(" · ")} <a href="#" id="puShowApplied">show teams</a></p>
+        return `${k === 1 ? tx("pu.bestTeamLow") : tx("pu.kTeams", { k })} ${fmtDmg(B[k - 1]?.sum || 0)} ${g > 0 ? `<span class="gain">+${fmtDmg(g)}</span>${pct(g, NOW[k - 1]?.sum)}` : tx("pu.unchangedP")}`;
+      }).join(" · ")} <a href="#" id="puShowApplied">${tx("pu.showTeams")}</a></p>
       <div class="pusets" id="puAppliedSets" hidden>${[1, 2, 3, 4].map(k => configOf(B[k - 1], NOW[k - 1], k, id => appliedIds.has(id))).join("")}</div>
     </div>` : "";
 
   out.innerHTML = `
-    ${stale ? `<p style="color:var(--accent)">Bonds, members of “${esc(P.pool)}”, the leader HP filter, the number of pulls or the combined pulls changed — press Run to update.</p>` : ""}
+    ${stale ? `<p style="color:var(--accent)">${tx("pu.stale", { pool: esc(nameLabel(P.pool)) })}</p>` : ""}
     ${appliedBox}
-    <p class="muted" style="margin:8px 0">Damage gain from ${pullRes.n === 1 ? "one more copy" : pullRes.n + " more copies"} of each character, compared with
-      ${pullRes.applied.length ? "your best after the combined pulls" : "your current best"} (${totals(B)}).
-      Click a column to sort; click a row to see the new best sets; <b>+</b> (combine) treats that pull as done and recalculates the rest on top of it.</p>
+    <p class="muted" style="margin:8px 0">${tx(pullRes.n === 1 ? "pu.info1" : "pu.infoN", { n: pullRes.n, ref: tx(pullRes.applied.length ? "pu.refApplied" : "pu.refNow"), totals: totals(B) })}
+      ${tx("pu.help")}</p>
     <table class="putable">
-      <tr>${combine ? "<th></th>" : ""}<th class="l">Character</th><th class="l">Bond</th><th class="l">Banner</th>${th(1, "Best team")}${th(2, "2 teams")}${th(3, "3 teams")}${th(4, "4 teams")}</tr>
+      <tr>${combine ? "<th></th>" : ""}<th class="l">${tx("pu.colChar")}</th><th class="l">${tx("pu.colBond")}</th><th class="l">${tx("pu.colBanner")}</th>${th(1, tx("pu.col1"))}${[2, 3, 4].map(k => th(k, tx("pu.colK", { k }))).join("")}</tr>
       ${rows.map(s => `
         <tr data-purow="${s.id}" style="cursor:pointer">
-          ${combine ? `<td class="l"><button class="puadd" data-puapply="${s.id}" ${!s.isNew && s.from >= 5 ? "disabled" : ""} title="Combine: treat this pull as done and recalculate the rest on top of it" aria-label="Combine">+</button></td>` : ""}
+          ${combine ? `<td class="l"><button class="puadd" data-puapply="${s.id}" ${!s.isNew && s.from >= 5 ? "disabled" : ""} title="${tx("pu.combine.title")}" aria-label="${tx("pu.combine")}">+</button></td>` : ""}
           <td class="l"><span class="who" style="display:inline-flex;gap:8px;align-items:center">${plMini(s.id)}<b>${esc(nameOf(byId.get(s.id)))}</b></span></td>
           <td class="l">${bondTxt(s)}</td>
           ${(b => b ? `<td class="l muted" title="${esc(b.members)}">${esc(b.label)}</td>` : `<td class="l muted">—</td>`)(bannerOf(s.id))}

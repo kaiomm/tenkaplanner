@@ -65,6 +65,11 @@ const STYLES = {
   "max potential":  { tag: "12", c: "var(--s0)" },
   "max stars":      { tag: "★",  g: SSR_STAR },
 };
+// The starting set names are stored in English and shown in the page's language (renamed sets show as typed).
+const DEFAULT_SETS = ["obtained", "max lvl", "max discipline", "max potential", "max stars", "new set"];
+const setLabel = s => { const k = s.name.trim().toLowerCase(); return DEFAULT_SETS.includes(k) ? tx("set." + k) : s.name; };
+const nameLabel = name => setLabel({ name });
+window.nameLabel = nameLabel;   // for sync.js
 const styleOf = (s, i) => STYLES[s.name.trim().toLowerCase()] || { c: COLORS[i % COLORS.length] };
 const tagOf = s => (STYLES[s.name.trim().toLowerCase()] || {}).tag || s.name.split(/\s+/).map(w => w[0]).join("").slice(0, 3);
 const cssVars = (s, i) => { const st = styleOf(s, i); return `--g:${st.g || `linear-gradient(${st.c}, ${st.c})`}`; };
@@ -117,7 +122,7 @@ function changeBond(id, d) {
   if (d < 0 && bondOf(id) <= 1) {
     // going below bond I means not obtained: drop the character from every set (asks first if that loses higher stages)
     const others = state.sets.filter(s => s.ids.includes(id) && s.name.trim().toLowerCase() !== "obtained").map(s => s.name);
-    if (others.length && !confirm(`Remove ${nameOf(byId.get(id))} from Obtained? They will also be removed from: ${others.join(", ")}.`)) return;
+    if (others.length && !confirm(tx("msg.removeObtained", { name: nameOf(byId.get(id)), sets: others.map(nameLabel).join(", ") }))) return;
     for (const s of state.sets) s.ids = s.ids.filter(x => x !== id);
     delete state.bonds[id];
     save(); render(); return;

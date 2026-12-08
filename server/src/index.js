@@ -85,9 +85,7 @@ async function route(req, env) {
     const email = cleanEmail(b.email);
     if (!email) fail(400, "bad_email");
     const { results } = await db.prepare("SELECT username FROM users WHERE email_key = ?").bind(email.toLowerCase()).all();
-    if (results.length) await sendMail(env, email, "Your TenkaPlanner username",
-      `The TenkaPlanner account${results.length > 1 ? "s" : ""} using this email:\n\n${results.map(r => "  " + r.username).join("\n")}\n\n` +
-      `Sign in at ${env.SITE_URL}\n\nIf you didn't ask for this, you can ignore this email.`);
+    if (results.length) { const m = MAIL[mailLang(b.lang)]; await sendMail(env, email, m.nameSubject, m.nameText(results.map(r => r.username), env.SITE_URL)); }
     return json({ ok: true });   // same answer whether or not the email is known
   }
 
@@ -99,10 +97,8 @@ async function route(req, env) {
       const token = randomToken();
       await db.prepare("DELETE FROM resets WHERE user_id = ? OR expires_at < ?").bind(user.id, now()).run();
       await db.prepare("INSERT INTO resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)").bind(await sha256(token), user.id, now() + 3600e3).run();
-      await sendMail(env, user.email, "Reset your TenkaPlanner password",
-        `Someone asked to reset the password of the TenkaPlanner account "${user.username}".\n\n` +
-        `Open this link within 1 hour to choose a new password:\n${env.SITE_URL}#reset=${token}\n\n` +
-        `If you didn't ask for this, you can ignore this email; your password stays the same.`);
+      const m = MAIL[mailLang(b.lang)];
+      await sendMail(env, user.email, m.resetSubject, m.resetText(user.username, `${env.SITE_URL}#reset=${token}`));
     }
     return json({ ok: true });   // same answer whether or not the account exists or has an email
   }
@@ -280,6 +276,42 @@ async function checkPassword(password, stored) {
   for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];   // constant time
   return diff === 0;
 }
+
+// ---------- recovery email text, in the language the page was showing (en, ko, jp, sc, tc)
+const mailLang = l => (["en", "ko", "jp", "sc", "tc"].includes(l) ? l : "en");
+const nameList = names => names.map(n => "  " + n).join("\n");
+const MAIL = {
+  en: {
+    nameSubject: "Your TenkaPlanner username",
+    nameText: (names, site) => `The TenkaPlanner account${names.length > 1 ? "s" : ""} using this email:\n\n${nameList(names)}\n\nSign in at ${site}\n\nIf you didn't ask for this, you can ignore this email.`,
+    resetSubject: "Reset your TenkaPlanner password",
+    resetText: (name, link) => `Someone asked to reset the password of the TenkaPlanner account "${name}".\n\nOpen this link within 1 hour to choose a new password:\n${link}\n\nIf you didn't ask for this, you can ignore this email; your password stays the same.`,
+  },
+  ko: {
+    nameSubject: "TenkaPlanner 아이디 안내",
+    nameText: (names, site) => `이 이메일을 사용하는 TenkaPlanner 계정:\n\n${nameList(names)}\n\n로그인: ${site}\n\n요청하지 않으셨다면 이 메일은 무시하셔도 됩니다.`,
+    resetSubject: "TenkaPlanner 비밀번호 재설정",
+    resetText: (name, link) => `TenkaPlanner 계정 "${name}"의 비밀번호 재설정 요청이 있었습니다.\n\n1시간 안에 아래 링크를 열어 새 비밀번호를 정하세요:\n${link}\n\n요청하지 않으셨다면 이 메일은 무시하셔도 됩니다. 비밀번호는 바뀌지 않습니다.`,
+  },
+  jp: {
+    nameSubject: "TenkaPlannerのユーザー名",
+    nameText: (names, site) => `このメールアドレスを使っているTenkaPlannerアカウント:\n\n${nameList(names)}\n\nログイン: ${site}\n\n心当たりがない場合は、このメールを無視してください。`,
+    resetSubject: "TenkaPlannerのパスワード再設定",
+    resetText: (name, link) => `TenkaPlannerアカウント「${name}」のパスワード再設定がリクエストされました。\n\n1時間以内に次のリンクを開いて、新しいパスワードを設定してください:\n${link}\n\n心当たりがない場合は、このメールを無視してください。パスワードは変わりません。`,
+  },
+  sc: {
+    nameSubject: "你的 TenkaPlanner 用户名",
+    nameText: (names, site) => `使用此邮箱的 TenkaPlanner 账户：\n\n${nameList(names)}\n\n登录：${site}\n\n如果这不是你本人的请求，请忽略此邮件。`,
+    resetSubject: "重设你的 TenkaPlanner 密码",
+    resetText: (name, link) => `有人请求重设 TenkaPlanner 账户“${name}”的密码。\n\n请在 1 小时内打开以下链接设置新密码：\n${link}\n\n如果这不是你本人的请求，请忽略此邮件，你的密码不会改变。`,
+  },
+  tc: {
+    nameSubject: "你的 TenkaPlanner 使用者名稱",
+    nameText: (names, site) => `使用此信箱的 TenkaPlanner 帳戶：\n\n${nameList(names)}\n\n登入：${site}\n\n如果這不是你本人的請求，請忽略此郵件。`,
+    resetSubject: "重設你的 TenkaPlanner 密碼",
+    resetText: (name, link) => `有人請求重設 TenkaPlanner 帳戶「${name}」的密碼。\n\n請在 1 小時內開啟以下連結設定新密碼：\n${link}\n\n如果這不是你本人的請求，請忽略此郵件，你的密碼不會改變。`,
+  },
+};
 
 // ---------- email: SMTP (a Gmail account with an app password) over Cloudflare TCP sockets
 

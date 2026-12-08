@@ -19,10 +19,19 @@
   main.doc li { margin: 4px 0; }
   main.doc table { border-collapse: collapse; width: 100%; margin: 8px 0; }
   main.doc th, main.doc td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  .doclang { max-width: 760px; margin: 0 auto; padding: 12px 16px 0; display: flex; justify-content: flex-end; }
+  .note { border-left: 3px solid var(--line); padding-left: 10px; }
 </style>
 </head>
 <body>
-<main class="doc">
+<div class="doclang">
+  <select id="docLang" aria-label="Language">
+    <option value="en">English</option><option value="ko">한국어</option><option value="jp">日本語</option><option value="sc">简体中文</option><option value="tc">繁體中文</option>
+  </select>
+</div>
+
+<!-- ======================================================================= English -->
+<main class="doc" data-doc="en" lang="en">
   <h1>Privacy Policy for TenkaPlanner</h1>
   <p class="muted">Effective date: December 7, 2026 · Last updated: December 7, 2026</p>
 
@@ -149,5 +158,481 @@
 
   <p><a href="./">← Back to TenkaPlanner</a></p>
 </main>
+
+<!-- ======================================================================= 한국어 -->
+<main class="doc" data-doc="ko" lang="ko" hidden>
+  <h1>TenkaPlanner 개인정보 처리방침</h1>
+  <p class="muted">시행일: 2026년 12월 7일 · 최종 수정일: 2026년 12월 7일</p>
+  <p class="note muted">이 번역은 편의를 위해 제공됩니다. 영어판과 내용이 다를 경우 영어판이 우선합니다.</p>
+
+  <p>TenkaPlanner(<a href="https://kaiomm.github.io/tenkaplanner/">https://kaiomm.github.io/tenkaplanner/</a>, 이하 "앱" 또는 "저희")는
+  게임 천하포무 플레이어를 위해 팬이 만든 무료 웹 앱입니다. 보유한 캐릭터와 구속 단계를 기록하고, 세트로 정리하고, 육성과 뽑기를
+  계획할 수 있습니다. 게임 퍼블리셔와는 관계가 없습니다. 이 개인정보 처리방침은 앱이 어떤 정보에 접근하는지, 그 정보를 어떻게
+  사용·저장·공유·보호하는지, 얼마나 보관하는지, 어떻게 삭제할 수 있는지 설명합니다.</p>
+
+  <h2>1. 요약</h2>
+  <ul>
+    <li>계정 없이도 앱을 사용할 수 있습니다. 이 경우 데이터는 브라우저에만 저장됩니다.</li>
+    <li>로그인(Google 또는 TenkaPlanner 아이디·비밀번호)은 선택 사항이며, 본인의 여러 기기 사이에서 앱 데이터를 동기화하는 데만 사용됩니다.</li>
+    <li>저희는 데이터를 판매·대여·공유하지 않으며, 광고를 표시하거나 분석·추적 쿠키를 사용하지 않습니다.</li>
+  </ul>
+
+  <h2>2. 접근하고 수집하는 정보</h2>
+  <h3>2.1 앱에 입력한 데이터</h3>
+  <p>캐릭터 세트, 구속 단계, 페이지 설정(언어, 정렬 순서, 플래너 옵션). 로그인하지 않으면 이 데이터는 기기의 브라우저 로컬
+  저장소에만 저장되며 저희에게 전송되지 않습니다.</p>
+
+  <h3>2.2 Google 사용자 데이터 ("Google로 로그인"을 선택한 경우에만)</h3>
+  <p>앱은 Firebase Authentication을 통한 Google 로그인을 사용하며, 기본 로그인 범위(<code>openid</code>, <code>email</code>,
+  <code>profile</code>)만 요청합니다. Google 계정에서 받는 정보는 다음과 같습니다.</p>
+  <table>
+    <tr><th>데이터</th><th>앱에서의 사용</th></tr>
+    <tr><td>Google 계정 ID(사용자 ID)</td><td>본인만 접근할 수 있도록 동기화 기록을 식별하는 데 사용합니다.</td></tr>
+    <tr><td>이메일 주소</td><td>어느 계정으로 동기화 중인지 알 수 있도록 페이지에 표시합니다("…(으)로 로그인됨"). 다시 로그인할 수 있도록 Firebase Authentication이 보관합니다.</td></tr>
+    <tr><td>이름과 프로필 사진</td><td>앱에서 사용하거나 저장하지 않습니다.</td></tr>
+  </table>
+  <p>앱은 그 밖의 Google 데이터(Gmail, Drive, 주소록, 캘린더 등 다른 Google 서비스)에 대한 접근을 요청하지 않습니다.</p>
+
+  <h3>2.3 클라우드에 저장되는 동기화 데이터</h3>
+  <p>로그인하면 앱은 Google Cloud Firestore에 계정별 기록 하나를 저장합니다. 여기에는 앱 데이터(세트, 구속 단계, 페이지 설정),
+  버전 번호, 마지막 변경 시각, "Chrome on Windows" 같은 짧은 기기 이름이 들어 있습니다. 이름, 이메일, 사진은 이 기록에 포함되지 않습니다.</p>
+
+  <h3>2.4 TenkaPlanner 계정(아이디와 비밀번호)</h3>
+  <p>Google 대신 TenkaPlanner 계정을 만들면, 저희 계정 서버(Cloudflare Workers에서 실행되며 Cloudflare D1 데이터베이스 사용)가
+  다음을 저장합니다.</p>
+  <ul>
+    <li>아이디</li>
+    <li>비밀번호(솔트를 적용한 PBKDF2-SHA256 해시로만 저장하며, 비밀번호 자체는 저장하지 않습니다)</li>
+    <li>복구용 이메일 주소(추가하기로 한 경우에만)</li>
+    <li>앱 데이터(세트, 구속 단계, 페이지 설정), 버전 번호, 마지막 변경 시각, "Chrome on Windows" 같은 짧은 기기 이름</li>
+    <li>로그인한 브라우저마다 해시 처리된 로그인 토큰과 그 생성·마지막 사용 시각</li>
+    <li>반복된 로그인 시도를 제한하기 위한 IP 주소별 단기 카운터(몇 분에서 1시간 뒤 삭제)</li>
+  </ul>
+  <p>복구용 이메일은 요청했을 때 아이디나 비밀번호 재설정 링크를 보내는 데만 사용합니다. 이 메일은 앱의 Gmail 계정에서
+  Google 메일 서버를 통해 발송됩니다.</p>
+
+  <h3>2.5 기술 데이터</h3>
+  <p>앱 자체는 IP 주소, 로그, 분석 데이터를 수집하지 않습니다. 호스팅 제공업체(GitHub Pages), Google(Firebase),
+  Cloudflare(계정 서버)는 각자의 개인정보 처리방침에 따라 서비스 제공을 위해 IP 주소 같은 일반적인 기술 데이터를 처리할 수 있습니다.</p>
+
+  <h2>3. 정보의 사용</h2>
+  <p>정보는 앱의 사용자 기능을 제공하고 개선하는 데만 사용합니다.</p>
+  <ul>
+    <li>앱 데이터를 저장하고, 로그인한 기기들 사이에서 동기화하기 위해</li>
+    <li>어떤 Google 계정으로 로그인했는지 보여 주기 위해</li>
+    <li>두 기기에서 동시에 데이터를 바꿨을 때 충돌을 해결하기 위해</li>
+  </ul>
+  <p>광고, 프로파일링, 판매, 머신러닝·AI 모델 학습에는 사용하지 않습니다.</p>
+
+  <h2>4. 정보의 공유</h2>
+  <p>저희는 정보를 제3자에게 판매·대여·거래·공유하지 않습니다. 데이터는 저희를 대신해 앱을 운영하는 다음 서비스 제공업체만 처리합니다.</p>
+  <ul>
+    <li><strong>Google Firebase</strong>(Authentication, Cloud Firestore): 로그인과 동기화 기록 저장
+    (<a href="https://firebase.google.com/support/privacy">Firebase 개인정보 안내</a>)</li>
+    <li><strong>Cloudflare</strong>(Workers, D1): TenkaPlanner 계정 서버 운영과 계정 저장
+    (<a href="https://www.cloudflare.com/privacypolicy/">Cloudflare 개인정보 처리방침</a>)</li>
+    <li><strong>Google Gmail</strong>: 계정 복구 메일 발송 (<a href="https://policies.google.com/privacy">Google 개인정보처리방침</a>)</li>
+    <li><strong>GitHub Pages</strong>: 웹사이트 호스팅</li>
+  </ul>
+  <p>법률에 따라 요구되는 경우에만 정보를 공개할 수 있습니다.</p>
+
+  <h2>5. 정보의 저장과 보호</h2>
+  <ul>
+    <li>클라우드 데이터는 Google Cloud Firestore에 저장되며, Google이 전송 중(HTTPS)과 저장 시 모두 암호화합니다.</li>
+    <li>데이터베이스 보안 규칙에 따라 로그인한 사용자는 자신의 기록만 읽고 쓸 수 있으며, 다른 사용자는 접근할 수 없습니다.</li>
+    <li>TenkaPlanner 계정의 비밀번호는 솔트 적용 해시로만, 로그인 토큰은 해시로만 저장하며, 반복된 로그인 시도는 횟수를 제한합니다.</li>
+    <li>프로젝트 관리 콘솔에는 앱 관리자만 접근할 수 있으며, Google 계정 보안으로 보호됩니다.</li>
+  </ul>
+
+  <h2>6. 보관과 삭제</h2>
+  <ul>
+    <li><strong>로컬 데이터</strong>는 직접 삭제할 때까지 브라우저에 남습니다(브라우저 설정에서 이 사이트의 데이터 삭제). 로그아웃해도 기기에 남습니다.</li>
+    <li><strong>TenkaPlanner 계정:</strong> 언제든지 직접 계정과 클라우드 사본을 삭제할 수 있습니다(동기화 버튼 → 계정 삭제). 삭제는 즉시, 영구적으로 이루어집니다.</li>
+    <li><strong>Google 계정의 클라우드 데이터와 로그인 기록</strong>은 동기화를 사용하는 동안 보관됩니다.
+    <a href="https://github.com/kaiomm/tenkaplanner/issues">github.com/kaiomm/tenkaplanner/issues</a>에 이슈를 남겨 언제든지 삭제를 요청할 수 있으며,
+    30일 이내에 클라우드 기록과 Firebase Authentication 계정이 삭제됩니다.</li>
+    <li><a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>에서 언제든지 TenkaPlanner의 Google 계정 접근 권한을 취소할 수 있습니다.</li>
+  </ul>
+
+  <h2>7. Google API 서비스 사용자 데이터 정책</h2>
+  <p>TenkaPlanner가 Google API로부터 받은 정보를 사용하고 다른 앱으로 전송하는 것은 제한적 사용 요구사항을 포함한
+  <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 서비스 사용자 데이터 정책</a>을 따릅니다.</p>
+
+  <h2>8. 앱이 불러오는 다른 콘텐츠</h2>
+  <p>캐릭터 데이터와 번역은 <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a>에서, 캐릭터 이름과 아이콘은
+  <a href="https://tkfmdata.com/">TKFM Data Room</a>에서 불러옵니다. 이들에게 개인정보를 보내지는 않지만, 다른 웹사이트와 마찬가지로
+  브라우저가 파일을 불러올 때 IP 주소를 받을 수 있습니다.</p>
+
+  <h2>9. 아동</h2>
+  <p>앱은 13세 미만 아동을 대상으로 하지 않으며, 아동의 개인정보를 알면서 수집하지 않습니다.</p>
+
+  <h2>10. 방침의 변경</h2>
+  <p>이 방침이 바뀌면 새 "최종 수정일"과 함께 이 페이지에 게시합니다.</p>
+
+  <h2>11. 문의</h2>
+  <p>이 방침이나 데이터에 관한 질문과 요청은 <a href="https://github.com/kaiomm/tenkaplanner/issues">github.com/kaiomm/tenkaplanner/issues</a>에 이슈를 남겨 주세요.</p>
+
+  <p><a href="./">← TenkaPlanner로 돌아가기</a></p>
+</main>
+
+<!-- ======================================================================= 日本語 -->
+<main class="doc" data-doc="jp" lang="ja" hidden>
+  <h1>TenkaPlanner プライバシーポリシー</h1>
+  <p class="muted">施行日: 2026年12月7日 · 最終更新日: 2026年12月7日</p>
+  <p class="note muted">この翻訳は便宜のために提供しています。英語版と内容が異なる場合は、英語版が優先されます。</p>
+
+  <p>TenkaPlanner(<a href="https://kaiomm.github.io/tenkaplanner/">https://kaiomm.github.io/tenkaplanner/</a>、以下「本アプリ」または「私たち」)は、
+  ゲーム「天下布魔」のプレイヤー向けにファンが作った無料のウェブアプリです。所持キャラと絆レベルを記録し、セットに整理し、育成やガチャを
+  計画できます。ゲームのパブリッシャーとは関係ありません。本ポリシーでは、本アプリがどの情報にアクセスし、それをどのように利用・保存・
+  共有・保護するか、どのくらい保管するか、どのように削除できるかを説明します。</p>
+
+  <h2>1. 概要</h2>
+  <ul>
+    <li>アカウントなしで本アプリを利用できます。その場合、データはブラウザ内にのみ保存されます。</li>
+    <li>ログイン(GoogleまたはTenkaPlannerのユーザー名とパスワード)は任意で、ご自身の端末間でアプリのデータを同期するためだけに使われます。</li>
+    <li>私たちはデータを販売・貸与・共有せず、広告の表示や、分析・トラッキング用クッキーの使用も行いません。</li>
+  </ul>
+
+  <h2>2. アクセス・収集する情報</h2>
+  <h3>2.1 アプリに入力したデータ</h3>
+  <p>キャラのセット、絆レベル、ページ設定(言語、並び順、プランナーのオプション)。ログインしない場合、これらは端末のブラウザの
+  ローカルストレージにのみ保存され、私たちに送信されることはありません。</p>
+
+  <h3>2.2 Googleユーザーデータ(「Googleでログイン」を選んだ場合のみ)</h3>
+  <p>本アプリはFirebase Authenticationを通じたGoogleログインを使い、基本的なログイン用スコープ(<code>openid</code>、<code>email</code>、
+  <code>profile</code>)のみを要求します。Googleアカウントから受け取る情報は次のとおりです。</p>
+  <table>
+    <tr><th>データ</th><th>本アプリでの利用</th></tr>
+    <tr><td>GoogleアカウントID(ユーザーID)</td><td>ご本人だけがアクセスできるよう、同期データを識別するために使います。</td></tr>
+    <tr><td>メールアドレス</td><td>どのアカウントで同期しているか分かるよう、ページに表示します(「…でログイン中」)。再ログインできるようFirebase Authenticationが保管します。</td></tr>
+    <tr><td>名前とプロフィール写真</td><td>本アプリでは使用も保存もしません。</td></tr>
+  </table>
+  <p>本アプリは、その他のGoogleデータ(Gmail、ドライブ、連絡先、カレンダーなどのGoogleサービス)へのアクセスを要求しません。</p>
+
+  <h3>2.3 クラウドに保存される同期データ</h3>
+  <p>ログイン中、本アプリはGoogle Cloud Firestoreにアカウントごとに1件の記録を保存します。内容は、アプリのデータ(セット、絆レベル、
+  ページ設定)、バージョン番号、最終変更日時、「Chrome on Windows」のような短い端末名です。名前、メールアドレス、写真はこの記録に含まれません。</p>
+
+  <h3>2.4 TenkaPlannerアカウント(ユーザー名とパスワード)</h3>
+  <p>Googleの代わりにTenkaPlannerアカウントを作成した場合、私たちのアカウントサーバー(Cloudflare Workers上で動作し、Cloudflare D1
+  データベースを使用)は次の情報を保存します。</p>
+  <ul>
+    <li>ユーザー名</li>
+    <li>パスワード(ソルト付きPBKDF2-SHA256ハッシュとしてのみ保存し、パスワードそのものは保存しません)</li>
+    <li>復旧用メールアドレス(追加した場合のみ)</li>
+    <li>アプリのデータ(セット、絆レベル、ページ設定)、バージョン番号、最終変更日時、「Chrome on Windows」のような短い端末名</li>
+    <li>ログイン中のブラウザごとの、ハッシュ化したログイントークンとその作成・最終使用日時</li>
+    <li>繰り返しのログイン試行を制限するための、IPアドレスごとの短期カウンター(数分〜1時間で削除)</li>
+  </ul>
+  <p>復旧用メールは、ご依頼があったときにユーザー名やパスワード再設定リンクを送るためだけに使います。これらのメールは、
+  本アプリのGmailアカウントからGoogleのメールサーバーを通じて送信されます。</p>
+
+  <h3>2.5 技術データ</h3>
+  <p>本アプリ自体はIPアドレス、ログ、分析データを収集しません。ホスティング事業者(GitHub Pages)、Google(Firebase)、
+  Cloudflare(アカウントサーバー)は、それぞれのプライバシーポリシーに基づき、サービス提供のためにIPアドレスなどの一般的な技術データを処理することがあります。</p>
+
+  <h2>3. 情報の利用</h2>
+  <p>情報は、本アプリの利用者向け機能の提供と改善のためだけに使います。</p>
+  <ul>
+    <li>アプリのデータを保存し、ログインした端末間で同期するため</li>
+    <li>どのGoogleアカウントでログインしているかを表示するため</li>
+    <li>2つの端末で同時にデータが変更されたときの競合を解決するため</li>
+  </ul>
+  <p>広告、プロファイリング、販売、機械学習・AIモデルの学習には使いません。</p>
+
+  <h2>4. 情報の共有</h2>
+  <p>私たちは情報を第三者に販売・貸与・取引・共有しません。データは、私たちに代わって本アプリを運営する次のサービス事業者のみが処理します。</p>
+  <ul>
+    <li><strong>Google Firebase</strong>(AuthenticationとCloud Firestore): ログインと同期データの保存
+    (<a href="https://firebase.google.com/support/privacy">Firebaseのプライバシー情報</a>)</li>
+    <li><strong>Cloudflare</strong>(WorkersとD1): TenkaPlannerアカウントサーバーの運営とアカウントの保存
+    (<a href="https://www.cloudflare.com/privacypolicy/">Cloudflareのプライバシーポリシー</a>)</li>
+    <li><strong>Google Gmail</strong>: アカウント復旧メールの送信 (<a href="https://policies.google.com/privacy">Googleのプライバシーポリシー</a>)</li>
+    <li><strong>GitHub Pages</strong>: ウェブサイトのホスティング</li>
+  </ul>
+  <p>法令で求められた場合にのみ、情報を開示することがあります。</p>
+
+  <h2>5. 情報の保存と保護</h2>
+  <ul>
+    <li>クラウドのデータはGoogle Cloud Firestoreに保存され、Googleにより通信中(HTTPS)と保存時の両方で暗号化されます。</li>
+    <li>データベースのセキュリティルールにより、ログインした各ユーザーは自分の記録のみを読み書きでき、他のユーザーはアクセスできません。</li>
+    <li>TenkaPlannerアカウントのパスワードはソルト付きハッシュとしてのみ、ログイントークンはハッシュとしてのみ保存し、繰り返しのログイン試行は回数を制限しています。</li>
+    <li>プロジェクトの管理コンソールにアクセスできるのは本アプリの管理者のみで、Googleアカウントのセキュリティで保護されています。</li>
+  </ul>
+
+  <h2>6. 保管と削除</h2>
+  <ul>
+    <li><strong>ローカルデータ</strong>は、削除するまでブラウザに残ります(ブラウザの設定でこのサイトのデータを削除)。ログアウトしても端末に残ります。</li>
+    <li><strong>TenkaPlannerアカウント:</strong> いつでもご自身でアカウントとクラウド上のコピーを削除できます(同期ボタン → アカウントを削除)。削除は即時かつ完全に行われます。</li>
+    <li><strong>Googleアカウントのクラウドデータとログイン記録</strong>は、同期を利用している間保管されます。
+    <a href="https://github.com/kaiomm/tenkaplanner/issues">github.com/kaiomm/tenkaplanner/issues</a>でissueを作成すれば、いつでも削除を依頼できます。
+    クラウドの記録とFirebase Authenticationのアカウントは30日以内に削除されます。</li>
+    <li><a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>から、いつでもTenkaPlannerのGoogleアカウントへのアクセスを取り消せます。</li>
+  </ul>
+
+  <h2>7. Google APIサービスのユーザーデータに関するポリシー</h2>
+  <p>TenkaPlannerによるGoogle APIから受け取った情報の利用および他のアプリへの転送は、限定使用の要件を含む
+  <a href="https://developers.google.com/terms/api-services-user-data-policy">Google APIサービスのユーザーデータに関するポリシー</a>に従います。</p>
+
+  <h2>8. 本アプリが読み込むその他のコンテンツ</h2>
+  <p>キャラデータと翻訳は<a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a>から、キャラ名とアイコンは
+  <a href="https://tkfmdata.com/">TKFM Data Room</a>から読み込みます。これらに個人データは送信しませんが、他のウェブサイトと同様に、
+  ブラウザがファイルを読み込む際にIPアドレスを受け取る可能性があります。</p>
+
+  <h2>9. 子ども</h2>
+  <p>本アプリは13歳未満の子どもを対象としておらず、子どもの個人情報を故意に収集することはありません。</p>
+
+  <h2>10. 本ポリシーの変更</h2>
+  <p>本ポリシーを変更した場合は、新しい「最終更新日」とともにこのページに掲載します。</p>
+
+  <h2>11. お問い合わせ</h2>
+  <p>本ポリシーやデータに関するご質問・ご依頼は、<a href="https://github.com/kaiomm/tenkaplanner/issues">github.com/kaiomm/tenkaplanner/issues</a>でissueを作成してください。</p>
+
+  <p><a href="./">← TenkaPlannerに戻る</a></p>
+</main>
+
+<!-- ======================================================================= 简体中文 -->
+<main class="doc" data-doc="sc" lang="zh-Hans" hidden>
+  <h1>TenkaPlanner 隐私政策</h1>
+  <p class="muted">生效日期：2026年12月7日 · 最后更新：2026年12月7日</p>
+  <p class="note muted">本译文仅为方便阅读而提供。如与英文版有出入，以英文版为准。</p>
+
+  <p>TenkaPlanner（<a href="https://kaiomm.github.io/tenkaplanner/">https://kaiomm.github.io/tenkaplanner/</a>，以下称“本应用”或“我们”）是为游戏《天下布魔》
+  玩家制作的免费玩家自制网页应用。你可以记录拥有的角色和羁绊等级，把它们整理成分组，并规划培养和抽卡。本应用与游戏发行商无关。
+  本隐私政策说明本应用会访问哪些信息、如何使用、存储、共享和保护这些信息、保存多久，以及你如何删除它们。</p>
+
+  <h2>1. 摘要</h2>
+  <ul>
+    <li>无需账户即可使用本应用。此时你的数据只保存在你的浏览器中。</li>
+    <li>登录（使用 Google，或使用 TenkaPlanner 用户名和密码）是可选的，仅用于在你自己的设备之间同步应用数据。</li>
+    <li>我们不会出售、出租或共享你的数据，不显示广告，也不使用分析或跟踪 Cookie。</li>
+  </ul>
+
+  <h2>2. 我们访问和收集的信息</h2>
+  <h3>2.1 你在应用中输入的数据</h3>
+  <p>你的角色分组、羁绊等级和页面设置（语言、排序方式、规划选项）。不登录时，这些数据只保存在你设备上浏览器的本地存储中，绝不会发送给我们。</p>
+
+  <h3>2.2 Google 用户数据（仅在你选择“使用 Google 登录”时）</h3>
+  <p>本应用通过 Firebase Authentication 使用 Google 登录，只请求基本的登录范围（<code>openid</code>、<code>email</code>、<code>profile</code>）。
+  从你的 Google 账户中获得：</p>
+  <table>
+    <tr><th>数据</th><th>本应用的用途</th></tr>
+    <tr><td>Google 账户 ID（用户 ID）</td><td>用于识别你的同步记录，确保只有你能访问。</td></tr>
+    <tr><td>电子邮件地址</td><td>显示在页面上（“已以…登录”），让你知道正在同步的是哪个账户。由 Firebase Authentication 保存，以便你再次登录。</td></tr>
+    <tr><td>姓名和头像</td><td>本应用不使用也不保存。</td></tr>
+  </table>
+  <p>本应用不会请求访问任何其他 Google 数据（不涉及 Gmail、云端硬盘、通讯录、日历或其他 Google 服务）。</p>
+
+  <h3>2.3 保存在云端的同步数据</h3>
+  <p>登录后，本应用会在 Google Cloud Firestore 中为你的账户保存一条记录，内容包括：应用数据（分组、羁绊等级和页面设置）、版本号、
+  最后修改时间，以及类似“Chrome on Windows”的简短设备名称。你的姓名、电子邮件和头像不包含在此记录中。</p>
+
+  <h3>2.4 TenkaPlanner 账户（用户名和密码）</h3>
+  <p>如果你创建 TenkaPlanner 账户而不是使用 Google，我们的账户服务器（运行于 Cloudflare Workers，使用 Cloudflare D1 数据库）会保存：</p>
+  <ul>
+    <li>你的用户名；</li>
+    <li>你的密码，仅以加盐的 PBKDF2-SHA256 哈希形式保存（从不保存密码本身）；</li>
+    <li>你的找回邮箱地址，仅在你选择添加时保存；</li>
+    <li>你的应用数据（分组、羁绊等级和页面设置）、版本号、最后修改时间以及类似“Chrome on Windows”的简短设备名称；</li>
+    <li>你登录的每个浏览器的哈希登录令牌，及其创建和最后使用的时间；</li>
+    <li>按 IP 地址记录的短期计数器，用于限制反复登录尝试（几分钟到一小时后删除）。</li>
+  </ul>
+  <p>找回邮箱只用于在你请求时发送你的用户名或密码重设链接。这些邮件由本应用的 Gmail 账户通过 Google 的邮件服务器发送。</p>
+
+  <h3>2.5 技术数据</h3>
+  <p>本应用本身不收集 IP 地址、日志或分析数据。托管服务商（GitHub Pages）、Google（Firebase）和 Cloudflare（账户服务器）可能会依据其各自的隐私政策，
+  为提供服务而处理 IP 地址等标准技术数据。</p>
+
+  <h2>3. 我们如何使用信息</h2>
+  <p>信息仅用于提供和改进本应用面向用户的功能：</p>
+  <ul>
+    <li>保存你的应用数据，并在你登录的设备之间保持同步；</li>
+    <li>向你显示当前登录的是哪个 Google 账户；</li>
+    <li>在你的两台设备同时修改数据时解决冲突。</li>
+  </ul>
+  <p>信息不会用于广告、用户画像、出售，或训练机器学习或 AI 模型。</p>
+
+  <h2>4. 我们如何共享信息</h2>
+  <p>我们不会向第三方出售、出租、交易或共享你的信息。你的数据只由代表我们运行本应用的服务商处理：</p>
+  <ul>
+    <li><strong>Google Firebase</strong>（Authentication 和 Cloud Firestore），用于登录和保存你的同步记录
+    （<a href="https://firebase.google.com/support/privacy">Firebase 隐私信息</a>）；</li>
+    <li><strong>Cloudflare</strong>（Workers 和 D1），用于运行 TenkaPlanner 账户服务器并保存 TenkaPlanner 账户
+    （<a href="https://www.cloudflare.com/privacypolicy/">Cloudflare 隐私政策</a>）；</li>
+    <li><strong>Google Gmail</strong>，用于发送账户找回邮件（<a href="https://policies.google.com/privacy">Google 隐私权政策</a>）；</li>
+    <li><strong>GitHub Pages</strong>，用于托管网站。</li>
+  </ul>
+  <p>只有在法律要求时，我们才可能披露信息。</p>
+
+  <h2>5. 我们如何存储和保护信息</h2>
+  <ul>
+    <li>云端数据保存在 Google Cloud Firestore 中，由 Google 在传输中（HTTPS）和存储时加密。</li>
+    <li>数据库安全规则只允许每位已登录用户读写自己的记录，其他用户无法访问。</li>
+    <li>TenkaPlanner 账户的密码仅以加盐哈希保存，登录令牌仅以哈希保存，并限制反复登录尝试的频率。</li>
+    <li>只有本应用的维护者可以访问项目管理控制台，并受 Google 账户安全措施保护。</li>
+  </ul>
+
+  <h2>6. 数据保留和删除</h2>
+  <ul>
+    <li><strong>本地数据</strong>会一直保留在你的浏览器中，直到你将其删除（在浏览器设置中清除本网站的数据）。退出登录后数据仍保留在你的设备上。</li>
+    <li><strong>TenkaPlanner 账户：</strong>你可以随时自行删除账户及其云端副本（同步按钮 → 删除账户）。删除立即生效且无法恢复。</li>
+    <li><strong>Google 账户的云端数据和登录记录</strong>会在你使用同步期间保留。你可以随时在
+    <a href="https://github.com/kaiomm/tenkaplanner/issues">github.com/kaiomm/tenkaplanner/issues</a> 提交 issue 请求删除，
+    你的云端记录和 Firebase Authentication 账户将在 30 天内删除。</li>
+    <li>你可以随时在 <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a> 撤销 TenkaPlanner 对你 Google 账户的访问权限。</li>
+  </ul>
+
+  <h2>7. Google API 服务用户数据政策</h2>
+  <p>TenkaPlanner 对从 Google API 获得的信息的使用以及向任何其他应用的传输，将遵守
+  <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 服务用户数据政策</a>，包括“有限使用”要求。</p>
+
+  <h2>8. 本应用加载的其他内容</h2>
+  <p>角色数据和翻译从 <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a> 加载，角色名称和图标从
+  <a href="https://tkfmdata.com/">TKFM Data Room</a> 加载。我们不会向它们发送个人数据；与任何网站一样，在你的浏览器加载其文件时，它们可能会收到你的 IP 地址。</p>
+
+  <h2>9. 儿童</h2>
+  <p>本应用并非面向 13 岁以下儿童，也不会在知情的情况下收集儿童的个人信息。</p>
+
+  <h2>10. 政策变更</h2>
+  <p>如本政策有变更，更新后的版本会连同新的“最后更新”日期发布在本页面。</p>
+
+  <h2>11. 联系方式</h2>
+  <p>关于本政策或你的数据的问题或请求：请在 <a href="https://github.com/kaiomm/tenkaplanner/issues">github.com/kaiomm/tenkaplanner/issues</a> 提交 issue。</p>
+
+  <p><a href="./">← 返回 TenkaPlanner</a></p>
+</main>
+
+<!-- ======================================================================= 繁體中文 -->
+<main class="doc" data-doc="tc" lang="zh-Hant" hidden>
+  <h1>TenkaPlanner 隱私權政策</h1>
+  <p class="muted">生效日期：2026年12月7日 · 最後更新：2026年12月7日</p>
+  <p class="note muted">本譯文僅為方便閱讀而提供。如與英文版有出入，以英文版為準。</p>
+
+  <p>TenkaPlanner（<a href="https://kaiomm.github.io/tenkaplanner/">https://kaiomm.github.io/tenkaplanner/</a>，以下稱「本應用程式」或「我們」）是為遊戲《天下布魔》
+  玩家製作的免費玩家自製網頁應用程式。你可以記錄擁有的角色和羈絆等級，把它們整理成分組，並規劃培養和抽卡。本應用程式與遊戲發行商無關。
+  本隱私權政策說明本應用程式會存取哪些資訊、如何使用、儲存、分享和保護這些資訊、保存多久，以及你如何刪除它們。</p>
+
+  <h2>1. 摘要</h2>
+  <ul>
+    <li>不需要帳戶即可使用本應用程式。此時你的資料只保存在你的瀏覽器中。</li>
+    <li>登入（使用 Google，或使用 TenkaPlanner 使用者名稱和密碼）是選擇性的，僅用於在你自己的裝置之間同步應用程式資料。</li>
+    <li>我們不會出售、出租或分享你的資料，不顯示廣告，也不使用分析或追蹤 Cookie。</li>
+  </ul>
+
+  <h2>2. 我們存取和收集的資訊</h2>
+  <h3>2.1 你在應用程式中輸入的資料</h3>
+  <p>你的角色分組、羈絆等級和頁面設定（語言、排序方式、規劃選項）。不登入時，這些資料只保存在你裝置上瀏覽器的本機儲存空間中，絕不會傳送給我們。</p>
+
+  <h3>2.2 Google 使用者資料（僅在你選擇「使用 Google 登入」時）</h3>
+  <p>本應用程式透過 Firebase Authentication 使用 Google 登入，只要求基本的登入範圍（<code>openid</code>、<code>email</code>、<code>profile</code>）。
+  從你的 Google 帳戶中取得：</p>
+  <table>
+    <tr><th>資料</th><th>本應用程式的用途</th></tr>
+    <tr><td>Google 帳戶 ID（使用者 ID）</td><td>用於識別你的同步記錄，確保只有你能存取。</td></tr>
+    <tr><td>電子郵件地址</td><td>顯示在頁面上（「已以…登入」），讓你知道正在同步的是哪個帳戶。由 Firebase Authentication 保存，以便你再次登入。</td></tr>
+    <tr><td>姓名和大頭貼</td><td>本應用程式不使用也不保存。</td></tr>
+  </table>
+  <p>本應用程式不會要求存取任何其他 Google 資料（不涉及 Gmail、雲端硬碟、聯絡人、日曆或其他 Google 服務）。</p>
+
+  <h3>2.3 保存在雲端的同步資料</h3>
+  <p>登入後，本應用程式會在 Google Cloud Firestore 中為你的帳戶保存一筆記錄，內容包括：應用程式資料（分組、羈絆等級和頁面設定）、版本號、
+  最後修改時間，以及類似「Chrome on Windows」的簡短裝置名稱。你的姓名、電子郵件和大頭貼不包含在此記錄中。</p>
+
+  <h3>2.4 TenkaPlanner 帳戶（使用者名稱和密碼）</h3>
+  <p>如果你建立 TenkaPlanner 帳戶而不是使用 Google，我們的帳戶伺服器（執行於 Cloudflare Workers，使用 Cloudflare D1 資料庫）會保存：</p>
+  <ul>
+    <li>你的使用者名稱；</li>
+    <li>你的密碼，僅以加鹽的 PBKDF2-SHA256 雜湊形式保存（從不保存密碼本身）；</li>
+    <li>你的找回信箱地址，僅在你選擇新增時保存；</li>
+    <li>你的應用程式資料（分組、羈絆等級和頁面設定）、版本號、最後修改時間以及類似「Chrome on Windows」的簡短裝置名稱；</li>
+    <li>你登入的每個瀏覽器的雜湊登入權杖，及其建立和最後使用的時間；</li>
+    <li>依 IP 位址記錄的短期計數器，用於限制反覆登入嘗試（幾分鐘到一小時後刪除）。</li>
+  </ul>
+  <p>找回信箱只用於在你要求時寄送你的使用者名稱或密碼重設連結。這些郵件由本應用程式的 Gmail 帳戶透過 Google 的郵件伺服器寄出。</p>
+
+  <h3>2.5 技術資料</h3>
+  <p>本應用程式本身不收集 IP 位址、記錄或分析資料。代管服務商（GitHub Pages）、Google（Firebase）和 Cloudflare（帳戶伺服器）可能會依據其各自的隱私權政策，
+  為提供服務而處理 IP 位址等標準技術資料。</p>
+
+  <h2>3. 我們如何使用資訊</h2>
+  <p>資訊僅用於提供和改善本應用程式面向使用者的功能：</p>
+  <ul>
+    <li>保存你的應用程式資料，並在你登入的裝置之間保持同步；</li>
+    <li>向你顯示目前登入的是哪個 Google 帳戶；</li>
+    <li>在你的兩台裝置同時修改資料時解決衝突。</li>
+  </ul>
+  <p>資訊不會用於廣告、使用者剖析、出售，或訓練機器學習或 AI 模型。</p>
+
+  <h2>4. 我們如何分享資訊</h2>
+  <p>我們不會向第三方出售、出租、交易或分享你的資訊。你的資料只由代表我們執行本應用程式的服務商處理：</p>
+  <ul>
+    <li><strong>Google Firebase</strong>（Authentication 和 Cloud Firestore），用於登入和保存你的同步記錄
+    （<a href="https://firebase.google.com/support/privacy">Firebase 隱私權資訊</a>）；</li>
+    <li><strong>Cloudflare</strong>（Workers 和 D1），用於執行 TenkaPlanner 帳戶伺服器並保存 TenkaPlanner 帳戶
+    （<a href="https://www.cloudflare.com/privacypolicy/">Cloudflare 隱私權政策</a>）；</li>
+    <li><strong>Google Gmail</strong>，用於寄送帳戶找回郵件（<a href="https://policies.google.com/privacy">Google 隱私權政策</a>）；</li>
+    <li><strong>GitHub Pages</strong>，用於代管網站。</li>
+  </ul>
+  <p>只有在法律要求時，我們才可能揭露資訊。</p>
+
+  <h2>5. 我們如何儲存和保護資訊</h2>
+  <ul>
+    <li>雲端資料保存在 Google Cloud Firestore 中，由 Google 在傳輸中（HTTPS）和儲存時加密。</li>
+    <li>資料庫安全規則只允許每位已登入使用者讀寫自己的記錄，其他使用者無法存取。</li>
+    <li>TenkaPlanner 帳戶的密碼僅以加鹽雜湊保存，登入權杖僅以雜湊保存，並限制反覆登入嘗試的頻率。</li>
+    <li>只有本應用程式的維護者可以存取專案管理主控台，並受 Google 帳戶安全措施保護。</li>
+  </ul>
+
+  <h2>6. 資料保留和刪除</h2>
+  <ul>
+    <li><strong>本機資料</strong>會一直保留在你的瀏覽器中，直到你將其刪除（在瀏覽器設定中清除本網站的資料）。登出後資料仍保留在你的裝置上。</li>
+    <li><strong>TenkaPlanner 帳戶：</strong>你可以隨時自行刪除帳戶及其雲端副本（同步按鈕 → 刪除帳戶）。刪除立即生效且無法復原。</li>
+    <li><strong>Google 帳戶的雲端資料和登入記錄</strong>會在你使用同步期間保留。你可以隨時在
+    <a href="https://github.com/kaiomm/tenkaplanner/issues">github.com/kaiomm/tenkaplanner/issues</a> 提交 issue 要求刪除，
+    你的雲端記錄和 Firebase Authentication 帳戶將在 30 天內刪除。</li>
+    <li>你可以隨時在 <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a> 撤銷 TenkaPlanner 對你 Google 帳戶的存取權。</li>
+  </ul>
+
+  <h2>7. Google API 服務使用者資料政策</h2>
+  <p>TenkaPlanner 對從 Google API 取得的資訊的使用以及向任何其他應用程式的傳輸，將遵守
+  <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 服務使用者資料政策</a>，包括「有限使用」規定。</p>
+
+  <h2>8. 本應用程式載入的其他內容</h2>
+  <p>角色資料和翻譯從 <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a> 載入，角色名稱和圖示從
+  <a href="https://tkfmdata.com/">TKFM Data Room</a> 載入。我們不會向它們傳送個人資料；與任何網站一樣，在你的瀏覽器載入其檔案時，它們可能會收到你的 IP 位址。</p>
+
+  <h2>9. 兒童</h2>
+  <p>本應用程式並非以 13 歲以下兒童為對象，也不會在知情的情況下收集兒童的個人資訊。</p>
+
+  <h2>10. 政策變更</h2>
+  <p>如本政策有變更，更新後的版本會連同新的「最後更新」日期公布在本頁面。</p>
+
+  <h2>11. 聯絡方式</h2>
+  <p>關於本政策或你的資料的問題或要求：請在 <a href="https://github.com/kaiomm/tenkaplanner/issues">github.com/kaiomm/tenkaplanner/issues</a> 提交 issue。</p>
+
+  <p><a href="./">← 返回 TenkaPlanner</a></p>
+</main>
+
+<script>
+// Show the policy in the language chosen on the planner page (saved with its settings); the selector changes it there too.
+(() => {
+  const STORE = "tkfm-sets-v1", LANGS = ["en", "ko", "jp", "sc", "tc"];
+  const TITLES = { en: "Privacy Policy · TenkaPlanner", ko: "개인정보 처리방침 · TenkaPlanner", jp: "プライバシーポリシー · TenkaPlanner", sc: "隐私政策 · TenkaPlanner", tc: "隱私權政策 · TenkaPlanner" };
+  const HTML_LANG = { en: "en", ko: "ko", jp: "ja", sc: "zh-Hans", tc: "zh-Hant" };
+  const read = () => { try { return JSON.parse(localStorage.getItem(STORE)) || null; } catch { return null; } };
+  const show = l => {
+    if (!LANGS.includes(l)) l = "en";
+    for (const m of document.querySelectorAll("main[data-doc]")) m.hidden = m.dataset.doc !== l;
+    document.getElementById("docLang").value = l;
+    document.title = TITLES[l]; document.documentElement.lang = HTML_LANG[l];
+  };
+  show((read() || {}).lang);
+  document.getElementById("docLang").onchange = e => {
+    show(e.target.value);
+    const s = read();
+    if (s) { s.lang = e.target.value; localStorage.setItem(STORE, JSON.stringify(s)); }   // nothing saved yet: leave it to the planner
+  };
+})();
+</script>
 </body>
 </html>

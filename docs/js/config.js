@@ -12,6 +12,6 @@ const roIcon = i => `${ICON}/position_${["attacker", "healer", "protector", "sup
 const COLORS = ["var(--s0)", "var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)"];
 
 if (typeof chJSON === "undefined") {
-  document.body.innerHTML = `<div class="err">Couldn't load character data from TenkaAssist. Check your internet connection and reload.</div>`;
+  document.body.innerHTML = `<div class="err">${tx("msg.dataFail")}</div>`;
   throw new Error("chJSON missing");
 }

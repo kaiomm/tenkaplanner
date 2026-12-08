@@ -10,8 +10,9 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 syst
 header { z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 14px; }
 @media (min-width: 1100px) and (min-height: 700px) { header { position: sticky; top: 0; } }
 h1 { font-size: 17px; margin: 0 0 8px; display: flex; align-items: center; gap: 10px; }
-h1 .sp { flex: 1; }
+h1 .sp { flex: 1; margin-right: -10px; }   /* an empty spacer: one gap is enough */
 h1 { position: relative; }
+#lang { field-sizing: content; }   /* as wide as the chosen language's name, not the longest one */
 .iconbtn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 6px; color: var(--muted); }
 .iconbtn:hover { color: var(--text); }
 .installtip { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 50; max-width: 260px; padding: 8px 10px; font-size: 13px; font-weight: 400; line-height: 1.4; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px #0008; }

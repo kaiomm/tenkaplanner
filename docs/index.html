@@ -21,45 +21,45 @@
 <body data-view="harem">
 <header>
   <h1>TenkaPlanner <span class="sp"></span>
-    <button id="installBtn" class="iconbtn" hidden title="Install TenkaPlanner as an app" aria-label="Install TenkaPlanner as an app"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="1.5" width="8" height="13" rx="1.5"/><path d="M8 4.5v5M5.8 7.5 8 9.7l2.2-2.2M7 12.5h2"/></svg></button>
-    <span id="installTip" class="installtip" hidden>To install: tap <b>Share</b> <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V1.5M5.5 4 8 1.5 10.5 4M5 6.5H3.5v8h9v-8H11"/></svg>, then <b>Add to Home Screen</b>.</span>
-    <select id="lang" title="Name language"><option value="en">EN</option><option value="ko">KO</option><option value="jp">JP</option><option value="sc">SC</option><option value="tc">TC</option></select>
+    <button id="installBtn" class="iconbtn" hidden title="Install TenkaPlanner as an app" aria-label="Install TenkaPlanner as an app" data-i18n-title="install.title" data-i18n-aria="install.title"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="1.5" width="8" height="13" rx="1.5"/><path d="M8 4.5v5M5.8 7.5 8 9.7l2.2-2.2M7 12.5h2"/></svg></button>
+    <span id="installTip" class="installtip" hidden><span data-i18n-html="install.tip1">To install: tap <b>Share</b></span> <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V1.5M5.5 4 8 1.5 10.5 4M5 6.5H3.5v8h9v-8H11"/></svg><span data-i18n-html="install.tip2">, then <b>Add to Home Screen</b>.</span></span>
+    <select id="lang" title="Language" data-i18n-title="lang.title"><option value="en">English</option><option value="ko">한국어</option><option value="jp">日本語</option><option value="sc">简体中文</option><option value="tc">繁體中文</option></select>
     <button id="syncBtn" hidden>Sign in to sync</button>
   </h1>
   <nav class="tabs" id="tabs" role="tablist">
-    <button role="tab" data-view="harem" title="Your sets and bonds">My Harem</button>
-    <button role="tab" data-view="up" title="Find which character to upgrade next, from the best teams">Upgrade planner</button>
-    <button role="tab" data-view="pull" title="Find which character is worth pulling next">Pull planner</button>
-    <button role="tab" data-view="str" title="How strong each character is across the registered teams">Character strength</button>
+    <button role="tab" data-view="harem" title="Your sets and bonds" data-i18n="tab.harem" data-i18n-title="tab.harem.title">My Harem</button>
+    <button role="tab" data-view="up" title="Find which character to upgrade next, from the best teams" data-i18n="tab.up" data-i18n-title="tab.up.title">Upgrade planner</button>
+    <button role="tab" data-view="pull" title="Find which character is worth pulling next" data-i18n="tab.pull" data-i18n-title="tab.pull.title">Pull planner</button>
+    <button role="tab" data-view="str" title="How strong each character is across the registered teams" data-i18n="tab.str" data-i18n-title="tab.str.title">Character strength</button>
   </nav>
   <div class="sets harem-only" id="sets"></div>
   <div class="filterbar harem-only">
     <div class="filters" id="filters"></div>
     <span class="fgroup">
-      <label class="muted" style="font-size:12px" title="Sets are stages in order: adding a character to a set also adds it to the earlier sets, removing it also removes it from the later ones"><input type="checkbox" id="nested"> Nested stages</label>
-      <button class="chip" id="backup" title="Export / import your bonds and sets as JSON">Backup</button>
+      <label class="muted" style="font-size:12px" data-i18n-title="nested.title"><input type="checkbox" id="nested"> <span data-i18n="nested">Nested stages</span></label>
+      <button class="chip" id="backup" data-i18n="backup" data-i18n-title="backup.title">Backup</button>
     </span>
   </div>
 </header>
 <main>
   <section id="planner" hidden>
     <div class="row">
-      <span class="pair pl-sim"><span class="muted">Teams using</span> <select id="plPool"></select></span>
-      <span class="pair pl-str"><span class="muted">Damage at</span>
-      <select id="strBasis"><option value="5">Bond Ⅴ</option><option value="1">Bond Ⅰ</option></select></span>
-      <label class="pair pl-str" title="Use the damage TenkaAssist stores with each team's ELV setup (bond Ⅴ only)"><input type="checkbox" id="strElv"> ELV</label>
-      <span class="pair pl-str"><span class="muted">Position</span>
-      <select id="strPos"><option value="any">Any</option><option value="leader">Leader</option><option value="member">Not leader</option></select></span>
-      <span class="pair pl-str"><span class="muted">Show</span> <select id="strShow"></select></span>
-      <span class="pair pl-str"><input type="text" id="strQ" placeholder="Search…" style="width:130px"></span>
-      <span class="pair pl-up"><span class="muted">→ next for</span> <select id="plTarget"></select></span>
-      <span class="pair"><span class="muted">Leader HP ≥</span>
+      <span class="pair pl-sim"><span class="muted" data-i18n="pl.pool">Teams using</span> <select id="plPool"></select></span>
+      <span class="pair pl-str"><span class="muted" data-i18n="pl.dmgAt">Damage at</span>
+      <select id="strBasis"><option value="5" data-i18n="pl.bond5">Bond Ⅴ</option><option value="1" data-i18n="pl.bond1">Bond Ⅰ</option></select></span>
+      <label class="pair pl-str" data-i18n-title="pl.elv.title"><input type="checkbox" id="strElv"> ELV</label>
+      <span class="pair pl-str"><span class="muted" data-i18n="pl.pos">Position</span>
+      <select id="strPos"><option value="any" data-i18n="pl.pos.any">Any</option><option value="leader" data-i18n="pl.pos.leader">Leader</option><option value="member" data-i18n="pl.pos.member">Not leader</option></select></span>
+      <span class="pair pl-str"><span class="muted" data-i18n="pl.show">Show</span> <select id="strShow"></select></span>
+      <span class="pair pl-str"><input type="text" id="strQ" placeholder="Search…" data-i18n-ph="pl.search" style="width:130px"></span>
+      <span class="pair pl-up"><span class="muted" data-i18n="pl.target">→ next for</span> <select id="plTarget"></select></span>
+      <span class="pair"><span class="muted" data-i18n="pl.hp">Leader HP ≥</span>
       <select id="plHp"><option>0</option><option>10</option><option>15</option><option>20</option><option>25</option><option selected>30</option><option>35</option><option>40</option><option>45</option><option>50</option></select></span>
-      <span class="pair pl-pull"><span class="muted">Pulls each</span>
+      <span class="pair pl-pull"><span class="muted" data-i18n="pl.pulls">Pulls each</span>
       <select id="puN"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></span>
-      <span class="pair pl-up"><span class="muted">Teams</span>
+      <span class="pair pl-up"><span class="muted" data-i18n="pl.decks">Teams</span>
       <select id="plDecks"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></span>
-      <button id="plRun" class="pl-sim">Run</button>
+      <button id="plRun" class="pl-sim" data-i18n="pl.run">Run</button>
       <span class="muted" id="plStatus"></span>
     </div>
     <div class="pl-pull" id="puPick"></div>
@@ -77,13 +77,22 @@
   <p id="dlgText" class="muted" style="margin-top:0"></p>
   <textarea id="dlgArea" spellcheck="false"></textarea>
   <div class="row" style="justify-content:flex-end; margin-top:8px">
-    <button id="dlgCancel">Cancel</button>
-    <button id="dlgOk">OK</button>
+    <button id="dlgCancel" data-i18n="dlg.cancel">Cancel</button>
+    <button id="dlgOk" data-i18n="dlg.ok">OK</button>
   </div>
 </dialog>
 <div id="toast"></div>
 
+<footer id="footer" class="muted" style="font-size:12px; padding:16px 14px 24px; border-top:1px solid var(--line); margin-top:16px">
+  <strong>TenkaPlanner</strong> is a free planner for TenkafuMa players: track which characters you own and their bond levels in sets,
+  find which character to upgrade or pull next, and optionally sign in with Google to sync your data across your devices.<br>
+  Fan-made tool, not affiliated with the game. Character data, team list and damage simulator from
+  <a href="https://inittt.github.io/tenkaassist/" target="_blank" style="color:var(--accent)">TenkaAssist</a>; full names and icons from
+  <a href="https://tkfmdata.com/" target="_blank" style="color:var(--accent)">TKFM Data Room</a>.
+  Your data and settings stay in this browser unless you sign in to sync them. <a href="privacy.html" style="color:var(--accent)">Privacy policy</a>.
+</footer>
 <!-- page code: plain scripts sharing one global scope, in this order -->
+<script src="js/i18n.js"></script>
 <script src="js/config.js"></script>
 <script src="js/fullnames.js"></script>
 <script src="js/codec.js"></script>
@@ -98,14 +107,6 @@
 <script src="js/planner-ui.js"></script>
 <script src="js/main.js"></script>
 <script src="js/install.js"></script>
-<footer class="muted" style="font-size:12px; padding:16px 14px 24px; border-top:1px solid var(--line); margin-top:16px">
-  <strong>TenkaPlanner</strong> is a free planner for TenkafuMa players: track which characters you own and their bond levels in sets,
-  find which character to upgrade or pull next, and optionally sign in with Google to sync your data across your devices.<br>
-  Fan-made tool, not affiliated with the game. Character data, team list and damage simulator from
-  <a href="https://inittt.github.io/tenkaassist/" target="_blank" style="color:var(--accent)">TenkaAssist</a>; full names and icons from
-  <a href="https://tkfmdata.com/" target="_blank" style="color:var(--accent)">TKFM Data Room</a>.
-  Your data and settings stay in this browser unless you sign in to sync them. <a href="privacy.html" style="color:var(--accent)">Privacy policy</a>.
-</footer>
 <script type="module" src="sync.js"></script>
 </body>
 </html>

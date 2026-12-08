@@ -31,7 +31,7 @@ const poolKey = pool => teamVer + "#" + sortedIds(pool.ids).map(id => id + ":" +
 function plUI() {
   state.planner = { ...plSetsDefault(), ...(state.planner || {}) };
   for (const k of ["pool", "target"]) if (setIdx(state.planner[k]) < 0) state.planner[k] = plSetsDefault()[k];
-  const opts = sel => state.sets.map(s => `<option ${s.name === sel ? "selected" : ""}>${esc(s.name)}</option>`).join("");
+  const opts = sel => state.sets.map(s => `<option value="${esc(s.name)}" ${s.name === sel ? "selected" : ""}>${esc(setLabel(s))}</option>`).join("");
   $("plPool").innerHTML = opts(state.planner.pool);
   $("plTarget").innerHTML = opts(state.planner.target);
   $("plHp").value = String(state.planner.hp);
@@ -70,16 +70,16 @@ async function loadTeamData(status) {
   if (!teamData && meta.ver && meta.checked >= due) {
     const buf = await saved();
     if (buf) {
-      status("loading saved team list…");
+      status("st.loadingSaved");
       teamData = await parseTeams(buf); teamVer = meta.ver; teamChecked = meta.checked;
       return teamData;
     }
   }
-  status(teamData || meta.ver ? "checking for a new TenkaAssist team list…" : "downloading TenkaAssist team list (~6 MB)…");
+  status(teamData || meta.ver ? "st.checking" : "st.downloading");
   let buf;
   try {
     const res = await fetch(TEAM_DATA, { cache: "no-cache" });
-    if (!res.ok) throw new Error("team list download failed (" + res.status + ")");
+    if (!res.ok) throw new Error(tx("st.downloadFail", { code: res.status }));
     buf = await res.arrayBuffer();
   } catch (e) {
     // offline or blocked: keep using what there is, and try again next time
@@ -210,13 +210,13 @@ function scoreTeam(d, bondFn, cache, used) {
 }
 
 // Simulate every team still missing a damage value (deduplicated by key), in workers when possible.
-async function simulateTeams(teams, used, status, progress, what) {
+async function simulateTeams(teams, used, status, progress, msgKey) {
   const byKey = new Map();
   for (const t of teams) if (t.key) (byKey.get(t.key) || byKey.set(t.key, []).get(t.key)).push(t);
   const keys = [...byKey.keys()];
   if (!keys.length) return 0;
   const jobs = keys.map((k, i) => { const t = byKey.get(k)[0]; return [i, t.ids, t.d.description, t.bonds]; });
-  status(`simulating ${jobs.length.toLocaleString()} ${what}…`);
+  status(msgKey, { n: jobs.length.toLocaleString() });
   const onProgress = done => progress(done / jobs.length);
   let res;
   try { res = await simulateInWorkers(jobs, onProgress); }
@@ -233,7 +233,7 @@ async function rankTeams(pool, status, progress) {
     const d = data[i];
     if (d.ids.every(id => owned.has(id))) teams.push(scoreTeam(d, bondOf, cache, used));
   }
-  const simulated = await simulateTeams(teams, used, status, progress, "teams with your bonds");
+  const simulated = await simulateTeams(teams, used, status, progress, "st.simYours");
   saveSimCache(cache, used);
   const raw = teams.slice();   // TenkaAssist's processing order, used by its multi-team search
   teams.sort((a, b) => b.dmg - a.dmg);
@@ -329,29 +329,29 @@ function plRender() {
 
   const teamLink = t => `${BASE}/comp/?id=${t.d.id}&bond=${t.bonds}`;
   const teamHtml = t => `<div class="team">${t.ids.map(id => plMini(id, { need: !target.has(id) })).join("")}<span class="dmg">${fmtDmg(t.dmg)}</span> <a href="${teamLink(t)}" target="_blank">↗</a></div>`;
-  const groupHtml = g => `<div class="grp">${g.teams.slice().sort((a, b) => b.dmg - a.dmg).map(teamHtml).join("")}${k > 1 ? `<div class="sum">Total ${fmtDmg(g.sum)}</div>` : ""}</div>`;
-  const what = k === 1 ? "team" : `${k}-team set`;
+  const groupHtml = g => `<div class="grp">${g.teams.slice().sort((a, b) => b.dmg - a.dmg).map(teamHtml).join("")}${k > 1 ? `<div class="sum">${tx("up.total", { d: fmtDmg(g.sum) })}</div>` : ""}</div>`;
+  const one = k === 1, poolL = esc(nameLabel(P.pool)), targetL = esc(nameLabel(P.target));
   const deckInfo = ds ? `<p class="muted" style="margin:4px 0">
-      ${ds.combos.length.toLocaleString()} sets of ${k} teams using teams of at least ${ds.upTo}B
-      ${ds.autoLowered ? ` (lowered ${ds.autoLowered}B automatically to find someone new)` : ""}
-      ${ds.overflow ? ` · stopped at ${COMBO_CAP.toLocaleString()} combinations` : ""}
+      ${tx("up.sets", { n: ds.combos.length.toLocaleString(), k, b: ds.upTo })}
+      ${ds.autoLowered ? tx("up.lowered", { n: ds.autoLowered }) : ""}
+      ${ds.overflow ? tx("up.stopped", { n: COMBO_CAP.toLocaleString() }) : ""}
       ${ds.curCalc >= 0 && !ds.overflow ? ` <button id="plLower" style="font-size:11px;padding:1px 8px">−1B</button>` : ""}</p>` : "";
   const best = groups[0];
   out.innerHTML = `
-    ${stale ? `<p style="color:var(--accent)">Bonds or members of “${esc(P.pool)}” changed since this ranking — press Run to update it.</p>` : ""}
-    <p class="muted" style="margin:8px 0">${teams.length.toLocaleString()} teams from “${esc(P.pool)}” (leader HP ≥ ${P.hp}). Characters not in “${esc(P.target)}” are outlined.</p>
+    ${stale ? `<p style="color:var(--accent)">${tx("up.stale", { pool: poolL })}</p>` : ""}
+    <p class="muted" style="margin:8px 0">${tx("up.info", { n: teams.length.toLocaleString(), pool: poolL, hp: P.hp, target: targetL })}</p>
     ${deckInfo}
-    ${best ? `<div class="plrow"><span class="n">#1</span><span class="who"><b>Best ${what}</b></span>${groupHtml(best)}<span></span></div>` : `<p class="muted">No ${what}s found.</p>`}
-    <h4 style="margin:12px 0 4px">Next to upgrade into “${esc(P.target)}”</h4>
+    ${best ? `<div class="plrow"><span class="n">#1</span><span class="who"><b>${one ? tx("up.best1") : tx("up.bestK", { k })}</b></span>${groupHtml(best)}<span></span></div>` : `<p class="muted">${one ? tx("up.none1") : tx("up.noneK", { k })}</p>`}
+    <h4 style="margin:12px 0 4px">${tx("up.next", { target: targetL })}</h4>
     ${rows.length ? rows.map((r, i) => `
       <div class="plrow">
         <span class="n">${i + 1}.</span>
         <span class="who">${plMini(r.id, { big: true })}<span><b>${esc(nameOf(byId.get(r.id)))}</b><br>
-          <span class="meta">first in ${what} #${r.rank}</span><br>
-          <button data-pldone="${r.id}" style="font-size:11px;padding:1px 6px;margin-top:2px">+ ${esc(P.target)}</button></span></span>
+          <span class="meta">${one ? tx("up.first1", { r: r.rank }) : tx("up.firstK", { k, r: r.rank })}</span><br>
+          <button data-pldone="${r.id}" style="font-size:11px;padding:1px 6px;margin-top:2px">+ ${targetL}</button></span></span>
         ${groupHtml(r.g)}
         <span></span>
-      </div>`).join("") : `<p class="muted">Every character in these ${what}s is already in “${esc(P.target)}”.</p>`}`;
+      </div>`).join("") : `<p class="muted">${one ? tx("up.allIn1", { target: targetL }) : tx("up.allInK", { k, target: targetL })}</p>`}`;
   const lower = $("plLower");
   if (lower) lower.onclick = () => { getDecks(true); plRender(); };
 }
@@ -359,18 +359,18 @@ function plRender() {
 async function plRun() {
   if (plBusy) return;
   const P = state.planner, pool = state.sets[setIdx(P.pool)];
-  if (!pool || !pool.ids.length) return toast(`“${P.pool}” is empty`);
+  if (!pool || !pool.ids.length) return toast(tx("st.empty", { name: nameLabel(P.pool) }));
   plBusy = true; $("plRun").disabled = true; $("plBar").hidden = false;
   const bar = $("plBar").firstElementChild; bar.style.width = "0";
-  const status = s => { $("plStatus").textContent = s; };
+  const status = (...p) => txSet($("plStatus"), ...p);
   const t0 = performance.now();
   try {
     const { teams, raw, simulated } = await rankTeams(pool, status, f => { bar.style.width = (f * 100).toFixed(1) + "%"; });
     ranked = teams; rankedRaw = raw; rankedKey = poolKey(pool); deckState = null;
-    status(`done in ${((performance.now() - t0) / 1000).toFixed(1)}s` + (simulated ? ` · ${simulated.toLocaleString()} teams simulated` : " · all from cache"));
+    status("st.done", { s: ((performance.now() - t0) / 1000).toFixed(1) }, simulated ? "st.simulated" : "st.allCache", { n: simulated.toLocaleString() });
     plRender();
   } catch (e) {
-    console.error(e); status("failed: " + e.message);
+    console.error(e); status("st.failed", { err: e.message });
   } finally {
     plBusy = false; $("plRun").disabled = false; $("plBar").hidden = true;
   }

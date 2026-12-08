@@ -32,7 +32,7 @@ for (const id of ["plPool", "plTarget", "plHp", "plDecks"]) $(id).onchange = () 
   state.planner = { ...state.planner, pool: $("plPool").value, target: $("plTarget").value, hp: +$("plHp").value, decks: +$("plDecks").value };
   save();
   // a different pool needs a new ranking; target / leader HP only re-read the existing one
-  if (id === "plPool") { ranked = null; $("plStatus").textContent = "press Run"; }
+  if (id === "plPool") { ranked = null; txSet($("plStatus"), "pl.pressRun"); }
   plRefresh();
 };
 document.addEventListener("click", e => {

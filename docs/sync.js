@@ -21,6 +21,8 @@ const page = window.tkPage;
 const btn = document.getElementById("syncBtn");
 const hasGoogle = !!(firebaseConfig && firebaseConfig.apiKey), hasUser = !!accountApi;
 
+// page text in the chosen language (js/i18n.js)
+const T = (k, v) => (window.tx ? window.tx(k, v) : k);
 const loadJSON = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const saveJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
@@ -35,17 +37,23 @@ const knownRev = () => backend && meta.uid === backend.uid ? meta.rev : -1;
 // something changed here since this browser last synced with this account
 const dirty = () => base() == null ? !page.isEmpty() : local() !== base();
 
-function status(text, title = "") { btn.hidden = false; btn.disabled = false; btn.textContent = text; btn.title = title; }
-const synced = () => status("☁ Synced", `Signed in as ${backend.label}. Click for account options.`);
-const signedOutStatus = () => status("Sign in to sync", "Sign in to keep your sets and settings in sync across devices");
+// the button keeps its text as keys, so a language change can redraw it
+let shown = null;
+function status(key, titleKey = "", vars) {
+  shown = [key, titleKey, vars];
+  btn.hidden = false; btn.disabled = false; btn.textContent = T(key, vars); btn.title = titleKey ? T(titleKey, vars) : "";
+}
+document.addEventListener("tk-lang", () => { if (shown) status(...shown); });
+const synced = () => status("sy.synced", "sy.synced.title", { who: backend.label });
+const signedOutStatus = () => status("sy.signIn", "sy.signIn.title");
 
 function attach(b) {
   detach();
   backend = b;
-  status("☁ Connecting…");
+  status("sy.connecting");
   window.tkSync = { changed: schedule };
   stopWatch = b.watch(onRemote, err => {
-    if (err && err.signedOut) { signedOut("Your session ended. Sign in again to keep syncing."); return; }
+    if (err && err.signedOut) { signedOut(T("sy.ended")); return; }
     offline(err);
   });
 }
@@ -60,7 +68,7 @@ function signedOut(msg) {
 }
 function offline(err) {
   if (err) console.warn("Sync:", err);
-  status("☁ Offline", "Changes are saved on this device and will upload when the connection is back");
+  status("sy.offline", "sy.offline.title");
   clearTimeout(timer); timer = setTimeout(upload, 30000);
 }
 
@@ -77,7 +85,7 @@ function remember(rev, data) { meta = { uid: backend.uid, rev, base: data }; sav
 function schedule() {
   if (!backend) return;
   clearTimeout(timer);
-  status("☁ Saving…");
+  status("sy.saving");
   timer = setTimeout(upload, 1500);
 }
 
@@ -85,7 +93,7 @@ async function upload() {
   if (!backend || busy || choosing) return;
   if (!dirty() && base() != null) return synced();
   const b = backend;
-  busy = true; status("☁ Saving…");
+  busy = true; status("sy.saving");
   const data = local(), baseRev = Math.max(knownRev(), 0);
   try {
     const res = await b.put(data, baseRev);
@@ -97,7 +105,7 @@ async function upload() {
   } catch (e) {
     busy = false;
     if (backend !== b) return;
-    if (e && e.signedOut) return signedOut("Your session ended. Sign in again to keep syncing.");
+    if (e && e.signedOut) return signedOut(T("sy.ended"));
     offline(e);
   }
 }
@@ -108,7 +116,7 @@ async function reconcile(remote) {
   if (remote.data == null) { remember(remote.rev, null); return upload(); }
   const R = parts(remote.data), L = parts(local()), B = base() != null ? parts(base()) : null;
   if (R.all === L.all) { remember(remote.rev, R.all); return synced(); }
-  if (!dirty()) { page.apply(R.all); remember(remote.rev, R.all); page.toast("Updated from the cloud"); return synced(); }
+  if (!dirty()) { page.apply(R.all); remember(remote.rev, R.all); page.toast(T("sy.updated")); return synced(); }
   // who changed what since the last sync (no last sync: treat both as changed)
   const side = k => L[k] === R[k] ? "same" : B && L[k] === B[k] ? "cloud" : B && R[k] === B[k] ? "local" : "both";
   let data = side("data"), settings = side("settings");
@@ -116,7 +124,7 @@ async function reconcile(remote) {
   let dataOut = data === "local" ? L.dataObj : R.dataObj;
   if (data === "both") {
     choosing = true;
-    status("☁ Waiting for your choice…");
+    status("sy.waiting");
     const c = await chooseVersion(remote, R, L);
     choosing = false;
     dataOut = c === "cloud" ? R.dataObj : c === "local" ? L.dataObj : merge(R.dataObj, L.dataObj);
@@ -130,17 +138,17 @@ async function reconcile(remote) {
 }
 
 function chooseVersion(remote, R, L) {
-  const sum = d => d.sets.map(x => `${x.name} ${x.ids.length}`).join(" · ");
-  const when = remote.updatedAt ? new Date(remote.updatedAt).toLocaleString() : "unknown time";
+  const label = n => (window.nameLabel ? window.nameLabel(n) : n);
+  const sum = d => d.sets.map(x => `${label(x.name)} ${x.ids.length}`).join(" · ");
+  const when = remote.updatedAt ? new Date(remote.updatedAt).toLocaleString() : T("sy.unknownTime");
   return new Promise(res => {
-    const d = dialog(`<h3 style="margin-top:0">Your sets changed on two devices</h3>
-      <p class="muted" style="margin-top:0">Pick which version of your bonds and sets to keep.</p>
-      <p><b>Cloud</b> (saved ${esc(when)}${remote.device ? ` from ${esc(remote.device)}` : ""})<br><span class="muted">${esc(sum(R.dataObj))}</span></p>
-      <p><b>This device</b><br><span class="muted">${esc(sum(L.dataObj))}</span></p>
-      <p class="muted"><b>Merge</b> keeps the higher bond of each character and everyone from both versions in each set
-        (characters removed on one device come back).</p>
+    const d = dialog(`<h3 style="margin-top:0">${T("sy.ch.title")}</h3>
+      <p class="muted" style="margin-top:0">${T("sy.ch.text")}</p>
+      <p><b>${T("sy.ch.cloud")}</b> (${T("sy.ch.saved", { when: esc(when) })}${remote.device ? T("sy.ch.from", { device: esc(remote.device) }) : ""})<br><span class="muted">${esc(sum(R.dataObj))}</span></p>
+      <p><b>${T("sy.ch.local")}</b><br><span class="muted">${esc(sum(L.dataObj))}</span></p>
+      <p class="muted">${T("sy.ch.merge")}</p>
       <div class="row" style="justify-content:flex-end; gap:8px">
-        <button data-c="cloud">Use cloud</button><button data-c="local">Use this device</button><button data-c="merge">Merge</button></div>`,
+        <button data-c="cloud">${T("sy.ch.useCloud")}</button><button data-c="local">${T("sy.ch.useLocal")}</button><button data-c="merge">${T("sy.ch.doMerge")}</button></div>`,
       { locked: true });
     d.onclick = e => { const c = e.target.closest("[data-c]"); if (c) { d.close(); res(c.dataset.c); } };
   });
@@ -199,37 +207,27 @@ async function signInGoogle() {
     return true;
   } catch (e) {
     if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") return false;
-    if (e.code === "auth/popup-blocked") { page.toast("Allow pop-ups for this page to sign in with Google"); return false; }
+    if (e.code === "auth/popup-blocked") { page.toast(T("sy.popup")); return false; }
     console.error(e);
-    page.toast(e.code ? "Google sign-in failed: " + e.code : "Google sign-in is not reachable from here. Try a username account.");
+    page.toast(e.code ? T("sy.gFail", { code: e.code }) : T("sy.gUnreachable"));
     return false;
   }
 }
 
 // ---------------------------------------------------------------- username accounts (our server)
 
-const ERRORS = {
-  username_taken: "That username is already taken.",
-  bad_username: "Usernames are 3–20 letters or numbers (any language), plus _ . -",
-  bad_password: "Passwords must be 8–64 characters.",
-  bad_password_current: "Your current password is wrong.",
-  bad_email: "That doesn't look like an email address.",
-  bad_login: "Wrong username or password.",
-  bad_reset: "This reset link is invalid or has expired. Ask for a new one.",
-  too_many: "Too many attempts. Wait a few minutes and try again.",
-  mail_unavailable: "Recovery emails aren't set up on the server yet.",
-  mail_failed: "The email could not be sent. Try again later.",
-  signed_out: "Your session ended. Sign in again.",
-};
+// server error codes with a message of their own (i18n keys "err.<code>")
+const ERRORS = ["username_taken", "bad_username", "bad_password", "bad_password_current", "bad_email", "bad_login", "bad_reset",
+  "too_many", "mail_unavailable", "mail_failed", "signed_out"];
 class ApiError extends Error {
-  constructor(code, status) { super(ERRORS[code] || `Server error (${code || status})`); this.code = code; this.signedOut = status === 401 && code === "signed_out"; }
+  constructor(code, status) { super(ERRORS.includes(code) ? T("err." + code) : T("err.server", { code: code || status })); this.code = code; this.signedOut = status === 401 && code === "signed_out"; }
 }
 async function api(method, path, body, token) {
   let r;
   try {
     r = await fetch(accountApi + path, { method, headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) },
       body: body ? JSON.stringify(body) : undefined });
-  } catch (e) { throw Object.assign(new Error("Can't reach the account server. Check your connection."), { network: true }); }
+  } catch (e) { throw Object.assign(new Error(T("err.network")), { network: true }); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok && r.status !== 409) throw new ApiError(j.error, r.status);
   return j;
@@ -303,33 +301,32 @@ const val = (d, n) => (d.querySelector(`[name="${n}"]`) || {}).value || "";
 function openSignIn(mode = "login") {
   const create = mode === "create";
   const d = dialog(`${ACCT_CSS}
-    <h3 style="margin-top:0">${create ? "Create an account" : "Sign in to sync"}</h3>
-    <p class="muted" style="margin-top:0">Keep your sets, bonds and settings in sync across your devices.</p>
-    ${hasGoogle ? `<button class="acct-g" data-a="google">Continue with Google</button>${hasUser ? `<div class="acct-or">or with a TenkaPlanner account</div>` : ""}` : ""}
+    <h3 style="margin-top:0">${T(create ? "ac.create.h" : "ac.signin.h")}</h3>
+    <p class="muted" style="margin-top:0">${T("ac.intro")}</p>
+    ${hasGoogle ? `<button class="acct-g" data-a="google">${T("ac.google")}</button>${hasUser ? `<div class="acct-or">${T("ac.or")}</div>` : ""}` : ""}
     ${hasUser ? `<form>
-      ${field("username", "Username", "text", `autocomplete="username" maxlength="20" required`)}
-      ${field("password", "Password", "password", `autocomplete="${create ? "new-password" : "current-password"}" minlength="8" maxlength="64" required`)}
-      ${create ? field("password2", "Repeat password", "password", `autocomplete="new-password" required`) +
-        field("email", "Recovery email (optional)", "email", `autocomplete="email" placeholder="Only used to recover your username or password"`) +
-        `<p class="muted" style="font-size:12px; margin:4px 0">Without a recovery email, a forgotten password can't be reset.
-          You can add one later. <a href="privacy.html" target="_blank" style="color:var(--accent)">Privacy policy</a></p>` : ""}
+      ${field("username", T("ac.username"), "text", `autocomplete="username" maxlength="20" required`)}
+      ${field("password", T("ac.password"), "password", `autocomplete="${create ? "new-password" : "current-password"}" minlength="8" maxlength="64" required`)}
+      ${create ? field("password2", T("ac.password2"), "password", `autocomplete="new-password" required`) +
+        field("email", T("ac.email"), "email", `autocomplete="email" placeholder="${esc(T("ac.email.ph"))}"`) +
+        `<p class="muted" style="font-size:12px; margin:4px 0">${T("ac.noEmail")} <a href="privacy.html" target="_blank" style="color:var(--accent)">${T("privacy")}</a></p>` : ""}
       <div class="acct-err"></div>
       <div class="row" style="justify-content:space-between">
-        <span>${create ? `<button type="button" class="acct-link" data-a="login">I already have an account</button>`
-          : `<button type="button" class="acct-link" data-a="create">Create account</button> · <button type="button" class="acct-link" data-a="forgot">Forgot username or password?</button>`}</span>
-        <span class="row"><button type="button" data-a="cancel">Cancel</button><button type="submit">${create ? "Create account" : "Sign in"}</button></span>
-      </div></form>` : `<div class="row" style="justify-content:flex-end; margin-top:8px"><button data-a="cancel">Cancel</button></div>`}`);
+        <span>${create ? `<button type="button" class="acct-link" data-a="login">${T("ac.haveAccount")}</button>`
+          : `<button type="button" class="acct-link" data-a="create">${T("ac.create")}</button> · <button type="button" class="acct-link" data-a="forgot">${T("ac.forgot")}</button>`}</span>
+        <span class="row"><button type="button" data-a="cancel">${T("dlg.cancel")}</button><button type="submit">${T(create ? "ac.create" : "ac.signin")}</button></span>
+      </div></form>` : `<div class="row" style="justify-content:flex-end; margin-top:8px"><button data-a="cancel">${T("dlg.cancel")}</button></div>`}`);
   const form = d.querySelector("form");
   if (form) {
     form.onsubmit = e => {
       e.preventDefault();
       busyForm(d, async () => {
         const username = val(d, "username").trim(), password = val(d, "password");
-        if (create && password !== val(d, "password2")) throw new Error("The passwords don't match.");
+        if (create && password !== val(d, "password2")) throw new Error(T("err.mismatch"));
         const r = await api("POST", create ? "/auth/register" : "/auth/login", create ? { username, password, email: val(d, "email").trim() } : { username, password });
         d.close();
         startUser(r);
-        page.toast(create ? `Account ${r.user.username} created. Syncing…` : `Signed in as ${r.user.username}`);
+        page.toast(T(create ? "ac.created" : "ac.signedInAs", { name: r.user.username }));
       });
     };
     setTimeout(() => d.querySelector('[name="username"]').focus(), 0);
@@ -346,25 +343,25 @@ function openSignIn(mode = "login") {
 
 function openForgot() {
   const d = dialog(`${ACCT_CSS}
-    <h3 style="margin-top:0">Recover your account</h3>
-    <p class="muted" style="margin-top:0">This only works if the account has a recovery email.</p>
-    <form data-f="pw">${field("username", "Forgot your password? Enter your username", "text", `autocomplete="username" required`)}
-      <div class="row" style="justify-content:flex-end"><button type="submit">Email me a reset link</button></div></form>
-    <div class="acct-sec"><form data-f="name">${field("email", "Forgot your username? Enter your recovery email", "email", `autocomplete="email" required`)}
-      <div class="row" style="justify-content:flex-end"><button type="submit">Email me my username</button></div></form></div>
+    <h3 style="margin-top:0">${T("ac.recover.h")}</h3>
+    <p class="muted" style="margin-top:0">${T("ac.recover.text")}</p>
+    <form data-f="pw">${field("username", T("ac.forgotPw"), "text", `autocomplete="username" required`)}
+      <div class="row" style="justify-content:flex-end"><button type="submit">${T("ac.sendReset")}</button></div></form>
+    <div class="acct-sec"><form data-f="name">${field("email", T("ac.forgotName"), "email", `autocomplete="email" required`)}
+      <div class="row" style="justify-content:flex-end"><button type="submit">${T("ac.sendName")}</button></div></form></div>
     <div class="acct-err"></div>
     <div class="row" style="justify-content:space-between; margin-top:8px">
-      <button type="button" class="acct-link" data-a="back">← Back to sign in</button><button type="button" data-a="cancel">Close</button></div>`);
+      <button type="button" class="acct-link" data-a="back">${T("ac.back")}</button><button type="button" data-a="cancel">${T("ac.close")}</button></div>`);
   d.querySelectorAll("form").forEach(f => f.onsubmit = e => {
     e.preventDefault();
     busyForm(d, async () => {
       if (f.dataset.f === "pw") {
-        await api("POST", "/recover/password", { username: val(d, "username").trim() });
+        await api("POST", "/recover/password", { username: val(d, "username").trim(), lang: lang() });
         d.querySelector(".acct-err").textContent = "";
-        page.toast("If that account has a recovery email, a reset link is on its way (check spam too).");
+        page.toast(T("ac.resetSent"));
       } else {
-        await api("POST", "/recover/username", { email: val(d, "email").trim() });
-        page.toast("If any account uses that email, its username is on its way (check spam too).");
+        await api("POST", "/recover/username", { email: val(d, "email").trim(), lang: lang() });
+        page.toast(T("ac.nameSent"));
       }
     });
   });
@@ -377,19 +374,19 @@ function openForgot() {
 
 function openReset(token) {
   const d = dialog(`${ACCT_CSS}
-    <h3 style="margin-top:0">Choose a new password</h3>
-    <form>${field("password", "New password", "password", `autocomplete="new-password" minlength="8" maxlength="64" required`)}
-      ${field("password2", "Repeat new password", "password", `autocomplete="new-password" required`)}
+    <h3 style="margin-top:0">${T("ac.newPw.h")}</h3>
+    <form>${field("password", T("ac.newPw"), "password", `autocomplete="new-password" minlength="8" maxlength="64" required`)}
+      ${field("password2", T("ac.newPw2"), "password", `autocomplete="new-password" required`)}
       <div class="acct-err"></div>
-      <div class="row" style="justify-content:flex-end"><button type="button" data-a="cancel">Cancel</button><button type="submit">Save password</button></div></form>`);
+      <div class="row" style="justify-content:flex-end"><button type="button" data-a="cancel">${T("dlg.cancel")}</button><button type="submit">${T("ac.savePw")}</button></div></form>`);
   d.querySelector("[data-a=cancel]").onclick = () => d.close();
   d.querySelector("form").onsubmit = e => {
     e.preventDefault();
     busyForm(d, async () => {
-      if (val(d, "password") !== val(d, "password2")) throw new Error("The passwords don't match.");
+      if (val(d, "password") !== val(d, "password2")) throw new Error(T("err.mismatch"));
       await api("POST", "/recover/reset", { token, newPassword: val(d, "password") });
       d.close();
-      page.toast("Password changed. Sign in with your new password.");
+      page.toast(T("ac.pwChangedSignIn"));
       if (backend && backend.kind === "user") signedOut();
       openSignIn("login");
     });
@@ -399,33 +396,33 @@ function openReset(token) {
 function openAccount() {
   const b = backend;
   if (b.kind === "google") {
-    const d = dialog(`${ACCT_CSS}<h3 style="margin-top:0">Sync account</h3>
-      <p>Signed in with Google as <b>${esc(b.email)}</b>.</p>
-      <p class="muted">Signing out keeps your data on this device.</p>
-      <div class="row" style="justify-content:flex-end"><button data-a="close">Close</button><button data-a="out">Sign out</button></div>`);
+    const d = dialog(`${ACCT_CSS}<h3 style="margin-top:0">${T("ac.account.h")}</h3>
+      <p>${T("ac.googleAs", { email: esc(b.email) })}</p>
+      <p class="muted">${T("ac.signOutKeeps")}</p>
+      <div class="row" style="justify-content:flex-end"><button data-a="close">${T("ac.close")}</button><button data-a="out">${T("ac.signOut")}</button></div>`);
     d.onclick = async e => {
       const a = e.target.closest("[data-a]"); if (!a) return;
       d.close();
-      if (a.dataset.a === "out") { await b.signOut(); signedOut("Signed out. Your data stays on this device."); }
+      if (a.dataset.a === "out") { await b.signOut(); signedOut(T("ac.signedOut")); }
     };
     return;
   }
   const u = b.user;
-  const d = dialog(`${ACCT_CSS}<h3 style="margin-top:0">Sync account</h3>
-    <p style="margin-top:0">Signed in as <b>${esc(u.username)}</b>.</p>
-    <div class="acct-sec"><b>Recovery email</b>
-      <p class="muted" style="margin:4px 0">${u.email ? `Currently <b>${esc(u.email)}</b>.` : "None. Without one, a forgotten password can't be reset."}</p>
-      <form data-f="email">${field("email", "New recovery email (leave empty to remove it)", "email", `value="${esc(u.email || "")}" autocomplete="email"`)}
-        ${field("password", "Current password", "password", `autocomplete="current-password" required`)}
-        <div class="row" style="justify-content:flex-end"><button type="submit">Save email</button></div></form></div>
-    <div class="acct-sec"><b>Change password</b>
-      <form data-f="pw">${field("password", "Current password", "password", `autocomplete="current-password" required`)}
-        ${field("newPassword", "New password", "password", `autocomplete="new-password" minlength="8" maxlength="64" required`)}
-        <div class="row" style="justify-content:flex-end"><button type="submit">Change password</button></div></form></div>
+  const d = dialog(`${ACCT_CSS}<h3 style="margin-top:0">${T("ac.account.h")}</h3>
+    <p style="margin-top:0">${T("ac.userAs", { name: esc(u.username) })}</p>
+    <div class="acct-sec"><b>${T("ac.recEmail")}</b>
+      <p class="muted" style="margin:4px 0">${u.email ? T("ac.currently", { email: esc(u.email) }) : T("ac.noneSet")}</p>
+      <form data-f="email">${field("email", T("ac.newEmail"), "email", `value="${esc(u.email || "")}" autocomplete="email"`)}
+        ${field("password", T("ac.curPw"), "password", `autocomplete="current-password" required`)}
+        <div class="row" style="justify-content:flex-end"><button type="submit">${T("ac.saveEmail")}</button></div></form></div>
+    <div class="acct-sec"><b>${T("ac.changePw")}</b>
+      <form data-f="pw">${field("password", T("ac.curPw"), "password", `autocomplete="current-password" required`)}
+        ${field("newPassword", T("ac.newPw"), "password", `autocomplete="new-password" minlength="8" maxlength="64" required`)}
+        <div class="row" style="justify-content:flex-end"><button type="submit">${T("ac.changePw")}</button></div></form></div>
     <div class="acct-err"></div>
     <div class="acct-sec row" style="justify-content:space-between">
-      <button type="button" class="acct-link" data-a="delete" style="color:#ff8a8a">Delete account…</button>
-      <span class="row"><button type="button" data-a="close">Close</button><button type="button" data-a="out">Sign out</button></span></div>`);
+      <button type="button" class="acct-link" data-a="delete" style="color:#ff8a8a">${T("ac.delete")}</button>
+      <span class="row"><button type="button" data-a="close">${T("ac.close")}</button><button type="button" data-a="out">${T("ac.signOut")}</button></span></div>`);
   d.querySelectorAll("form").forEach(f => f.onsubmit = e => {
     e.preventDefault();
     const v = n => f.querySelector(`[name="${n}"]`).value;
@@ -433,35 +430,34 @@ function openAccount() {
       if (f.dataset.f === "email") {
         const r = await b.call("POST", "/account/email", { email: v("email").trim(), password: v("password") });
         b.user = r.user; saveJSON(ACCOUNT, { ...loadJSON(ACCOUNT), user: r.user });
-        d.close(); page.toast(r.user.email ? "Recovery email saved" : "Recovery email removed");
+        d.close(); page.toast(T(r.user.email ? "ac.emailSaved" : "ac.emailRemoved"));
       } else {
         const r = await b.call("POST", "/account/password", { password: v("password"), newPassword: v("newPassword") });
         d.close(); startUser({ token: r.token, user: b.user });
-        page.toast("Password changed. Other devices need to sign in again.");
+        page.toast(T("ac.pwChanged"));
       }
     });
   });
   d.onclick = async e => {
     const a = e.target.closest("[data-a]"); if (!a) return;
     if (a.dataset.a === "close") d.close();
-    if (a.dataset.a === "out") { d.close(); await b.signOut(); signedOut("Signed out. Your data stays on this device."); }
+    if (a.dataset.a === "out") { d.close(); await b.signOut(); signedOut(T("ac.signedOut")); }
     if (a.dataset.a === "delete") { d.close(); openDelete(b); }
   };
 }
 
 function openDelete(b) {
-  const d = dialog(`${ACCT_CSS}<h3 style="margin-top:0">Delete account ${esc(b.user.username)}?</h3>
-    <p class="muted" style="margin-top:0">This permanently deletes the account and its cloud copy. It can't be undone.
-      The data on this device stays.</p>
-    <form>${field("password", "Password", "password", `autocomplete="current-password" required`)}
+  const d = dialog(`${ACCT_CSS}<h3 style="margin-top:0">${T("ac.del.h", { name: esc(b.user.username) })}</h3>
+    <p class="muted" style="margin-top:0">${T("ac.del.text")}</p>
+    <form>${field("password", T("ac.password"), "password", `autocomplete="current-password" required`)}
       <div class="acct-err"></div>
-      <div class="row" style="justify-content:flex-end"><button type="button" data-a="cancel">Cancel</button><button type="submit" style="border-color:#ff8a8a">Delete permanently</button></div></form>`);
+      <div class="row" style="justify-content:flex-end"><button type="button" data-a="cancel">${T("dlg.cancel")}</button><button type="submit" style="border-color:#ff8a8a">${T("ac.del.do")}</button></div></form>`);
   d.querySelector("[data-a=cancel]").onclick = () => d.close();
   d.querySelector("form").onsubmit = e => {
     e.preventDefault();
     busyForm(d, async () => {
       await b.call("POST", "/account/delete", { password: val(d, "password") });
-      d.close(); signedOut("Account deleted. Your data stays on this device.");
+      d.close(); signedOut(T("ac.deleted"));
     });
   };
 }
@@ -475,8 +471,8 @@ if (page && btn && (hasGoogle || hasUser)) {
   if (!acct.kind && meta.uid && !String(meta.uid).startsWith("user:")) acct.kind = "google";
   if (acct.kind === "user" && acct.token && hasUser) startUser(acct);
   else if (acct.kind === "google" && hasGoogle) {
-    status("☁ Connecting…");
-    startGoogle().catch(e => { console.warn("Google sign-in unavailable:", e); signedOutStatus(); page.toast("Couldn't reach Google to resume syncing."); });
+    status("sy.connecting");
+    startGoogle().catch(e => { console.warn("Google sign-in unavailable:", e); signedOutStatus(); page.toast(T("sy.gResume")); });
   } else signedOutStatus();
   const m = /#reset=([\w-]+)/.exec(location.hash);
   if (m && hasUser) { history.replaceState(null, "", location.pathname + location.search); openReset(m[1]); }
@@ -509,6 +505,9 @@ function merge(a, b) {
   }
   return { bonds, sets };
 }
+
+// the page language, for recovery emails
+function lang() { return window.curLang ? window.curLang() : "en"; }
 
 function deviceName() {
   const ua = navigator.userAgent;

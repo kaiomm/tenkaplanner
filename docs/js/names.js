@@ -40,7 +40,7 @@ async function fillMissingFullNames(force = false) {
   const sameAsLastTry = (nameCache.lastMissing || []).join() === missing.join();
   if (!force && sameAsLastTry && Date.now() - (nameCache.lastTry || 0) < RETRY_MS) return;
 
-  nameStatus = `fetching full names for ${missing.length} new character(s) from tkfmdata…`; renderGrid();
+  nameStatus = tx("names.fetching", { n: missing.length }); renderGrid();
   const found = {};
   try {
     const home = await (await fetch(`${TKFM}/en/`)).text();
@@ -60,8 +60,8 @@ async function fillMissingFullNames(force = false) {
   nameCache.lastMissing = still;
   localStorage.setItem(NAMES_STORE, JSON.stringify(nameCache));
   const n = Object.keys(found).length;
-  nameStatus = n ? `added full names for ${n} character(s)` + (still.length ? `, ${still.length} not on tkfmdata yet` : "")
-                 : `${still.length} character(s) not on tkfmdata yet`;
+  nameStatus = n ? tx("names.added", { n }) + (still.length ? ", " + tx("names.notYet", { n: still.length }) : "")
+                 : tx("names.notYet", { n: still.length });
   render();
   setTimeout(() => { nameStatus = ""; renderGrid(); }, 6000);
 }

@@ -15,20 +15,20 @@ function ask(title, text, value = "") {
 }
 
 async function importInto(i) {
-  const code = await ask(`Import into “${state.sets[i].name}”`, "Paste a TenkaAssist character code. This replaces the set's members. Bonds merge into the shared bond list, keeping the higher value when they differ.");
+  const code = await ask(tx("msg.importTitle", { name: setLabel(state.sets[i]) }), tx("msg.importText"));
   if (!code || !code.trim()) return;
   let r;
-  try { r = decode(code); } catch (e) { return alert("Invalid code: " + e.message); }
+  try { r = decode(code); } catch (e) { return alert(tx("msg.codeInvalid", { err: e.message })); }
   const raised = [], lower = [];
   r.ids.forEach((id, k) => {
     const b = r.bonds[k], cur = state.bonds[id];
-    if (cur && cur !== b) (b > cur ? raised : lower).push(nameOf(byId.get(id)) + ` ${roman(cur)}→${roman(Math.max(b, cur))}`);
+    if (cur && cur !== b) (b > cur ? raised : lower).push({ name: nameOf(byId.get(id)), txt: `${nameOf(byId.get(id))} ${roman(cur)}→${roman(Math.max(b, cur))}` });
     state.bonds[id] = Math.max(b, cur || 0);
   });
   state.sets[i].ids = [...new Set(r.ids)];
   save(); render();
-  let msg = `Imported ${r.ids.length} characters into “${state.sets[i].name}”.`;
-  if (raised.length) msg += `\nBond raised in all sets: ${raised.join(", ")}`;
-  if (lower.length) msg += `\nCode had lower bond for (kept higher): ${lower.map(s => s.split(" ")[0]).join(", ")}`;
+  let msg = tx("msg.imported", { n: r.ids.length, name: setLabel(state.sets[i]) });
+  if (raised.length) msg += "\n" + tx("msg.bondRaised", { list: raised.map(x => x.txt).join(", ") });
+  if (lower.length) msg += "\n" + tx("msg.bondLower", { list: lower.map(x => x.name).join(", ") });
   if (raised.length || lower.length) alert(msg); else toast(msg);
 }

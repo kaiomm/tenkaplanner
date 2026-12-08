@@ -6,7 +6,7 @@
 // Stats tab, which counts appearances in the all-time top 20% and so favours characters that have been out longest
 // or fit many teams, each measure here is about damage, and the share is only taken over teams registered since
 // the character came out.
-let strRes = null, strKey = "", strStatus = "";
+let strRes = null, strKey = "", strStatus = null;   // strStatus: values for the "st.strDone" line, shown in the current language
 const STR_DEF = { basis: "5", elv: false, pos: "any", show: "all", q: "", sortK: "top10" };
 const strOpt = () => ({ ...STR_DEF, ...(state.strength || {}) });
 const setStr = patch => { state.strength = { ...strOpt(), ...patch }; save(); };
@@ -16,11 +16,11 @@ const ownedAny = id => state.sets.some(s => s.ids.includes(id));
 const strKeyNow = () => { const o = strOpt(); return [teamVer, o.elv ? "elv" : o.basis, o.pos, state.planner.hp].join("|"); };
 
 async function strCompute() {
-  const status = s => { $("plStatus").textContent = s; };
+  const status = (...p) => txSet($("plStatus"), ...p);
   const data = await loadTeamData(status);   // no network unless a TenkaAssist update time has passed
   const o = strOpt(), hp = state.planner.hp, key = strKeyNow();
-  if (strRes && strKey === key) { status(strStatus); return; }
-  status("ranking characters…");
+  if (strRes && strKey === key) { status("st.strDone", strStatus); return; }
+  status("st.ranking");
   await new Promise(r => setTimeout(r));
   const t0 = performance.now();
   const slots = o.pos === "leader" ? [0] : o.pos === "member" ? [1, 2, 3, 4] : [0, 1, 2, 3, 4];
@@ -69,14 +69,14 @@ async function strCompute() {
   }
   for (const k of ["best", "top10", "share", "n"]) rows.slice().sort((a, b) => b[k] - a[k]).forEach((r, i) => { (r.rank ||= {})[k] = i + 1; });
   strRes = rows; strKey = key;
-  strStatus = `${rows.length} characters from ${teams.length.toLocaleString()} teams · ${((performance.now() - t0) / 1000).toFixed(1)}s`;
-  status(strStatus);
+  strStatus = { n: rows.length, t: teams.length.toLocaleString(), s: ((performance.now() - t0) / 1000).toFixed(1) };
+  status("st.strDone", strStatus);
 }
 
 async function strRun() {
   if (plBusy) return;
   plBusy = true;
-  try { await strCompute(); } catch (e) { console.error(e); $("plStatus").textContent = "failed: " + e.message; }
+  try { await strCompute(); } catch (e) { console.error(e); txSet($("plStatus"), "st.failed", { err: e.message }); }
   finally { plBusy = false; }
   strRender();
 }
@@ -85,14 +85,14 @@ function strUI() {
   const o = strOpt();
   $("strBasis").value = o.elv ? "5" : o.basis; $("strBasis").disabled = o.elv; $("strElv").checked = o.elv;
   $("strPos").value = o.pos; $("strQ").value = o.q;
-  const opts = [["all", "All characters"], ...state.sets.map(s => ["set:" + s.name, "In " + s.name]), ["none", "Not obtained"]];
+  const opts = [["all", tx("str.all")], ...state.sets.map(s => ["set:" + s.name, tx("str.in", { name: setLabel(s) })]), ["none", tx("str.none")]];
   if (!opts.some(([v]) => v === o.show)) o.show = "all";
   $("strShow").innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}" ${v === o.show ? "selected" : ""}>${esc(l)}</option>`).join("");
 }
 
 function strRender() {
   const out = $("strOut");
-  if (!strRes || strKey !== strKeyNow()) { out.innerHTML = `<p class="muted">Loading…</p>`; return; }
+  if (!strRes || strKey !== strKeyNow()) { out.innerHTML = `<p class="muted">${tx("str.loading")}</p>`; return; }
   const o = strOpt(), q = o.q.trim().toLowerCase(), today = Date.now();
   const shown = strRes.filter(r => {
     const c = byId.get(r.id);
@@ -104,14 +104,11 @@ function strRender() {
   // the team list starts in June 2024, so the oldest characters all show its first day
   const minDay = Math.min(...strRes.map(r => r.since));
   const day = t => (t === minDay ? "≤ " : "") + new Date(t).toISOString().slice(0, 10);
-  const posTxt = { any: "", leader: " as leader", member: " outside the leader slot" }[o.pos];
+  const posTxt = { any: "", leader: tx("str.asLeader"), member: tx("str.asMember") }[o.pos];
   out.innerHTML = `
-    <p class="muted" style="margin:8px 0">From the damage stored with each registered team at bond ${o.elv ? "Ⅴ with each team's saved ELV setup" : o.basis === "1" ? "Ⅰ" : "Ⅴ"}${posTxt}${state.planner.hp ? `, leader HP ≥ ${state.planner.hp}` : ""}.
-      <b>Best team</b>: the strongest team it is in. <b>Top 10 avg</b>: average of its 10 strongest teams (each set of five members counted once), steadier than one optimised team.
-      <b>Top share</b>: of the top 20% of teams registered since it came out, the share it is in — the Stats tab's idea, without the head start older characters get.
-      Teams are only those players registered, so characters few people own or test can rank lower than they deserve. Click a row for its best teams.</p>
+    <p class="muted" style="margin:8px 0">${tx("str.intro", { basis: o.elv ? tx("str.basisElv") : o.basis === "1" ? "Ⅰ" : "Ⅴ", pos: posTxt, hp: state.planner.hp ? tx("str.hp", { hp: state.planner.hp }) : "" })}</p>
     <table class="putable">
-      <tr><th></th><th class="l">Character</th><th class="l">Since</th>${th("best", "Best team", "Damage of the strongest team with this character")}${th("top10", "Top 10 avg", "Average damage of its 10 strongest distinct teams")}${th("share", "Top share", "Share of the top 20% of teams registered since its first team that include it")}${th("n", "Teams", "Teams registered with this character")}</tr>
+      <tr><th></th><th class="l">${tx("str.colChar")}</th><th class="l">${tx("str.colSince")}</th>${th("best", tx("str.colBest"), tx("str.colBest.title"))}${th("top10", tx("str.colTop10"), tx("str.colTop10.title"))}${th("share", tx("str.colShare"), tx("str.colShare.title"))}${th("n", tx("str.colTeams"), tx("str.colTeams.title"))}</tr>
       ${shown.map((r, i) => {
         const c = byId.get(r.id), isNew = today - r.since < 45 * 864e5;
         return `
@@ -120,15 +117,15 @@ function strRender() {
           <td class="l"><span class="who" style="display:inline-flex;gap:8px;align-items:center">${plMini(r.id, { nob: !ownedAny(r.id) })}<b>${esc(nameOf(c))}</b>${isNew ? `<span class="new">NEW</span>` : ""}</span></td>
           <td class="l muted">${day(r.since)}</td>
           <td title="#${r.rank.best}">${fmtDmg(r.best)}</td>
-          <td title="#${r.rank.top10}${r.top10n < 10 ? ` · only ${r.top10n} teams` : ""}">${fmtDmg(r.top10)}${r.top10n < 10 ? `<span class="pct">(${r.top10n})</span>` : ""}</td>
-          <td title="#${r.rank.share} · ${r.window.toLocaleString()} teams registered since ${day(r.since)}">${(r.share * 100).toFixed(1)}%</td>
+          <td title="#${r.rank.top10}${r.top10n < 10 ? tx("str.onlyN", { n: r.top10n }) : ""}">${fmtDmg(r.top10)}${r.top10n < 10 ? `<span class="pct">(${r.top10n})</span>` : ""}</td>
+          <td title="#${r.rank.share} · ${tx("str.window", { n: r.window.toLocaleString(), day: day(r.since) })}">${(r.share * 100).toFixed(1)}%</td>
           <td class="muted">${r.n.toLocaleString()}</td>
         </tr>
         <tr data-strdetail="${r.id}" hidden><td></td><td colspan="6" class="l">${r.teams.map(t =>
           `<div class="team" style="margin:4px 0">${t.d.ids.map(x => plMini(x, { need: x === r.id, nob: !ownedAny(x) })).join("")}<span class="dmg">${fmtDmg(t.dmg)}</span></div>`).join("")}</td></tr>`;
       }).join("")}
     </table>
-    ${shown.length ? "" : `<p class="muted">No characters match.</p>`}`;
+    ${shown.length ? "" : `<p class="muted">${tx("str.noMatch")}</p>`}`;
 }
 
 $("strBasis").onchange = e => { setStr({ basis: e.target.value }); strRun(); };

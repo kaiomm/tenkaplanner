@@ -10,37 +10,37 @@ function renderSets() {
   $("sets").innerHTML = state.sets.map((s, i) => `
     <div class="set" style="${cssVars(s, i)}">
       <div class="top">
-        <input class="name" value="${esc(s.name)}" data-rename="${i}">
+        <input class="name" value="${esc(setLabel(s))}" data-rename="${i}">
         <span class="count">${s.ids.length}</span>
       </div>
       <div class="btns">
-        <button data-copy="${i}" title="Copy TenkaAssist code to clipboard">Copy code</button>
-        <button data-import="${i}" title="Paste a TenkaAssist code into this set">Import</button>
-        <button data-teams="${i}" title="Open TenkaAssist team search with this set">Find teams ↗</button>
-        <button data-clear="${i}" title="Remove everyone from this set">Clear</button>
-        ${state.sets.length > 1 ? `<button data-del="${i}" title="Delete this set">✕</button>` : ""}
+        <button data-copy="${i}" title="${tx("set.copy.title")}">${tx("set.copy")}</button>
+        <button data-import="${i}" title="${tx("set.import.title")}">${tx("set.import")}</button>
+        <button data-teams="${i}" title="${tx("set.teams.title")}">${tx("set.teams")}</button>
+        <button data-clear="${i}" title="${tx("set.clear.title")}">${tx("set.clear")}</button>
+        ${state.sets.length > 1 ? `<button data-del="${i}" title="${tx("set.del.title")}">✕</button>` : ""}
       </div>
-    </div>`).join("") + `<button class="addset" data-addset title="Add another set" aria-label="Add another set">+</button>`;
+    </div>`).join("") + `<button class="addset" data-addset title="${tx("set.add.title")}" aria-label="${tx("set.add.title")}">+</button>`;
 }
 
 function renderFilters() {
   const setChips = state.sets.map((s, i) => {
     const m = filter.sets[i];
-    const label = `${esc(tagOf(s))} ${m === "out" ? "not " : ""}${esc(s.name)}`;
-    return `<button class="chip ${m || ""} ${m === "in" ? "" : "ring"}" style="${cssVars(s, i)}" data-fset="${i}" title="Click: in set → not in set → any">${m === "in" ? label : `<span class="gt">${label}</span>`}</button>`;
+    const label = `${esc(tagOf(s))} ${esc(m === "out" ? tx("f.not", { name: setLabel(s) }) : setLabel(s))}`;
+    return `<button class="chip ${m || ""} ${m === "in" ? "" : "ring"}" style="${cssVars(s, i)}" data-fset="${i}" title="${tx("f.set.title")}">${m === "in" ? label : `<span class="gt">${label}</span>`}</button>`;
   }).join("");
-  const elChips = ELEMENTS.map((e, i) => `<button class="chip ${filter.el === i ? "on" : ""}" data-fel="${i}" title="${e}"><img src="${elIcon(i)}" style="width:16px;vertical-align:-3px"></button>`).join("");
-  const roChips = ROLES.map((r, i) => `<button class="chip ${filter.ro === i ? "on" : ""}" data-fro="${i}" title="${r}"><img src="${roIcon(i)}" style="width:16px;vertical-align:-3px"></button>`).join("");
-  const bondChips = [1, 2, 3, 4, 5].map(b => `<button class="chip ${filter.bond === b ? "on" : ""}" data-fbond="${b}" title="Bond ${b}">${roman(b)}</button>`).join("");
+  const elChips = ELEMENTS.map((e, i) => `<button class="chip ${filter.el === i ? "on" : ""}" data-fel="${i}" title="${tx("el." + e)}"><img src="${elIcon(i)}" style="width:16px;vertical-align:-3px"></button>`).join("");
+  const roChips = ROLES.map((r, i) => `<button class="chip ${filter.ro === i ? "on" : ""}" data-fro="${i}" title="${tx("ro." + i)}"><img src="${roIcon(i)}" style="width:16px;vertical-align:-3px"></button>`).join("");
+  const bondChips = [1, 2, 3, 4, 5].map(b => `<button class="chip ${filter.bond === b ? "on" : ""}" data-fbond="${b}" title="${tx("f.bond", { n: b })}">${roman(b)}</button>`).join("");
   // one group per category, so a line break never splits a category
   $("filters").innerHTML = `
-    <span class="fgroup"><span class="muted">Filter:</span> ${setChips}</span>
+    <span class="fgroup"><span class="muted">${tx("f.label")}</span> ${setChips}</span>
     <span class="fgroup">${elChips}</span>
     <span class="fgroup">${roChips}</span>
     <span class="fgroup">${bondChips}</span>
-    <span class="fgroup"><input type="text" id="q" placeholder="Search name…" value="${esc(filter.q)}" style="width:150px">
-    <button class="chip" data-freset="1">Reset</button></span>
-    <span class="fgroup"><button class="chip on" data-sort="1" title="Toggle order: default (game order) or by element, then role">Sort: ${state.sort === "element" ? "Element" : "Default"}</button></span>`;
+    <span class="fgroup"><input type="text" id="q" placeholder="${tx("f.search")}" value="${esc(filter.q)}" style="width:150px">
+    <button class="chip" data-freset="1">${tx("f.reset")}</button></span>
+    <span class="fgroup"><button class="chip on" data-sort="1" title="${tx("f.sort.title")}">${tx("f.sort", { by: tx(state.sort === "element" ? "f.sort.element" : "f.sort.default") })}</button></span>`;
 }
 
 function passes(c) {
@@ -69,13 +69,13 @@ function renderGrid() {
   const list = [...chars, ...extra].filter(passes);
   sortChars(list);
   const n = state.sets.length;
-  $("summary").textContent = `${list.length} characters shown` + (nameStatus ? ` · ${nameStatus}` : "");
+  $("summary").textContent = tx("grid.shown", { n: list.length }) + (nameStatus ? ` · ${nameStatus}` : "");
   $("grid").innerHTML = list.map(c => {
     const member = state.sets.some((_, i) => inSet(i, c.id));
     const marks = state.sets.map((s, i) =>
       inSet(i, c.id)
-        ? `<button class="mark on" style="${cssVars(s, i)}" data-mark="${i}" data-id="${c.id}" title="${esc(s.name)}">${esc(tagOf(s))}</button>`
-        : `<button class="mark ring" style="${cssVars(s, i)}" data-mark="${i}" data-id="${c.id}" title="${esc(s.name)}"><span class="gt">${esc(tagOf(s))}</span></button>`).join("");
+        ? `<button class="mark on" style="${cssVars(s, i)}" data-mark="${i}" data-id="${c.id}" title="${esc(setLabel(s))}">${esc(tagOf(s))}</button>`
+        : `<button class="mark ring" style="${cssVars(s, i)}" data-mark="${i}" data-id="${c.id}" title="${esc(setLabel(s))}"><span class="gt">${esc(tagOf(s))}</span></button>`).join("");
     return `
       <div class="card ${member ? "" : "none"}">
         <div class="pic e${c.element}">
@@ -94,9 +94,15 @@ function renderGrid() {
   }).join("");
 }
 
+function renderFooter() {
+  const a = (href, text, blank = true) => `<a href="${href}"${blank ? ' target="_blank"' : ""} style="color:var(--accent)">${text}</a>`;
+  $("footer").innerHTML = tx("footer", { ta: a("https://inittt.github.io/tenkaassist/", "TenkaAssist"), tkfm: a("https://tkfmdata.com/", "TKFM Data Room"), privacy: a("privacy.html", tx("privacy"), false) });
+}
+
 function render() {
   $("nested").checked = !!state.nested;
   $("lang").value = state.lang;
+  applyI18n(); renderFooter();
   renderSets(); renderFilters(); renderGrid();
   if (!$("planner").hidden) {   // keep planner in step with set/bond edits
     plUI();
