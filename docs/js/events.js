@@ -7,7 +7,7 @@ document.addEventListener("click", async e => {
   const d = t.dataset;
   if (d.mark !== undefined) return toggleMember(+d.mark, +d.id);
   if (d.addset !== undefined) {
-    state.sets.push({ name: "New set", ids: [] });   // stored in English, shown translated save(); render();
+    state.sets.push({ name: "New set", ids: [] }); save(); render();   // stored in English, shown translated
     const names = document.querySelectorAll("#sets .name"); names[names.length - 1]?.select();   // ready to rename
     return;
   }
