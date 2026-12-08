@@ -61,6 +61,41 @@ function passes(c) {
   return true;
 }
 
+// Card size, kept apart for phones and wider screens since one account can be used on both:
+// phones pick cards per row (state.cols, 1-4); wider screens keep a card width (state.cardW, px), so the row
+// fills up or empties as the window is resized. Each click adds or removes one card per row.
+// Unset means the automatic layout (2 per row on a phone, 150px cards elsewhere).
+const COLS_MIN = 1, COLS_MAX = 4, CARD_MIN = 100, CARD_MAX = 400, GRID_GAP = 8;
+const phone = matchMedia("(max-width: 600px)");
+const autoCols = () => getComputedStyle($("grid")).gridTemplateColumns.split(" ").filter(Boolean).length || 2;
+const widthFor = n => Math.floor(($("grid").clientWidth - (n - 1) * GRID_GAP) / n);   // card width with n per row
+// step: +1 = bigger cards (one fewer per row), -1 = smaller cards (one more per row)
+function resizeCards(step) {
+  if (phone.matches) state.cols = Math.min(COLS_MAX, Math.max(COLS_MIN, (state.cols || autoCols()) - step));
+  else {
+    const n = Math.max(1, autoCols() - step);
+    if (widthFor(n) < CARD_MIN || (step > 0 && widthFor(n) > CARD_MAX)) return;
+    state.cardW = widthFor(n) - 1;   // a pixel under, so rounding never drops a card from the row
+  }
+  save(); renderCols();
+}
+function renderCols() {
+  const g = $("grid");
+  if (state.cols) g.dataset.cols = state.cols; else delete g.dataset.cols;
+  if (phone.matches) {
+    g.style.removeProperty("--cardw");   // the desktop width doesn't apply here
+    const n = state.cols || autoCols();
+    g.classList.toggle("small", n >= 3); g.classList.toggle("tiny", n >= 4);
+    $("colsMinus").disabled = n >= COLS_MAX; $("colsPlus").disabled = n <= COLS_MIN;
+  } else {
+    if (state.cardW) g.style.setProperty("--cardw", state.cardW + "px"); else g.style.removeProperty("--cardw");
+    const n = autoCols(), w = widthFor(n);
+    g.classList.toggle("small", w < 140); g.classList.toggle("tiny", w < 120);
+    $("colsMinus").disabled = widthFor(n + 1) < CARD_MIN; $("colsPlus").disabled = n <= 1 || widthFor(n - 1) > CARD_MAX;
+  }
+}
+addEventListener("resize", renderCols);   // phone or not, and the desktop button limits, depend on the window width
+
 function renderGrid() {
   // characters only present in imported codes but unknown to the site data still get a card
   const known = new Set(chars.map(c => c.id));
@@ -70,6 +105,7 @@ function renderGrid() {
   sortChars(list);
   const n = state.sets.length;
   $("summary").textContent = tx("grid.shown", { n: list.length }) + (nameStatus ? ` · ${nameStatus}` : "");
+  renderCols();
   $("grid").innerHTML = list.map(c => {
     const member = state.sets.some((_, i) => inSet(i, c.id));
     const marks = state.sets.map((s, i) =>

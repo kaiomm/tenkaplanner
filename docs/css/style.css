@@ -46,7 +46,22 @@ input[type=text] { padding: 4px 8px; }
 .chip.on { background: var(--accent); color: #111; border-color: var(--accent); }
 .muted { color: var(--muted); }
 main { padding: 12px 14px 40px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cardw, 150px), 1fr)); gap: 8px; }
+.gridbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.gridbar #summary { flex: 1; }
+.cols { display: inline-flex; gap: 4px; }
+.cols button { width: 30px; padding: 2px 0; font-weight: 700; }
+.cols button:disabled { opacity: .35; cursor: default; }
+/* card size from − / +: on phones a number of cards per row (data-cols), on wider screens a card width (--cardw) */
+@media (max-width: 600px) {
+  .grid[data-cols="1"] { grid-template-columns: 1fr; } .grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid[data-cols="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid[data-cols="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.grid.small .bond button { width: 22px; }
+.grid.small .bond .v { min-width: 0; font-size: 14px; }
+.grid.tiny .card { padding: 4px; gap: 4px; }
+.grid.tiny .card .pic .ro, .grid.tiny .card .pic .el { width: 20px; height: 20px; }
+.grid.tiny .card .nm { font-size: 11px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
 .card.none { opacity: .45; }
 .card .pic { position: relative; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: #000; }

@@ -66,6 +66,8 @@ const I18N = {
   "ro.2": ["Defender", "탱커", "ガーディアン", "守护者", "守護者"],
   "ro.3": ["Support", "서포터", "サポーター", "辅助者", "輔助者"],
   "ro.4": ["Disruptor", "디스럽터", "デバッファー", "妨碍者", "妨礙者"],
+  "grid.bigger": ["Bigger cards (fewer per row)", "카드 크게 (한 줄에 더 적게)", "カードを大きく (1行の数を減らす)", "放大卡片（每行更少）", "放大卡片（每行更少）"],
+  "grid.smaller": ["Smaller cards (more per row)", "카드 작게 (한 줄에 더 많이)", "カードを小さく (1行の数を増やす)", "缩小卡片（每行更多）", "縮小卡片（每行更多）"],
   "grid.shown": ["{n} characters shown", "캐릭터 {n}명 표시 중", "{n}キャラ表示中", "显示 {n} 个角色", "顯示 {n} 個角色"],
 
   // ---- messages on the main page

@@ -12,6 +12,7 @@ document.addEventListener("click", async e => {
     return;
   }
   if (d.bond !== undefined) return changeBond(+d.id, +d.bond);
+  if (d.cols !== undefined) return resizeCards(-d.cols);   // "+" (data-cols -1) = bigger cards, "−" = smaller
   if (d.copy !== undefined) {
     const code = codeFor(+d.copy);
     if (!code) return toast(tx("msg.setEmpty"));
