@@ -14,11 +14,15 @@
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" href="icon-512.png" sizes="512x512">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#15171c">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-view="harem">
 <header>
   <h1>TenkaPlanner <span class="sp"></span>
+    <button id="installBtn" class="iconbtn" hidden title="Install TenkaPlanner as an app" aria-label="Install TenkaPlanner as an app"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="1.5" width="8" height="13" rx="1.5"/><path d="M8 4.5v5M5.8 7.5 8 9.7l2.2-2.2M7 12.5h2"/></svg></button>
+    <span id="installTip" class="installtip" hidden>To install: tap <b>Share</b> <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V1.5M5.5 4 8 1.5 10.5 4M5 6.5H3.5v8h9v-8H11"/></svg>, then <b>Add to Home Screen</b>.</span>
     <select id="lang" title="Name language"><option value="en">EN</option><option value="ko">KO</option><option value="jp">JP</option><option value="sc">SC</option><option value="tc">TC</option></select>
     <button id="syncBtn" hidden>Sign in to sync</button>
   </h1>
@@ -93,6 +97,7 @@
 <script src="js/strength.js"></script>
 <script src="js/planner-ui.js"></script>
 <script src="js/main.js"></script>
+<script src="js/install.js"></script>
 <footer class="muted" style="font-size:12px; padding:16px 14px 24px; border-top:1px solid var(--line); margin-top:16px">
   <strong>TenkaPlanner</strong> is a free planner for TenkafuMa players: track which characters you own and their bond levels in sets,
   find which character to upgrade or pull next, and optionally sign in with Google to sync your data across your devices.<br>
