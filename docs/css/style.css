@@ -74,6 +74,22 @@ main { padding: 12px 14px 40px; }
 .card .pic img.p { width: 100%; height: 100%; object-fit: cover; display: block; }
 .card .pic .ro { position: absolute; left: 3px; top: 3px; width: 30px; height: 30px; }
 .card .pic .el { position: absolute; right: 3px; top: 3px; width: 30px; height: 30px; }
+.card .cb, .card .dots { display: none; }
+/* condensed cards (more than 4 per row on a phone): portrait, bond inside it and set bars only; tap opens the full card */
+@media (max-width: 600px) {
+  .grid[data-cols="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); } .grid[data-cols="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .grid[data-cols="7"] { grid-template-columns: repeat(7, minmax(0, 1fr)); } .grid[data-cols="8"] { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+.grid.condensed { gap: 4px; }
+.grid.condensed .card { padding: 2px; gap: 2px; border-radius: 6px; cursor: pointer; }
+.grid.condensed .card .nm, .grid.condensed .card .bond, .grid.condensed .card .marks, .grid.condensed .card .pic .el { display: none; }
+.grid.condensed .card .pic { border-width: 2px; border-radius: 4px; }
+.grid.condensed .card .pic .ro { width: 14px; height: 14px; left: 1px; top: 1px; }
+.grid.condensed .card .cb { display: block; position: absolute; right: 2px; bottom: 0; font-size: 11px; font-weight: 700; color: var(--accent); text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.grid.condensed .card .dots { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 1px; }
+.dots i { height: 4px; border-radius: 2px; background: var(--g); }
+.dots i.off { background: var(--line); opacity: .5; }
+.carddlg { width: min(220px, 80vw); padding: 0; border: 0; background: transparent; overflow: visible; }
 .card .nm { font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bond { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .bond button { width: 30px; padding: 2px 0; font-weight: 700; }
@@ -82,6 +98,8 @@ main { padding: 12px 14px 40px; }
 .mark { font-size: 10px; padding: 2px 0; border-radius: 4px; text-align: center; cursor: pointer; overflow: hidden; white-space: nowrap; }
 .mark.on { background: var(--g); border: 1px solid transparent; color: #111; font-weight: 700; }
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; width: min(560px, 92vw); }
+#dlgClip { margin-right: auto; display: inline-flex; gap: 6px; }   /* Copy / Paste, left of Cancel / OK */
+#dlgClip[hidden] { display: none; }
 dialog textarea { width: 100%; min-height: 90px; padding: 6px; }
 dialog::backdrop { background: rgba(0,0,0,.6); }
 #planner { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 12px; }

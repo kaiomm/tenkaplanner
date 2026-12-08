@@ -75,6 +75,7 @@ const I18N = {
   "msg.setEmpty": ["Set is empty", "세트가 비어 있습니다", "セットが空です", "分组是空的", "分組是空的"],
   "msg.copied": ["Copied “{name}” code", "“{name}” 코드를 복사했습니다", "「{name}」のコードをコピーしました", "已复制“{name}”的代码", "已複製「{name}」的代碼"],
   "msg.copyTitle": ["Copy this code", "이 코드를 복사하세요", "このコードをコピーしてください", "复制此代码", "複製此代碼"],
+  "msg.pasteBlocked": ["Couldn't read the clipboard; paste into the box yourself.", "클립보드를 읽을 수 없습니다. 상자에 직접 붙여넣으세요.", "クリップボードを読み取れませんでした。ボックスに直接貼り付けてください。", "无法读取剪贴板，请直接粘贴到框中。", "無法讀取剪貼簿，請直接貼到框中。"],
   "msg.copyBlocked": ["Clipboard access was blocked; copy it manually.", "클립보드 접근이 막혀 있습니다. 직접 복사하세요.", "クリップボードへのアクセスがブロックされました。手動でコピーしてください。", "剪贴板访问被阻止，请手动复制。", "剪貼簿存取被阻擋，請手動複製。"],
   "msg.clearConfirm": ["Remove all {n} characters from “{name}”?", "“{name}”에서 캐릭터 {n}명을 모두 뺄까요?", "「{name}」から{n}キャラをすべて外しますか？", "要从“{name}”移除全部 {n} 个角色吗？", "要從「{name}」移除全部 {n} 個角色嗎？"],
   "msg.delConfirm": ["Delete set “{name}”?", "“{name}” 세트를 삭제할까요?", "セット「{name}」を削除しますか？", "要删除分组“{name}”吗？", "要刪除分組「{name}」嗎？"],
@@ -95,6 +96,10 @@ const I18N = {
   "names.fetching": ["fetching full names for {n} new character(s) from tkfmdata…", "tkfmdata에서 새 캐릭터 {n}명의 전체 이름을 가져오는 중…", "tkfmdataから新キャラ{n}体のフルネームを取得中…", "正在从 tkfmdata 获取 {n} 个新角色的全名…", "正在從 tkfmdata 取得 {n} 個新角色的全名…"],
   "names.added": ["added full names for {n} character(s)", "캐릭터 {n}명의 전체 이름을 추가했습니다", "{n}キャラのフルネームを追加しました", "已添加 {n} 个角色的全名", "已新增 {n} 個角色的全名"],
   "names.notYet": ["{n} character(s) not on tkfmdata yet", "아직 tkfmdata에 없는 캐릭터 {n}명", "まだtkfmdataにないキャラ{n}体", "{n} 个角色尚未收录于 tkfmdata", "{n} 個角色尚未收錄於 tkfmdata"],
+  "dlg.copy": ["Copy", "복사", "コピー", "复制", "複製"],
+  "dlg.paste": ["Paste", "붙여넣기", "貼り付け", "粘贴", "貼上"],
+  "dlg.copied": ["Copied ✓", "복사됨 ✓", "コピー済み ✓", "已复制 ✓", "已複製 ✓"],
+  "dlg.pasted": ["Pasted ✓", "붙여넣음 ✓", "貼り付け済み ✓", "已粘贴 ✓", "已貼上 ✓"],
   "dlg.cancel": ["Cancel", "취소", "キャンセル", "取消", "取消"],
   "dlg.ok": ["OK", "확인", "OK", "确定", "確定"],
   "footer": [

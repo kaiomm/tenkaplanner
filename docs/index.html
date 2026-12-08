@@ -80,10 +80,12 @@
   <p id="dlgText" class="muted" style="margin-top:0"></p>
   <textarea id="dlgArea" spellcheck="false"></textarea>
   <div class="row" style="justify-content:flex-end; margin-top:8px">
+    <span id="dlgClip" hidden><button id="dlgCopy" data-i18n="dlg.copy">Copy</button><button id="dlgPaste" data-i18n="dlg.paste">Paste</button></span>
     <button id="dlgCancel" data-i18n="dlg.cancel">Cancel</button>
     <button id="dlgOk" data-i18n="dlg.ok">OK</button>
   </div>
 </dialog>
+<dialog id="cardDlg" class="carddlg"><div id="cardBody"></div></dialog>
 <div id="toast"></div>
 
 <footer id="footer" class="muted" style="font-size:12px; padding:16px 14px 24px; border-top:1px solid var(--line); margin-top:16px">

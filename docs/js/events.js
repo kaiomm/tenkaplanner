@@ -61,7 +61,7 @@ $("nested").onchange = e => { state.nested = e.target.checked; save(); };
 $("lang").onchange = e => { state.lang = e.target.value; save(); render(); document.dispatchEvent(new Event("tk-lang")); };   // sync.js redraws its button
 $("backup").onclick = async () => {
   const out = backupJson();
-  const v = await ask(tx("backup"), tx("msg.backupText"), out);
+  const v = await ask(tx("backup"), tx("msg.backupText"), out, true);
   if (v == null || v === out) return;
   try {
     applyData(JSON.parse(v)); save(); render(); toast(tx("msg.backupRestored"));

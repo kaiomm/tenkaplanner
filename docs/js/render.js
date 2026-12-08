@@ -62,10 +62,10 @@ function passes(c) {
 }
 
 // Card size, kept apart for phones and wider screens since one account can be used on both:
-// phones pick cards per row (state.cols, 1-4); wider screens keep a card width (state.cardW, px), so the row
+// phones pick cards per row (state.cols, 1-8; past CONDENSE_AFTER the cards turn condensed); wider screens keep a card width (state.cardW, px), so the row
 // fills up or empties as the window is resized. Each click adds or removes one card per row.
 // Unset means the automatic layout (2 per row on a phone, 150px cards elsewhere).
-const COLS_MIN = 1, COLS_MAX = 4, CARD_MIN = 100, CARD_MAX = 400, GRID_GAP = 8;
+const COLS_MIN = 1, COLS_MAX = 8, CONDENSE_AFTER = 4, CARD_MIN = 100, CARD_MAX = 400, GRID_GAP = 8;
 const phone = matchMedia("(max-width: 600px)");
 const autoCols = () => getComputedStyle($("grid")).gridTemplateColumns.split(" ").filter(Boolean).length || 2;
 const widthFor = n => Math.floor(($("grid").clientWidth - (n - 1) * GRID_GAP) / n);   // card width with n per row
@@ -85,12 +85,12 @@ function renderCols() {
   if (phone.matches) {
     g.style.removeProperty("--cardw");   // the desktop width doesn't apply here
     const n = state.cols || autoCols();
-    g.classList.toggle("small", n >= 3); g.classList.toggle("tiny", n >= 4);
+    g.classList.toggle("small", n >= 3); g.classList.toggle("tiny", n >= 4); g.classList.toggle("condensed", n > CONDENSE_AFTER);
     $("colsMinus").disabled = n >= COLS_MAX; $("colsPlus").disabled = n <= COLS_MIN;
   } else {
     if (state.cardW) g.style.setProperty("--cardw", state.cardW + "px"); else g.style.removeProperty("--cardw");
     const n = autoCols(), w = widthFor(n);
-    g.classList.toggle("small", w < 140); g.classList.toggle("tiny", w < 120);
+    g.classList.toggle("small", w < 140); g.classList.toggle("tiny", w < 120); g.classList.remove("condensed");
     $("colsMinus").disabled = widthFor(n + 1) < CARD_MIN; $("colsPlus").disabled = n <= 1 || widthFor(n - 1) > CARD_MAX;
   }
 }
@@ -103,21 +103,28 @@ function renderGrid() {
     .map(id => byId.get(id) || { id, name: "#" + id, fullname: "", element: -1, role: -1 });
   const list = [...chars, ...extra].filter(passes);
   sortChars(list);
-  const n = state.sets.length;
   $("summary").textContent = tx("grid.shown", { n: list.length }) + (nameStatus ? ` · ${nameStatus}` : "");
   renderCols();
-  $("grid").innerHTML = list.map(c => {
+  $("grid").innerHTML = list.map(cardHtml).join("");
+  if ($("cardDlg").open) $("cardBody").innerHTML = cardHtml(cardOpen);   // the popup card follows the change made in it
+}
+
+// One character card. Condensed cards (many per row on a phone) show only the portrait, the bond inside it (.cb)
+// and a colored bar per set it is in (.dots); the rest is hidden by CSS and edited in the popup (openCard).
+function cardHtml(c) {
+    const n = state.sets.length;
     const member = state.sets.some((_, i) => inSet(i, c.id));
     const marks = state.sets.map((s, i) =>
       inSet(i, c.id)
         ? `<button class="mark on" style="${cssVars(s, i)}" data-mark="${i}" data-id="${c.id}" title="${esc(setLabel(s))}">${esc(tagOf(s))}</button>`
         : `<button class="mark ring" style="${cssVars(s, i)}" data-mark="${i}" data-id="${c.id}" title="${esc(setLabel(s))}"><span class="gt">${esc(tagOf(s))}</span></button>`).join("");
     return `
-      <div class="card ${member ? "" : "none"}">
+      <div class="card ${member ? "" : "none"}" data-card="${c.id}">
         <div class="pic e${c.element}">
           <img class="p" loading="lazy" src="${BASE}/images/characters/cs${c.id}_0_0.webp" onerror="this.src='${BASE}/images/default.jpg'">
           ${c.role >= 0 ? `<img class="ro" src="${roIcon(c.role)}">` : ""}
           ${c.element >= 0 ? `<img class="el" src="${elIcon(c.element)}">` : ""}
+          ${member ? `<span class="cb">${roman(bondOf(c.id))}</span>` : ""}
         </div>
         <div class="nm" title="${esc(fullNameOf(c))}">${esc(nameOf(c))}</div>
         <div class="bond">
@@ -126,9 +133,21 @@ function renderGrid() {
           <button data-bond="1" data-id="${c.id}">+</button>
         </div>
         <div class="marks" style="--n:${n}">${marks}</div>
+        <div class="dots" style="--n:${n}">${state.sets.map((s, i) => `<i class="${inSet(i, c.id) ? "" : "off"}" style="${cssVars(s, i)}"></i>`).join("")}</div>
       </div>`;
-  }).join("");
 }
+
+// Tapping a condensed card opens it full size in a modal: the page behind is dimmed and can't be clicked,
+// and a tap on the dimmed area closes it.
+let cardOpen = null;
+function openCard(c) { cardOpen = c; $("cardBody").innerHTML = cardHtml(c); $("cardDlg").showModal(); }
+$("grid").addEventListener("click", e => {
+  const card = e.target.closest(".card");
+  if (!card || !$("grid").classList.contains("condensed")) return;
+  const c = byId.get(+card.dataset.card) || chars.find(x => x.id === +card.dataset.card);
+  if (c) openCard(c);
+});
+$("cardDlg").addEventListener("click", e => { if (e.target === $("cardDlg")) $("cardDlg").close(); });
 
 function renderFooter() {
   const a = (href, text, blank = true) => `<a href="${href}"${blank ? ' target="_blank"' : ""} style="color:var(--accent)">${text}</a>`;
