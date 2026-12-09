@@ -114,7 +114,7 @@ function strRender() {
         return `
         <tr data-strrow="${r.id}" style="cursor:pointer">
           <td class="rk">${i + 1}</td>
-          <td class="l"><span class="who" style="display:inline-flex;gap:8px;align-items:center">${plMini(r.id, { nob: !ownedAny(r.id) })}<b>${esc(nameOf(c))}</b>${isNew ? `<span class="new">NEW</span>` : ""}</span></td>
+          <td class="l"><span class="who" style="display:flex;gap:8px;align-items:center">${plMini(r.id, { nob: !ownedAny(r.id) })}<b>${esc(nameOf(c))}</b>${isNew ? `<span class="new">NEW</span>` : ""}</span></td>
           <td class="l muted">${day(r.since)}</td>
           <td title="#${r.rank.best}">${fmtDmg(r.best)}</td>
           <td title="#${r.rank.top10}${r.top10n < 10 ? tx("str.onlyN", { n: r.top10n }) : ""}">${fmtDmg(r.top10)}${r.top10n < 10 ? `<span class="pct">(${r.top10n})</span>` : ""}</td>

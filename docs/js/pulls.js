@@ -207,8 +207,8 @@ function puRender() {
       <tr>${combine ? "<th></th>" : ""}<th class="l">${tx("pu.colChar")}</th><th class="l">${tx("pu.colBond")}</th><th class="l">${tx("pu.colBanner")}</th>${th(1, tx("pu.col1"))}${[2, 3, 4].map(k => th(k, tx("pu.colK", { k }))).join("")}</tr>
       ${rows.map(s => `
         <tr data-purow="${s.id}" style="cursor:pointer">
-          ${combine ? `<td class="l"><button class="puadd" data-puapply="${s.id}" ${!s.isNew && s.from >= 5 ? "disabled" : ""} title="${tx("pu.combine.title")}" aria-label="${tx("pu.combine")}">+</button></td>` : ""}
-          <td class="l"><span class="who" style="display:inline-flex;gap:8px;align-items:center">${plMini(s.id)}<b>${esc(nameOf(byId.get(s.id)))}</b></span></td>
+          ${combine ? `<td class="l pa"><button class="puadd" data-puapply="${s.id}" ${!s.isNew && s.from >= 5 ? "disabled" : ""} title="${tx("pu.combine.title")}" aria-label="${tx("pu.combine")}">+</button></td>` : ""}
+          <td class="l"><span class="who" style="display:flex;gap:8px;align-items:center">${plMini(s.id)}<b>${esc(nameOf(byId.get(s.id)))}</b></span></td>
           <td class="l">${bondTxt(s)}</td>
           ${(b => b ? `<td class="l muted" title="${esc(b.members)}">${esc(b.label)}</td>` : `<td class="l muted">—</td>`)(bannerOf(s.id))}
           ${[1, 2, 3, 4].map(k => `<td>${cell(s, k)}</td>`).join("")}

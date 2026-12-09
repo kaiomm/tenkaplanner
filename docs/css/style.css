@@ -86,6 +86,7 @@ main { padding: 12px 14px 40px; }
 .grid.condensed .card .nm, .grid.condensed .card .bond, .grid.condensed .card .marks, .grid.condensed .card .pic .el { display: none; }
 .grid.condensed .card .pic { border-width: 2px; border-radius: 4px; }
 .grid.condensed .card .pic .ro { width: 14px; height: 14px; left: 1px; top: 1px; }
+@media (min-width: 601px) { .grid.condensed .card .pic .ro { width: 20px; height: 20px; } }   /* desktop compact cards keep the role icon readable */
 .grid.condensed .card .cb { display: block; position: absolute; right: 2px; bottom: 0; font-size: 11px; font-weight: 700; color: var(--accent); text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .grid.condensed .card .dots { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 1px; }
 .dots i { height: 4px; border-radius: 2px; background: var(--g); }
@@ -142,6 +143,7 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 #planner:not([data-mode="str"]) .pl-str { display: none; }
 .putable .new { font-size: 10px; font-weight: 700; color: var(--accent); margin-left: 6px; }
 .putable td.rk { color: var(--muted); width: 1%; }
+.putable td.pa { width: 1%; }   /* the + column stays as narrow as its button, so the table's spare width goes elsewhere */
 /* page tabs */
 .tabs { display: flex; gap: 2px; margin: 0 -14px 10px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
@@ -168,7 +170,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .putable .gain { font-weight: 700; color: #57c785; }
 .putable .zero { color: var(--muted); }
 .putable .pct { color: var(--muted); font-size: 11px; margin-left: 4px; }
-.puadd { width: 24px; height: 24px; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; font-weight: 600; }
+.puadd { display: block; width: 34px; height: 44px; padding: 0; border-radius: 6px; font-size: 24px; line-height: 0; font-weight: 600; }
 .puadd:disabled { opacity: .35; cursor: default; }
 /* on phones, results tables scroll sideways on their own (not the whole page) and the Character column stays in view */
 @media (max-width: 700px) {
