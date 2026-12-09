@@ -74,13 +74,14 @@ main { padding: 12px 14px 40px; }
 .card .pic img.p { width: 100%; height: 100%; object-fit: cover; display: block; }
 .card .pic .ro { position: absolute; left: 3px; top: 3px; width: 30px; height: 30px; }
 .card .pic .el { position: absolute; right: 3px; top: 3px; width: 30px; height: 30px; }
+.card .pic { cursor: pointer; }
 .card .cb, .card .dots { display: none; }
 /* condensed cards (more than 4 per row on a phone): portrait, bond inside it and set bars only; tap opens the full card */
 @media (max-width: 600px) {
   .grid[data-cols="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); } .grid[data-cols="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .grid[data-cols="7"] { grid-template-columns: repeat(7, minmax(0, 1fr)); } .grid[data-cols="8"] { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
-.grid.condensed { gap: 4px; }
+@media (max-width: 600px) { .grid.condensed { gap: 4px; } }   /* desktop keeps the 8px gap its card-width math assumes */
 .grid.condensed .card { padding: 2px; gap: 2px; border-radius: 6px; cursor: pointer; }
 .grid.condensed .card .nm, .grid.condensed .card .bond, .grid.condensed .card .marks, .grid.condensed .card .pic .el { display: none; }
 .grid.condensed .card .pic { border-width: 2px; border-radius: 4px; }

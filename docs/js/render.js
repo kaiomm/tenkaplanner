@@ -62,10 +62,11 @@ function passes(c) {
 }
 
 // Card size, kept apart for phones and wider screens since one account can be used on both:
-// phones pick cards per row (state.cols, 1-8; past CONDENSE_AFTER the cards turn condensed); wider screens keep a card width (state.cardW, px), so the row
+// phones pick cards per row (state.cols, 1-8; past CONDENSE_AFTER the cards turn condensed); wider screens keep a card width (state.cardW, px;
+// under CONDENSE_W the cards turn condensed), so the row
 // fills up or empties as the window is resized. Each click adds or removes one card per row.
 // Unset means the automatic layout (2 per row on a phone, 150px cards elsewhere).
-const COLS_MIN = 1, COLS_MAX = 8, CONDENSE_AFTER = 4, CARD_MIN = 100, CARD_MAX = 400, GRID_GAP = 8;
+const COLS_MIN = 1, COLS_MAX = 8, CONDENSE_AFTER = 4, CONDENSE_W = 100, CARD_MIN = 50, CARD_MAX = 400, GRID_GAP = 8;
 const phone = matchMedia("(max-width: 600px)");
 const autoCols = () => getComputedStyle($("grid")).gridTemplateColumns.split(" ").filter(Boolean).length || 2;
 const widthFor = n => Math.floor(($("grid").clientWidth - (n - 1) * GRID_GAP) / n);   // card width with n per row
@@ -90,7 +91,7 @@ function renderCols() {
   } else {
     if (state.cardW) g.style.setProperty("--cardw", state.cardW + "px"); else g.style.removeProperty("--cardw");
     const n = autoCols(), w = widthFor(n);
-    g.classList.toggle("small", w < 140); g.classList.toggle("tiny", w < 120); g.classList.remove("condensed");
+    g.classList.toggle("small", w < 140); g.classList.toggle("tiny", w < 120); g.classList.toggle("condensed", w < CONDENSE_W);
     $("colsMinus").disabled = widthFor(n + 1) < CARD_MIN; $("colsPlus").disabled = n <= 1 || widthFor(n - 1) > CARD_MAX;
   }
 }
@@ -143,7 +144,7 @@ function cardHtml(c) {
       </div>`;
 }
 
-// Tapping a condensed card opens an expanded card in a modal: rarity, full name, the full-body portrait from
+// Tapping a condensed card, or the portrait of a regular one, opens an expanded card in a modal: rarity, full name, the full-body portrait from
 // tkfmdata and the bond and set controls. The page behind is dimmed and can't be clicked; a tap on it closes the popup.
 const RARITY = ["n", "r", "sr", "ssr"];   // tkfmdata rarity icons: ICON/rarity_<x>.png
 let cardOpen = null;
@@ -161,8 +162,9 @@ function bigCardHtml(c) {
 }
 function openCard(c) { cardOpen = c; $("cardBody").innerHTML = bigCardHtml(c); $("cardDlg").showModal(); }
 $("grid").addEventListener("click", e => {
+  // condensed cards open from anywhere on them; regular cards from the portrait (their buttons work in place)
   const card = e.target.closest(".card");
-  if (!card || !$("grid").classList.contains("condensed")) return;
+  if (!card || !($("grid").classList.contains("condensed") || e.target.closest(".pic"))) return;
   const c = byId.get(+card.dataset.card) || chars.find(x => x.id === +card.dataset.card);
   if (c) openCard(c);
 });
