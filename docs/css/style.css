@@ -102,6 +102,10 @@ main { padding: 12px 14px 40px; }
 .bigpic .tkfm { display: block; height: 100%; }
 .bigpic .rar { position: absolute; left: 2px; top: 0; width: 52px; height: 52px; filter: drop-shadow(0 0 3px #000); }
 .bignm { font-size: 15px; font-weight: 700; text-align: center; line-height: 1.25; }
+#bigCtl { display: flex; flex-direction: column; gap: 10px; }   /* space between the bond row and the set tags */
+#bigCtl .bond { justify-content: center; gap: 14px; }   /* − and + sit next to the bond level, not at the edges */
+#bigCtl .mark { font-size: 20px; }   /* bigger set tags in the popup */
+#bigCtl .bond .v { font-size: 24px; }
 .card .nm { font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bond { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .bond button { width: 30px; padding: 2px 0; font-weight: 700; }
