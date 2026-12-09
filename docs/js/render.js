@@ -55,7 +55,7 @@ function passes(c) {
   if (filter.q) {
     const q = filter.q.toLowerCase();
     const tr = typeof translate !== "undefined" ? translate[c.name] : null;
-    const hay = [c.name, c.fullname, tr && tr.en, tr && tr.jp, tr && tr.sc, tr && tr.tc, ...Object.values(fullRec(c.id) || {})].filter(Boolean).join(" ").toLowerCase();
+    const hay = [c.name, c.fullname, tr && tr.en, tr && tr.jp, tr && tr.sc, tr && tr.tc, ...Object.entries(fullRec(c.id) || {}).filter(([k]) => k !== "code").map(([, v]) => v)].filter(Boolean).join(" ").toLowerCase();
     if (!hay.includes(q)) return false;
   }
   return true;
@@ -106,18 +106,30 @@ function renderGrid() {
   $("summary").textContent = tx("grid.shown", { n: list.length }) + (nameStatus ? ` · ${nameStatus}` : "");
   renderCols();
   $("grid").innerHTML = list.map(cardHtml).join("");
-  if ($("cardDlg").open) $("cardBody").innerHTML = cardHtml(cardOpen);   // the popup card follows the change made in it
+  if ($("cardDlg").open) $("bigCtl").innerHTML = cardCtl(cardOpen);   // the popup follows the change made in it (portrait left alone)
 }
 
 // One character card. Condensed cards (many per row on a phone) show only the portrait, the bond inside it (.cb)
 // and a colored bar per set it is in (.dots); the rest is hidden by CSS and edited in the popup (openCard).
-function cardHtml(c) {
+function cardCtl(c) {
     const n = state.sets.length;
     const member = state.sets.some((_, i) => inSet(i, c.id));
     const marks = state.sets.map((s, i) =>
       inSet(i, c.id)
         ? `<button class="mark on" style="${cssVars(s, i)}" data-mark="${i}" data-id="${c.id}" title="${esc(setLabel(s))}">${esc(tagOf(s))}</button>`
         : `<button class="mark ring" style="${cssVars(s, i)}" data-mark="${i}" data-id="${c.id}" title="${esc(setLabel(s))}"><span class="gt">${esc(tagOf(s))}</span></button>`).join("");
+    return `
+        <div class="bond">
+          <button data-bond="-1" data-id="${c.id}" ${member ? "" : "disabled"}>−</button>
+          <span class="v">${member ? roman(bondOf(c.id)) : "—"}</span>
+          <button data-bond="1" data-id="${c.id}">+</button>
+        </div>
+        <div class="marks" style="--n:${n}">${marks}</div>`;
+}
+
+function cardHtml(c) {
+    const n = state.sets.length;
+    const member = state.sets.some((_, i) => inSet(i, c.id));
     return `
       <div class="card ${member ? "" : "none"}" data-card="${c.id}">
         <div class="pic e${c.element}">
@@ -126,21 +138,28 @@ function cardHtml(c) {
           ${c.element >= 0 ? `<img class="el" src="${elIcon(c.element)}">` : ""}
           ${member ? `<span class="cb">${roman(bondOf(c.id))}</span>` : ""}
         </div>
-        <div class="nm" title="${esc(fullNameOf(c))}">${esc(nameOf(c))}</div>
-        <div class="bond">
-          <button data-bond="-1" data-id="${c.id}" ${member ? "" : "disabled"}>−</button>
-          <span class="v">${member ? roman(bondOf(c.id)) : "—"}</span>
-          <button data-bond="1" data-id="${c.id}">+</button>
-        </div>
-        <div class="marks" style="--n:${n}">${marks}</div>
+        <div class="nm" title="${esc(fullNameOf(c))}">${esc(nameOf(c))}</div>${cardCtl(c)}
         <div class="dots" style="--n:${n}">${state.sets.map((s, i) => `<i class="${inSet(i, c.id) ? "" : "off"}" style="${cssVars(s, i)}"></i>`).join("")}</div>
       </div>`;
 }
 
-// Tapping a condensed card opens it full size in a modal: the page behind is dimmed and can't be clicked,
-// and a tap on the dimmed area closes it.
+// Tapping a condensed card opens an expanded card in a modal: rarity, full name, the full-body portrait from
+// tkfmdata and the bond and set controls. The page behind is dimmed and can't be clicked; a tap on it closes the popup.
+const RARITY = ["n", "r", "sr", "ssr"];   // tkfmdata rarity icons: ICON/rarity_<x>.png
 let cardOpen = null;
-function openCard(c) { cardOpen = c; $("cardBody").innerHTML = cardHtml(c); $("cardDlg").showModal(); }
+function bigCardHtml(c) {
+  const small = `${BASE}/images/characters/cs${c.id}_0_0.webp`, url = tkfmUrl(c.id);   // the portrait opens its tkfmdata page
+  return `
+    <div class="card big">
+      <div class="bigpic e${c.element}">
+        ${url ? `<a class="tkfm" href="${url}" target="_blank" rel="noopener" title="TKFM Data Room">` : ""}<img src="https://cdn.tkfmdata.com/character/selection/cs${c.id}_0_0.png" alt="" onerror="this.onerror=null;this.src='${small}';this.classList.add('sq')">${url ? "</a>" : ""}
+        ${RARITY[c.rarity] ? `<img class="rar" src="${ICON}/rarity_${RARITY[c.rarity]}.png" alt="${RARITY[c.rarity].toUpperCase()}">` : ""}
+      </div>
+      <div class="bignm">${esc(fullNameOf(c) || nameOf(c))}</div>
+      <div id="bigCtl">${cardCtl(c)}</div>
+    </div>`;
+}
+function openCard(c) { cardOpen = c; $("cardBody").innerHTML = bigCardHtml(c); $("cardDlg").showModal(); }
 $("grid").addEventListener("click", e => {
   const card = e.target.closest(".card");
   if (!card || !$("grid").classList.contains("condensed")) return;

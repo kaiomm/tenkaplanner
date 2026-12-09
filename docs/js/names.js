@@ -1,4 +1,4 @@
-// TenkaPlanner: Fetching full names missing from fullnames.js from tkfmdata.com, once.
+// TenkaPlanner: Fetching full names and page codes missing from fullnames.js from tkfmdata.com, once.
 // Plain script, loaded in order by index.html; all files share one global scope.
 
 // ---------- Missing full names -> fetch once from tkfmdata.com ----------
@@ -13,7 +13,7 @@ const RETRY_MS = 24 * 3600 * 1000;
 function parseTkfmNames(js, wanted) {
   const out = {};
   const unq = s => { try { return JSON.parse(`"${s}"`); } catch { return s.replace(/\\(.)/g, "$1"); } };
-  const re = /ID:"(\d+)",metaCode:"[^"]*",prefix:/g;
+  const re = /ID:"(\d+)",metaCode:"([^"]*)",prefix:/g;
   let m;
   while ((m = re.exec(js))) {
     if (!wanted.has(+m[1])) continue;
@@ -28,13 +28,14 @@ function parseTkfmNames(js, wanted) {
       const p = pre.match(R), n = nm.match(R);
       if (n) rec[L] = [p ? unq(p[1]) : "", unq(n[1])].filter(Boolean).join(L === "en" ? " " : "");
     }
-    if (rec.en) out[m[1]] = rec;
+    if (rec.en) out[m[1]] = { ...rec, code: m[2] };   // code: the unit page, tkfmdata.com/<lang>/unit/?code=<code>
   }
   return out;
 }
 
 async function fillMissingFullNames(force = false) {
-  const missing = chars.filter(c => !fullRec(c.id)).map(c => c.id);
+  // missing: no full name yet, or one saved before page codes were kept (so its tkfmdata link is filled in too)
+  const missing = chars.filter(c => !(fullRec(c.id) || {}).code).map(c => c.id);
   if (!missing.length) return;
   // don't re-download every visit for characters tkfmdata simply doesn't have yet
   const sameAsLastTry = (nameCache.lastMissing || []).join() === missing.join();
@@ -55,7 +56,7 @@ async function fillMissingFullNames(force = false) {
     console.warn("Full-name lookup on tkfmdata failed:", e);
   }
   Object.assign(nameCache.names, found);
-  const still = missing.filter(id => !fullRec(id));
+  const still = missing.filter(id => !(fullRec(id) || {}).code);
   nameCache.lastTry = Date.now();
   nameCache.lastMissing = still;
   localStorage.setItem(NAMES_STORE, JSON.stringify(nameCache));

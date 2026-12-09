@@ -89,8 +89,17 @@ main { padding: 12px 14px 40px; }
 .grid.condensed .card .dots { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 1px; }
 .dots i { height: 4px; border-radius: 2px; background: var(--g); }
 .dots i.off { background: var(--line); opacity: .5; }
-.carddlg { width: min(220px, 80vw); padding: 0; border: 0; background: transparent; overflow: visible; }
-.carddlg .card.none { opacity: 1; }
+.carddlg { width: min(280px, 86vw); padding: 0; border: 0; background: transparent; overflow: visible; }
+/* expanded card in the popup: full-body portrait over an element-tinted backdrop, rarity, full name, controls */
+.card.big { padding: 8px; gap: 8px; }
+.bigpic { --ec: var(--line); position: relative; height: min(56vh, 460px); border-radius: 6px; overflow: hidden; border: 3px solid var(--ec);
+  background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--ec) 45%, transparent), transparent 70%), #0d0e12; }
+.bigpic.e0 { --ec: #ff5a4f; } .bigpic.e1 { --ec: #3d9bff; } .bigpic.e2 { --ec: #44c767; } .bigpic.e3 { --ec: #ffd23f; } .bigpic.e4 { --ec: #a45cff; }
+.bigpic img:not(.rar) { display: block; height: 100%; width: 100%; object-fit: contain; }
+.bigpic img.sq { object-fit: cover; }
+.bigpic .tkfm { display: block; height: 100%; }
+.bigpic .rar { position: absolute; left: 2px; top: 0; width: 52px; height: 52px; filter: drop-shadow(0 0 3px #000); }
+.bignm { font-size: 15px; font-weight: 700; text-align: center; line-height: 1.25; }
 .card .nm { font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bond { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .bond button { width: 30px; padding: 2px 0; font-weight: 700; }

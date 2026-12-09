@@ -79,6 +79,8 @@ let nameCache;
 try { nameCache = JSON.parse(localStorage.getItem(NAMES_STORE)) || {}; } catch { nameCache = {}; }
 nameCache.names = nameCache.names || {};
 const fullRec = id => FULLNAMES[id] || nameCache.names[id];
+// tkfmdata unit page for a character, in the site language (tkfmdata calls Korean "kr"), or "" when unknown
+const tkfmUrl = id => { const code = (fullRec(id) || {}).code; return code ? `https://tkfmdata.com/${curLang() === "ko" ? "kr" : curLang()}/unit/?code=${encodeURIComponent(code)}` : ""; };
 const fullNameOf = c => {
   if (state.lang === "ko") return c.fullname || c.name;
   const f = fullRec(c.id);
