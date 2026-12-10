@@ -8,11 +8,12 @@ const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;"
 
 function renderSets() {
   $("sets").innerHTML = state.sets.map((s, i) => `
-    <div class="set" style="${cssVars(s, i)}">
+    <div class="set" style="${cssVars(s, i)}" data-set="${i}">
       <button class="setstyle" data-style="${i}" title="${tx("set.style.title")}" aria-label="${tx("set.style.title")}"></button>
       <div class="top">
         <input class="name" value="${esc(setLabel(s))}" data-rename="${i}">
         <span class="count">${s.ids.length}</span>
+        ${state.sets.length > 1 ? `<button class="grip" data-grip="${i}" title="${tx("set.move.title")}" aria-label="${tx("set.move.title")}">⠿</button>` : ""}
       </div>
       <div class="btns">
         <button data-copy="${i}" title="${tx("set.copy.title")}">${tx("set.copy")}</button>

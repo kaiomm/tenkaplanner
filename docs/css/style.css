@@ -58,6 +58,10 @@ input[type=text] { padding: 4px 8px; }
 .set .name { flex: 1; font-weight: 600; background: transparent; border: 1px solid transparent; padding: 2px 4px; min-width: 0; }
 .set .name:focus { border-color: var(--line); }
 .set .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.set .grip { padding: 0 4px; border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; cursor: grab; touch-action: none; }
+.set .grip:hover { color: var(--text); }
+.set.dragging { z-index: 5; box-shadow: 0 6px 20px rgba(0,0,0,.5); opacity: .95; cursor: grabbing; }
+body:has(.set.dragging) { cursor: grabbing; user-select: none; }
 .set .btns { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
 .set .btns button { padding: 2px 8px; font-size: 12px; }
 .addset { min-height: 64px; background: transparent; border: 2px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 26px; font-weight: 300; }
