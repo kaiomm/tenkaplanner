@@ -230,7 +230,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .err { color: #ff8080; padding: 20px; }
 
 /* ---- Event planner ---- */
-#evplan { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 12px; }
+#evplan, #resplan { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 12px; }
 #evplan a { color: var(--accent); text-decoration: none; white-space: nowrap; }
 #evplan a:hover { text-decoration: underline; }
 .evbanners { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
@@ -276,8 +276,67 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evtable .evtot td { font-weight: 700; }
 .evtable label { display: inline-flex; align-items: center; gap: 6px; }
 .evx { padding: 0 8px; color: var(--muted); }
+#resplan .evcard p { margin: 0 0 8px; font-size: 12px; }
+#resplan input[type=number] { width: 58px; padding: 3px 6px; font-variant-numeric: tabular-nums; }
+.restable th, .restable td { text-align: right; }
+.restable th.l { text-align: left; white-space: nowrap; }
+.restable thead th { white-space: nowrap; }
+.restable .restot { font-weight: 700; font-variant-numeric: tabular-nums; }
+.restable .small { font-size: 11px; font-weight: 400; }
+.resel { width: 16px; vertical-align: -3px; }
+.resrar { height: 26px; display: block; }
+.resfill { position: relative; display: flex; align-items: center; gap: 6px; min-width: 70px; cursor: default;
+  -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.resbar { flex: 1; height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; }
+.resbar i { display: block; height: 100%; border-radius: 4px; background-repeat: no-repeat; }
+.resfill::after { content: attr(data-pct); position: absolute; bottom: calc(100% + 6px); left: calc(50% - 14px); transform: translateX(-50%);   /* over the bar, not its x count */
+  padding: 2px 7px; border-radius: 6px; background: var(--text); color: var(--bg, #111); font-size: 12px; font-weight: 700;
+  white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 3; }
+.resfill.show::after, .resfill:focus-visible::after { opacity: 1; }
+@media (hover: hover) { .resfill:hover::after { opacity: 1; } }   /* touch screens keep :hover after a tap */
+.resfill:focus-visible { outline: none; }
+.resx { min-width: 22px; text-align: left; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#resDisc { width: 100%; }
+#resDisc tr > :last-child { border-left: 1px solid var(--line); padding-left: 10px; }   /* "All 3 rooms" apart from the single rooms */
+#resDisc td { width: 22%; }
+#resDisc thead th:not(:first-child) { text-align: center; padding-right: 33px; }   /* centred over the bar, not the bar and its x count */
+.resbar { min-width: 40px; }
+.restable .resitem { display: inline-flex; align-items: center; gap: 3px; }
+.resitem img { width: 26px; height: 26px; flex: none; }
+.resdiscs { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.resdisc { display: inline-flex; align-items: center; gap: 6px; }
+#resplan .resdisc input[type=number] { border: 2px solid var(--rc); border-radius: 999px; text-align: center; width: 64px; }
+.resexp { color: var(--rc); font-weight: 600; }
 [id^="evRun"] { white-space: nowrap !important; }
 .evadd { margin-top: 8px; }
 .evnote { font-size: 12px; margin: 8px 0 0; }
 #evPlanOut p { margin: 8px 0 0; }
 .evwarn { color: #e0679b; }
+@media (max-width: 560px) {
+  .restable thead th { white-space: normal; }
+  .restable th, .restable td { padding: 3px 2px; }
+  #resplan .restable input[type=number] { width: 44px; padding: 3px 4px; }
+  .restable .resname { display: none; }
+  #resEvo tr > :first-child { display: none; }   /* the material icons already show the element */
+  .restable .resitem { gap: 1px; }
+  #resEvo { border-spacing: 0; }
+  #resEvo .restot .resitem { flex-direction: column-reverse; gap: 0; }   /* icon above the number, to fit */
+  #resEvo .restot { text-align: center; }
+  .resitem img { width: 18px; height: 18px; }
+  #resplan .restable .resitem input[type=number] { width: 33px; padding: 3px 2px; text-align: center; }
+  .resel { width: 20px; }
+  .resfill { min-width: 0; gap: 3px; }
+  .resfill::after { left: calc(50% - 9.5px); }
+  .resbar { min-width: 22px; }
+  .resx { min-width: 16px; font-size: 11px; }
+  .resrar { height: 22px; }
+  #resDisc thead th:not(:first-child) { padding-right: 21px; }
+  #resDisc tr > :last-child { padding-left: 4px; }
+  #resDisc td { width: auto; }
+  #resDisc thead th { font-size: 11px; }
+}
+/* resources: the evolution card keeps its natural width, the discipline card takes the rest or wraps below */
+#resplan .evgrid { display: flex; flex-wrap: wrap; }
+#resplan .evcard { flex: 1 1 420px; min-width: 0; }
+#resplan .evcard:has(#resEvo) { flex: 0 1 auto; }
+#resEvo thead th { text-align: center; }

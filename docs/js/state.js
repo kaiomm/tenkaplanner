@@ -15,7 +15,7 @@ const RENAMED = { "all max": "Max stars", "all obtained": "Obtained" };
 for (const s of state.sets) s.name = RENAMED[s.name.trim().toLowerCase()] || s.name;
 // Page settings are left out of backups (a backup is just bonds + sets) and a restore keeps the current ones.
 // Cloud sync, when signed in, carries everything, settings included.
-const LOCAL_ONLY = ["nested", "lang", "sort", "planner", "pulls", "strength", "view", "cols", "cardW", "evplan"];
+const LOCAL_ONLY = ["nested", "lang", "sort", "planner", "pulls", "strength", "view", "cols", "cardW", "evplan", "res"];
 const backupJson = () => JSON.stringify(Object.fromEntries(Object.entries(state).filter(([k]) => !LOCAL_ONLY.includes(k))));
 const store = () => localStorage.setItem(STORE, JSON.stringify(state));
 // every change goes through save(); the sync module (sync.js), when signed in, is told so it can upload

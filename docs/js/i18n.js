@@ -19,6 +19,15 @@ const I18N = {
   "tab.str": ["Character ranking", "캐릭터 랭킹", "キャラランキング", "角色排名", "角色排名"],
   "tab.str.title": ["How strong each character is across the registered teams", "등록된 덱 전체에서 각 캐릭터가 얼마나 강한지", "登録されたチーム全体での各キャラの強さ", "每个角色在已登记队伍中的强度", "每個角色在已登記隊伍中的強度"],
   "tab.ev": ["Event planner", "이벤트 플래너", "イベントプランナー", "活动规划", "活動規劃"],
+  "tab.res": ["Resources planner", "자원 플래너", "リソースプランナー", "资源规划", "資源規劃"],
+  "tab.res.title": ["See what your evolution and discipline materials add up to", "진화와 조련 재료가 얼마나 되는지 확인", "進化と調教の素材がどれだけになるか確認", "查看进化和调教材料的总量", "查看進化和調教材料的總量"],
+  "res.h.evo": ["Evolution materials", "진화 재료", "進化素材", "进化材料", "進化材料"],
+  "res.tier": ["Tier {n}", "{n}단계", "Tier {n}", "{n}级", "{n}級"],
+  "res.tot": ["As tier {n}", "{n}단계 환산", "Tier {n}換算", "折合{n}级", "折合{n}級"],
+  "res.h.disc": ["Discipline materials", "조련 재료", "調教素材", "调教材料", "調教材料"],
+  "res.totalExp": ["Total: {n}", "합계: {n}", "合計: {n}", "合计：{n}", "合計：{n}"],
+  "res.room": ["Room {n}", "{n}번 방", "ルーム{n}", "房间{n}", "房間{n}"],
+  "res.all": ["All 3 rooms", "방 3개 전부", "3ルームすべて", "全部3个房间", "全部3個房間"],
   "tab.ev.title": ["Plan your energy and demonite for the running point event", "진행 중인 포인트 이벤트의 행동력과 마정석 계획", "開催中のポイントイベントのスタミナと魔晶石を計画", "规划当前积分活动的体力和魔晶石", "規劃目前積分活動的體力和魔晶石"],
 
   // ---- sets

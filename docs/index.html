@@ -32,6 +32,7 @@
     <button role="tab" data-view="up" title="Find which character to upgrade next, from the best teams" data-i18n="tab.up" data-i18n-title="tab.up.title">Upgrade planner</button>
     <button role="tab" data-view="pull" title="Find which character is worth pulling next" data-i18n="tab.pull" data-i18n-title="tab.pull.title">Pull planner</button>
     <button role="tab" data-view="ev" title="Plan your energy and demonite for the running point event" data-i18n="tab.ev" data-i18n-title="tab.ev.title">Event planner</button>
+    <button role="tab" data-view="res" title="See what your evolution and discipline materials add up to" data-i18n="tab.res" data-i18n-title="tab.res.title">Resources planner</button>
   </nav>
   <div class="sets harem-only" id="sets"></div>
   <div class="filterbar harem-only">
@@ -70,6 +71,7 @@
     <div id="strOut" class="pl-str"></div>
   </section>
   <section id="evplan" hidden><div id="evOut"></div></section>
+  <section id="resplan" hidden><div id="resOut"></div></section>
   <div class="gridbar harem-only">
     <span class="muted" id="summary"></span>
     <span class="cols"><button id="colsMinus" data-cols="1" data-i18n-title="grid.smaller" data-i18n-aria="grid.smaller">−</button><button id="colsPlus" data-cols="-1" data-i18n-title="grid.bigger" data-i18n-aria="grid.bigger">+</button></span>
@@ -136,6 +138,7 @@
 <script src="js/pulls.js"></script>
 <script src="js/strength.js"></script>
 <script src="js/eventplan.js"></script>
+<script src="js/resources.js"></script>
 <script src="js/planner-ui.js"></script>
 <script src="js/main.js"></script>
 <script src="js/install.js"></script>

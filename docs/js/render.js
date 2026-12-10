@@ -85,6 +85,8 @@ function resizeCards(step) {
 function renderCols() {
   const g = $("grid");
   if (state.cols) g.dataset.cols = state.cols; else delete g.dataset.cols;
+  // hidden (another tab is open): it measures 0 wide and would turn condensed; the observer below redoes it once shown
+  if (!g.clientWidth) return;
   if (phone.matches) {
     g.style.removeProperty("--cardw");   // the desktop width doesn't apply here
     const n = state.cols || autoCols();
@@ -97,7 +99,10 @@ function renderCols() {
     $("colsMinus").disabled = widthFor(n + 1) < CARD_MIN; $("colsPlus").disabled = n <= 1 || widthFor(n - 1) > CARD_MAX;
   }
 }
-addEventListener("resize", renderCols);   // phone or not, and the desktop button limits, depend on the window width
+// phone or not, and the desktop button limits, depend on the grid's width: redone when the window is resized and when
+// the grid is shown again after another tab (a resize while it was hidden couldn't measure it)
+addEventListener("resize", renderCols);
+new ResizeObserver(() => renderCols()).observe($("grid"));
 
 function renderGrid() {
   // characters only present in imported codes but unknown to the site data still get a card
