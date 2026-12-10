@@ -223,8 +223,21 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evf { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
 .evf input { color: var(--text); }
 .evf > span { display: flex; align-items: center; gap: 4px; }
+.evpotrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: end; }
+.evevent { padding-bottom: 7px; }
+.evevent span { margin-right: 6px; font-size: 12px; color: var(--muted); }
+.evpots { flex: 0 0 auto; display: flex; gap: 8px; margin: 0; padding: 0 6px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.evpot { display: flex; align-items: center; gap: 2px; }
+.evpot img { width: 32px; height: 32px; flex: none; }
+#evplan .evpot input[type=number] { width: 52px; padding: 3px 4px; }
+.evpots legend { padding: 0 4px; font-size: 12px; color: var(--muted); }
+.evin { display: flex; align-items: center; gap: 4px; }
+#evplan input[type=number].short { width: 64px; }
+#evEnergy td.evrw { text-align: left; padding-left: 12px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+#evEnergy td.evrw img { vertical-align: middle; margin-right: 3px; }
+#evEnergy td:last-child { padding-left: 16px; }
+#evEnergy td:last-child { white-space: nowrap; }
 .evico { width: 20px; height: 20px; flex: none; }
-.evchk { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
 .evtable { margin-top: 10px; }
 .evtable th, .evtable td { white-space: normal; padding: 4px 5px; }
 #evplan .evtable input[type=number] { width: 58px; }
