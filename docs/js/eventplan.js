@@ -118,7 +118,7 @@ function evEnergy(e, inv, inp, now = Date.now()) {
     ["ev.src.friends", FRIENDS * fd],
     ["ev.src.weekly", WEEKLY * mondays, "large"],          // 2 large potions a week
     ["ev.src.login", 20 * logins, "small"],   // 2 small potions each login day
-    ["ev.src.pack", pack],
+    ["ev.src.pack", pack, "large"],                         // 1 large potion a day
     ["ev.src.eventPot", 100 * (+inp.potions || 0)],
     ["ev.src.storage", POT.large * (+inv.large || 0) + POT.medium * (+inv.medium || 0) + POT.small * (+inv.small || 0)],
     ["ev.src.spend", -(+inv.spend || 0) * fd],
