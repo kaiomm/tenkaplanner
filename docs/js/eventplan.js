@@ -1,0 +1,320 @@
+// TenkaPlanner: Event planner. How much energy the player will have until a point event ends, how much demonite
+// a points milestone needs, and which mix of stages gets all the tokens of one type while earning the most tokens.
+// Plain script, loaded in order by index.html; all files share one global scope.
+
+// ---------- Event list from tkfmdata.com ----------
+// tkfmdata keeps its events in the same script as its character records, as
+//   {code:"0242",type:L.i.POINT,startDate:"2026/12/02",endDate:"2026/12/30",…,name:{…en:"[Snow Gal Run]"…},description:…
+// The script is large, so the list found is kept in localStorage and downloaded again at most every 12 hours.
+const EV_STORE = "tkfm-events-v2";
+const EV_REFRESH = 12 * 3600 * 1000;
+const DAY = 864e5;
+const REFILL_E = 120, REFILL_D = 250;           // demonite refill: 250 demonite for 120 energy
+const POT = { large: 100, medium: 60, small: 10 };
+const EV_RATE = { normal: 10, rerun: 0.8 };      // points per energy
+const FRIENDS = 35, WEEKLY = 200;                // energy from friends each day, from the weekly missions each Monday
+const LOGIN_DAYS = [5, 11, 17, 23];              // days of the month with a login potion (20 energy)
+let evCache = null, evLoading = null, evErr = false;
+try { evCache = JSON.parse(localStorage.getItem(EV_STORE)); } catch { evCache = null; }
+
+// Events start and end at 10:00 in UTC+8 (02:00 UTC).
+const evTime = s => { const [y, m, d] = s.split("/").map(Number); return Date.UTC(y, m - 1, d, 2); };
+
+function parseTkfmEvents(js) {
+  const out = [];
+  const unq = s => { try { return JSON.parse(`"${s}"`); } catch { return s; } };
+  // banner image ids, from the same script: X=ja("ln30242") and n.d(c,"EVENT_0242",(function(){return X}))
+  const ids = {}, banners = {};
+  for (const b of js.matchAll(/(?:^|[,;\s])([\w$]+)=[\w$]+\("(ln\d+)"\)/g)) if (!(b[1] in ids)) ids[b[1]] = b[2];
+  for (const b of js.matchAll(/"EVENT_(\w+)",\(function\(\)\{return ([\w$]+)\}\)/g)) if (ids[b[2]]) banners[b[1]] = ids[b[2]];
+  const re = /\{code:"([^"]+)",type:[\w$.]+\.(POINT|CHALLENGE),startDate:"(\d{4}\/\d\d\/\d\d)",endDate:"(\d{4}\/\d\d\/\d\d)"/g;
+  let m;
+  while ((m = re.exec(js))) {
+    const seg = js.slice(m.index, m.index + 3000), stop = seg.indexOf(",description:");
+    const nm = stop > 0 ? seg.slice(0, stop) : seg, name = {};
+    for (const L of ["en", "kr", "jp", "sc", "tc"]) {
+      const n = nm.match(new RegExp(`\\.${L},"((?:[^"\\\\]|\\\\.)*)"`));
+      if (n) name[L] = unq(n[1]);
+    }
+    const bn = seg.match(/banner:[\w$.]+\.EVENT_(\w+)/), ret = /isReturn:!0/.test(seg);
+    out.push({ code: m[1], type: m[2], start: evTime(m[3]), end: evTime(m[4]), name, banner: bn ? banners[bn[1]] || "ln3" + bn[1] : "", ret });
+  }
+  return out;
+}
+
+async function evLoad(force = false) {
+  if (!force && evCache && Date.now() - evCache.t < EV_REFRESH) return;
+  if (evLoading) return evLoading;
+  evLoading = (async () => {
+    evErr = false; evRender();
+    try {
+      const home = await (await fetch(`${TKFM}/en/`)).text();
+      const scripts = [...new Set([...home.matchAll(/src="(\/_nuxt\/[^"]+\.js)"/g)].map(x => x[1]))];
+      let list = [];
+      for (const src of scripts) {
+        const js = await (await fetch(TKFM + src)).text();
+        if (!js.includes('startDate:"')) continue;
+        list = list.concat(parseTkfmEvents(js));
+      }
+      if (!list.length) throw new Error("no events found");
+      const keep = Date.now() - 60 * DAY;   // recent and coming events only
+      evCache = { t: Date.now(), list: list.filter(e => e.end > keep) };
+      localStorage.setItem(EV_STORE, JSON.stringify(evCache));
+    } catch (e) {
+      console.warn("Event list from tkfmdata failed:", e);
+      evErr = true;
+    }
+    evLoading = null;
+    evRender();
+  })();
+  return evLoading;
+}
+
+// ---------- Saved inputs ----------
+// state.evplan = { sel: event code, inv: the player's energy sources, ev: {code: inputs for that event} }
+const INV_DEF = { energy: 0, large: 0, medium: 0, small: 0, demonite: 0, packEnd: "", login: true, spend: 0 };
+const evOpt = () => { const o = state.evplan || {}; return { sel: o.sel || "", inv: { ...INV_DEF, ...(o.inv || {}) }, ev: o.ev || {} }; };
+const evName = e => e.name[curLang() === "ko" ? "kr" : curLang()] || e.name.en || e.code;
+// Reruns end their name with "-Comeback-" (復刻 / 复刻 / 복각). tkfmdata also has an isReturn flag, set on no event so far.
+const evRerun = e => e.ret || /comeback|復刻|复刻|복각/i.test(Object.values(e.name).join(" "));
+const evKind = e => evRerun(e) ? "rerun" : "normal";
+const evDef = e => ({
+  cur: "", potions: 0, need: 0,
+  miles: evRerun(e) ? [3200] : [80000, 100000, 125000], goal: evRerun(e) ? 0 : 2,
+  maps: [{ e: 45, t: 2, o: 6 }, { e: 30, t: 5, o: 0 }],
+});
+const evInputs = e => ({ ...evDef(e), ...(evOpt().ev[e.code] || {}) });
+function evSave(patch, evPatch) {
+  const o = evOpt();
+  if (patch) Object.assign(o, patch);
+  if (evPatch) { const e = evSel(); if (e) o.ev = { ...o.ev, [e.code]: { ...evInputs(e), ...evPatch } }; }
+  // forget the inputs of events that ended over a month ago
+  const known = new Map((evCache?.list || []).map(e => [e.code, e]));
+  for (const code of Object.keys(o.ev)) { const e = known.get(code); if (e && e.end < Date.now() - 30 * DAY) delete o.ev[code]; }
+  state.evplan = o; save();
+}
+const evActive = () => (evCache?.list || []).filter(e => e.type === "POINT" && e.start <= Date.now() && Date.now() < e.end).sort((a, b) => a.start - b.start);
+const evSel = () => { const a = evActive(); return a.find(e => e.code === evOpt().sel) || a[0] || null; };
+const evHard = e => (evCache?.list || []).find(c => c.type === "CHALLENGE" && c.end === e.end && c.start >= e.start);
+
+// ---------- Calculations ----------
+function evEnergy(e, inv, inp, now = Date.now()) {
+  const ms = Math.max(0, e.end - now), fd = Math.floor(ms / DAY);
+  const d0 = new Date(now); d0.setHours(0, 0, 0, 0);
+  const endDay = new Date(e.end); endDay.setHours(0, 0, 0, 0);
+  let mondays = 0, logins = 0;
+  for (let d = new Date(d0); d <= endDay; d.setDate(d.getDate() + 1)) {
+    if (d.getDay() === 1) mondays++;
+    if (LOGIN_DAYS.includes(d.getDate())) logins++;
+  }
+  let pack = 0;
+  if (inv.packEnd) {
+    const [y, m, d] = inv.packEnd.split("-").map(Number), pe = new Date(y, m - 1, d).getTime();
+    pack = 100 * Math.max(0, Math.floor((Math.min(pe, e.end) - d0.getTime()) / DAY));
+  }
+  const rows = [
+    ["ev.src.now", +inv.energy || 0],
+    ["ev.src.regen", Math.floor(ms / 3e5)],
+    ["ev.src.friends", FRIENDS * fd],
+    ["ev.src.weekly", WEEKLY * mondays],
+    ["ev.src.login", inv.login ? 20 * logins : 0],
+    ["ev.src.pack", pack],
+    ["ev.src.eventPot", 100 * (+inp.potions || 0)],
+    ["ev.src.storage", POT.large * (+inv.large || 0) + POT.medium * (+inv.medium || 0) + POT.small * (+inv.small || 0)],
+    ["ev.src.spend", -(+inv.spend || 0) * fd],
+  ];
+  return { rows, total: Math.max(0, rows.reduce((s, r) => s + r[1], 0)), ms };
+}
+
+// Points the player probably has now: the energy regenerated since the event started, plus the weekly missions
+// of each Monday before today (today's Monday is counted with the energy still to come).
+function evEstimate(e, now = Date.now()) {
+  const regen = Math.floor(Math.max(0, Math.min(now, e.end) - e.start) / 3e5);
+  const d0 = new Date(now); d0.setHours(0, 0, 0, 0);
+  let mondays = 0;
+  for (let d = new Date(e.start); d.setHours(0, 0, 0, 0) < d0.getTime(); d.setDate(d.getDate() + 1)) if (d.getDay() === 1) mondays++;
+  return Math.floor((regen + WEEKLY * mondays) * EV_RATE[evKind(e)]);
+}
+
+// Best whole number of runs of at most two stages within the energy: all the target tokens first (when possible),
+// then the most tokens in all, then the most target tokens. The best plan always uses at most two stages.
+function evPlan(E, need, maps) {
+  maps = maps.filter(m => m.e > 0);
+  let best = null;
+  const consider = runs => {
+    let used = 0, t = 0, o = 0;
+    runs.forEach((n, i) => { used += n * maps[i].e; t += n * maps[i].t; o += n * maps[i].o; });
+    const p = { runs, used, t, total: t + o, ok: t >= need };
+    const better = !best ? true
+      : p.ok !== best.ok ? p.ok
+      : p.ok ? p.total > best.total || (p.total === best.total && p.t > best.t)
+      : p.t > best.t || (p.t === best.t && p.total > best.total);
+    if (better) best = p;
+  };
+  const zero = () => maps.map(() => 0);
+  for (let i = 0; i < maps.length; i++) { const r = zero(); r[i] = Math.floor(E / maps[i].e); consider(r); }
+  for (let i = 0; i < maps.length; i++) for (let j = i + 1; j < maps.length; j++) {
+    for (let a = 0; a * maps[i].e <= E; a++) {
+      const r = zero(); r[i] = a; r[j] = Math.floor((E - a * maps[i].e) / maps[j].e); consider(r);
+    }
+  }
+  return best || { runs: [], used: 0, t: 0, total: 0, ok: need <= 0 };
+}
+
+function evCalc(e) {
+  const o = evOpt(), inp = evInputs(e), inv = o.inv, rate = EV_RATE[evKind(e)];
+  const est = evEstimate(e), cur = inp.cur === "" || inp.cur == null ? est : +inp.cur || 0;
+  const en = evEnergy(e, inv, inp), free = en.total;
+  const maps = (inp.maps || []).map(m => ({ e: +m.e || 0, t: +m.t || 0, o: +m.o || 0 }));
+  const refillsFor = pts => Math.max(0, Math.ceil((pts - cur - free * rate) / (REFILL_E * rate) - 1e-9));
+  const miles = inp.miles.map(p => ({ p, refills: refillsFor(p), reached: cur >= p }));
+  const goal = miles[inp.goal] || null, kPts = goal ? goal.refills : 0, need = +inp.need || 0;
+  // more refills only when the target tokens need them too
+  let k = kPts, plan = evPlan(free + k * REFILL_E, need, maps);
+  const canGet = maps.some(m => m.e > 0 && m.t > 0);
+  if (need > 0 && canGet) while (!plan.ok && k < kPts + 2000) { k++; plan = evPlan(free + k * REFILL_E, need, maps); }
+  const most = evPlan(free + k * REFILL_E, 0, maps);   // most tokens in all, ignoring the target type
+  return { inp, inv, rate, cur, est, en, free, maps, miles, goal, kPts, k, plan, most, need, canGet,
+    final: cur + (free + k * REFILL_E) * rate };
+}
+
+// ---------- Page ----------
+const nf = n => Math.round(n).toLocaleString(curLang() === "jp" ? "ja" : curLang() === "sc" ? "zh-CN" : curLang() === "tc" ? "zh-TW" : curLang());
+const evWhen = ms => new Date(ms).toLocaleString(document.documentElement.lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const num = (key, val, attrs = "") => `<input type="number" min="0" inputmode="numeric" data-ev="${key}" value="${esc(String(val ?? ""))}" ${attrs}>`;
+const field = (label, input, title = "", icon = "") => `<label class="evf"${title ? ` title="${esc(title)}"` : ""}><span>${icon ? `<img class="evico" src="img/${icon}.png" alt="">` : ""}${label}</span>${input}</label>`;
+
+function evRender() {
+  const box = $("evOut"); if (!box || state.view !== "ev") return;
+  const st = evLoading ? tx("ev.loading") : evErr ? tx("ev.loadFail") : evCache ? tx("ev.updated", { when: evWhen(evCache.t) }) : "";
+  const top = `<div class="row"><span class="muted" id="evStatus">${esc(st)}</span><button id="evReload" ${evLoading ? "disabled" : ""}>${tx("ev.reload")}</button></div>`;
+  const e = evSel();
+  if (!e) {
+    const next = (evCache?.list || []).filter(x => x.type === "POINT" && x.start > Date.now()).sort((a, b) => a.start - b.start)[0];
+    box.innerHTML = top + (evCache ? `<p class="muted">${tx("ev.none")}${next ? " " + tx("ev.next", { name: esc(evName(next)), when: evWhen(next.start) }) : ""}</p>` : "");
+    return;
+  }
+  const o = evOpt(), inv = o.inv, inp = evInputs(e), act = evActive(), hard = evHard(e);
+  const lang = curLang() === "ko" ? "kr" : curLang();
+  // one banner per running point event (usually up to 3); the banner opens that event's plan
+  const banners = `<div class="evbanners" role="tablist">${act.map(x => {
+    const on = x.code === e.code, name = esc(evName(x));
+    const img = x.banner ? `<img src="https://cdn.tkfmdata.com/event/banner/${esc(x.banner)}_${lang}.png" alt="${name}" onerror="this.replaceWith(this.alt)">` : name;
+    return `<button role="tab" class="evbanner${on ? " on" : ""}" data-evsel="${esc(x.code)}" aria-selected="${on}" title="${name}">${img}</button>`;
+  }).join("")}</div>`;
+  const info = [tx("ev.kind." + evKind(e)), tx("ev.ends", { when: evWhen(e.end) }), hard ? tx(hard.start > Date.now() ? "ev.hardFrom" : "ev.hardOn", { when: evWhen(hard.start) }) : ""].filter(Boolean).join(" · ");
+  const milesRows = inp.miles.map((p, i) => `<tr><td class="l"><label><input type="radio" name="evGoal" data-evgoal="${i}"${i === inp.goal ? " checked" : ""}> ${num("mile", p, `data-i="${i}" class="wide"`)}</label></td><td class="l" id="evMs${i}"></td><td><button class="evx" data-evdelmile="${i}" title="${esc(tx("ev.remove"))}" aria-label="${esc(tx("ev.remove"))}">×</button></td></tr>`).join("");
+  const mapRows = inp.maps.map((m, i) => `<tr><td class="l">${num("map.e", m.e, `data-i="${i}"`)}</td><td>${num("map.t", m.t, `data-i="${i}"`)}</td><td>${num("map.o", m.o, `data-i="${i}"`)}</td><td class="l" id="evRun${i}"></td><td><button class="evx" data-evdelmap="${i}" title="${esc(tx("ev.remove"))}" aria-label="${esc(tx("ev.remove"))}">×</button></td></tr>`).join("");
+  box.innerHTML = `${top}
+  ${banners}
+  <div class="evhead"><strong>${esc(evName(e))}</strong>
+    <a href="https://tkfmdata.com/${lang}/event/?code=${encodeURIComponent(e.code)}" target="_blank" rel="noopener">TKFM Data Room ↗</a>
+    <div class="muted">${esc(info)}</div></div>
+  <div class="evsum" id="evSum"></div>
+  <div class="evgrid">
+    <section class="evcard"><h3>${tx("ev.h.energy")}</h3>
+      <div class="evfields">
+        ${field(tx("ev.in.energy"), num("inv.energy", inv.energy))}
+        ${field(tx("ev.in.large"), num("inv.large", inv.large), "", "potion_large")}
+        ${field(tx("ev.in.medium"), num("inv.medium", inv.medium), "", "potion_medium")}
+        ${field(tx("ev.in.small"), num("inv.small", inv.small), "", "potion_small")}
+        ${field(tx("ev.in.potions"), num("potions", inp.potions), tx("ev.in.potions.title"))}
+        ${field(tx("ev.in.pack"), `<input type="date" data-ev="inv.packEnd" value="${esc(inv.packEnd)}">`, tx("ev.in.pack.title"))}
+        ${field(tx("ev.in.spend"), num("inv.spend", inv.spend), tx("ev.in.spend.title"))}
+        ${field(tx("ev.in.demonite"), num("inv.demonite", inv.demonite))}
+        <label class="evchk"><input type="checkbox" data-ev="inv.login"${inv.login ? " checked" : ""}> ${tx("ev.in.login")}</label>
+      </div>
+      <table class="putable evtable" id="evEnergy"></table>
+    </section>
+    <section class="evcard"><h3>${tx("ev.h.points")}</h3>
+      <div class="evfields">${field(tx("ev.in.cur"), num("cur", inp.cur, 'class="wide" id="evCur"'), tx("ev.in.cur.title"))}</div>
+      <p class="muted evnote" id="evEst"></p>
+      <table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.mile")}</th><th class="l">${tx("ev.th.status")}</th><th></th></tr></thead>
+        <tbody>${milesRows}</tbody></table>
+      <div class="row evadd">${num("newMile", "", `id="evNewMile" class="wide" placeholder="${esc(tx("ev.mile.ph"))}"`)}<button id="evAddMile">${tx("ev.mile.add")}</button></div>
+      <p class="muted evnote" id="evFinal"></p>
+    </section>
+    <section class="evcard"><h3>${tx("ev.h.tokens")}</h3>
+      <div class="evfields">${field(tx("ev.in.need"), num("need", inp.need, 'class="wide"'), tx("ev.in.need.title"))}</div>
+      <table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.energy")}</th><th>${tx("ev.th.target")}</th><th>${tx("ev.th.other")}</th><th class="l">${tx("ev.th.runs")}</th><th></th></tr></thead>
+        <tbody>${mapRows}</tbody></table>
+      <div class="row evadd"><button id="evAddMap">${tx("ev.map.add")}</button></div>
+      <div id="evPlanOut"></div>
+    </section>
+  </div>
+  <p class="muted evnote">${tx("ev.note")}</p>`;
+  evResults();
+}
+
+// Only the computed parts, so typing in a box keeps its focus.
+function evResults() {
+  const e = evSel(); if (!e || !$("evSum")) return;
+  const r = evCalc(e), { plan, most, need } = r;
+  $("evEnergy").innerHTML = r.en.rows.filter(([, v]) => v).map(([k, v]) => `<tr><td class="l">${tx(k)}</td><td>${v < 0 ? "−" + nf(-v) : nf(v)}</td></tr>`).join("")
+    + `<tr class="evtot"><td class="l">${tx("ev.src.total", { time: evLeft(r.en.ms) })}</td><td>${nf(r.free)}</td></tr>`;
+  const guess = r.inp.cur === "" || r.inp.cur == null;
+  $("evCur").placeholder = nf(r.est);
+  $("evEst").textContent = guess ? tx("ev.est", { p: nf(r.est) }) : "";
+  r.miles.forEach((m, i) => {
+    const el = $("evMs" + i); if (!el) return;
+    el.innerHTML = m.reached ? `<span class="gain">${tx("ev.ms.reached")}</span>`
+      : !m.refills ? `<span class="gain">${tx("ev.ms.free")}</span>`
+      : tx("ev.ms.refills", { n: nf(m.refills), d: nf(m.refills * REFILL_D) });
+  });
+  $("evFinal").textContent = tx("ev.final", { p: nf(r.cur + r.free * r.rate), rate: r.rate });
+  r.maps.forEach((m, i) => { const el = $("evRun" + i); if (el) el.textContent = plan.runs[i] ? "× " + nf(plan.runs[i]) : ""; });
+  const tokens = [];
+  if (r.maps.some(m => m.e > 0)) {
+    if (need > 0 && !r.canGet) tokens.push(`<p class="evwarn">${tx("ev.plan.noTarget")}</p>`);
+    tokens.push(`<p>${tx(need > 0 ? "ev.plan.tokens" : "ev.plan.tokensAll", { t: nf(plan.t), need: nf(need), total: nf(plan.total) })}</p>`);
+    if (most.total > plan.total) tokens.push(`<p class="muted">${tx("ev.plan.lost", { n: nf(most.total - plan.total) })}</p>`);
+    const left = r.free + r.k * REFILL_E - plan.used;
+    if (left > 0) tokens.push(`<p class="muted">${tx("ev.plan.left", { n: nf(left) })}</p>`);
+  }
+  $("evPlanOut").innerHTML = tokens.join("");
+  // summary: demonite for the goal, then for the target tokens too
+  const kTok = r.k - r.kPts, have = +r.inv.demonite || 0, total = r.k * REFILL_D, sum = [];
+  if (r.goal) sum.push(r.goal.reached ? tx("ev.sum.reached", { p: nf(r.goal.p) }) : r.kPts ? tx("ev.sum.goal", { p: nf(r.goal.p), d: nf(r.kPts * REFILL_D), n: nf(r.kPts) }) : tx("ev.sum.goalFree", { p: nf(r.goal.p) }));
+  if (need > 0 && r.canGet) sum.push(kTok ? tx("ev.sum.tokens", { d: nf(kTok * REFILL_D), n: nf(kTok) }) : tx("ev.sum.tokensFree"));
+  if (total) sum.push(total > have ? `<span class="evwarn">${tx("ev.sum.short", { d: nf(total), have: nf(have) })}</span>` : tx("ev.sum.have", { d: nf(total), have: nf(have) }));
+  $("evSum").innerHTML = sum.map(s => `<div>${s}</div>`).join("");
+}
+const evLeft = ms => { const d = Math.floor(ms / DAY), h = Math.floor(ms % DAY / 36e5); return tx("ev.left", { d, h }); };
+
+// ---------- Inputs ----------
+document.addEventListener("input", e => {
+  const k = e.target.dataset?.ev; if (!k || !e.target.closest("#evOut")) return;
+  const v = e.target.type === "checkbox" ? e.target.checked : e.target.type === "number" ? (e.target.value === "" ? "" : +e.target.value) : e.target.value;
+  if (k === "newMile") return;
+  if (k.startsWith("inv.")) { const o = evOpt(); evSave({ inv: { ...o.inv, [k.slice(4)]: v } }); }
+  else if (k === "mile") { const ev = evSel(), m = evInputs(ev).miles.slice(); m[+e.target.dataset.i] = +v || 0; evSave(null, { miles: m }); }
+  else if (k.startsWith("map.")) { const ev = evSel(), maps = evInputs(ev).maps.map(x => ({ ...x })); maps[+e.target.dataset.i][k.slice(4)] = +v || 0; evSave(null, { maps }); }
+  else evSave(null, { [k]: v });
+  evResults();
+});
+document.addEventListener("change", e => {
+  if (e.target.dataset?.evgoal !== undefined) { evSave(null, { goal: +e.target.dataset.evgoal }); evResults(); }
+  else if (e.target.dataset?.ev === "inv.login") evResults();
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || !b.closest("#evOut")) return;
+  const ev = evSel();
+  if (b.id === "evReload") return evLoad(true);
+  if (b.dataset.evsel) { evSave({ sel: b.dataset.evsel }); return evRender(); }
+  if (!ev) return;
+  const inp = evInputs(ev);
+  if (b.id === "evAddMile") {
+    const p = +$("evNewMile").value; if (!(p > 0)) return $("evNewMile").focus();
+    const miles = [...inp.miles, p].sort((a, b) => a - b), goalP = inp.miles[inp.goal];
+    evSave(null, { miles, goal: goalP === undefined ? miles.indexOf(p) : miles.indexOf(goalP) }); return evRender();
+  }
+  if (b.dataset.evdelmile !== undefined) {
+    const i = +b.dataset.evdelmile, miles = inp.miles.filter((_, k) => k !== i);
+    evSave(null, { miles, goal: inp.goal === i ? miles.length - 1 : inp.goal > i ? inp.goal - 1 : inp.goal }); return evRender();
+  }
+  if (b.id === "evAddMap") { evSave(null, { maps: [...inp.maps, { e: 0, t: 0, o: 0 }] }); return evRender(); }
+  if (b.dataset.evdelmap !== undefined) { const i = +b.dataset.evdelmap; evSave(null, { maps: inp.maps.filter((_, k) => k !== i) }); return evRender(); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "evNewMile") $("evAddMile").click(); });
+
+function evShow() { evRender(); evLoad(); }

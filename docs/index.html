@@ -31,6 +31,7 @@
     <button role="tab" data-view="up" title="Find which character to upgrade next, from the best teams" data-i18n="tab.up" data-i18n-title="tab.up.title">Upgrade planner</button>
     <button role="tab" data-view="pull" title="Find which character is worth pulling next" data-i18n="tab.pull" data-i18n-title="tab.pull.title">Pull planner</button>
     <button role="tab" data-view="str" title="How strong each character is across the registered teams" data-i18n="tab.str" data-i18n-title="tab.str.title">Character strength</button>
+    <button role="tab" data-view="ev" title="Plan your energy and demonite for the running point event" data-i18n="tab.ev" data-i18n-title="tab.ev.title">Event planner</button>
   </nav>
   <div class="sets harem-only" id="sets"></div>
   <div class="filterbar harem-only">
@@ -68,6 +69,7 @@
     <div id="puOut" class="pl-pull"></div>
     <div id="strOut" class="pl-str"></div>
   </section>
+  <section id="evplan" hidden><div id="evOut"></div></section>
   <div class="gridbar harem-only">
     <span class="muted" id="summary"></span>
     <span class="cols"><button id="colsMinus" data-cols="1" data-i18n-title="grid.smaller" data-i18n-aria="grid.smaller">−</button><button id="colsPlus" data-cols="-1" data-i18n-title="grid.bigger" data-i18n-aria="grid.bigger">+</button></span>
@@ -92,7 +94,7 @@
   <strong>TenkaPlanner</strong> is a free planner for TenkafuMa players: track which characters you own and their bond levels in sets,
   find which character to upgrade or pull next, and optionally sign in with Google to sync your data across your devices.<br>
   Fan-made tool, not affiliated with the game. Character data, team list and damage simulator from
-  <a href="https://inittt.github.io/tenkaassist/" target="_blank" style="color:var(--accent)">TenkaAssist</a>; full names and icons from
+  <a href="https://inittt.github.io/tenkaassist/" target="_blank" style="color:var(--accent)">TenkaAssist</a>; full names, icons and the event list from
   <a href="https://tkfmdata.com/" target="_blank" style="color:var(--accent)">TKFM Data Room</a>.
   Your data and settings stay in this browser unless you sign in to sync them. <a href="privacy.html" style="color:var(--accent)">Privacy policy</a>.
 </footer>
@@ -109,6 +111,7 @@
 <script src="js/planner.js"></script>
 <script src="js/pulls.js"></script>
 <script src="js/strength.js"></script>
+<script src="js/eventplan.js"></script>
 <script src="js/planner-ui.js"></script>
 <script src="js/main.js"></script>
 <script src="js/install.js"></script>

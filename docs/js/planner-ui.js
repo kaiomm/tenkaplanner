@@ -13,7 +13,7 @@ function plSetMode(mode) {
   plRefresh();
 }
 // Tabs: "harem" is the sets + character grid; the others are the planner panel in one of its modes.
-const VIEWS = ["harem", "up", "pull", "str"];
+const VIEWS = ["harem", "up", "pull", "str", "ev"];
 function setView(v) {
   if (!VIEWS.includes(v)) v = "harem";
   if (state.view !== v) { state.view = v; save(); }
@@ -22,8 +22,10 @@ function setView(v) {
     const on = b.dataset.view === v;
     b.classList.toggle("on", on); b.setAttribute("aria-selected", on);
   }
-  $("planner").hidden = v === "harem";
-  if (v !== "harem") { plUI(); plSetMode(v); }
+  $("planner").hidden = v === "harem" || v === "ev";
+  $("evplan").hidden = v !== "ev";
+  if (v === "ev") evShow();
+  else if (v !== "harem") { plUI(); plSetMode(v); }
 }
 $("tabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b) setView(b.dataset.view); };
 $("puN").onchange = e => { state.pulls = { ...(state.pulls || {}), n: +e.target.value }; save(); puRender(); };

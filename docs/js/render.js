@@ -184,4 +184,5 @@ function render() {
     plUI();
     plRefresh();
   }
+  if (!$("evplan").hidden) evRender();
 }
