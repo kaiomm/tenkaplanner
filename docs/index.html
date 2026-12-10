@@ -28,9 +28,9 @@
   </h1>
   <nav class="tabs" id="tabs" role="tablist">
     <button role="tab" data-view="harem" title="Your sets and bonds" data-i18n="tab.harem" data-i18n-title="tab.harem.title">My Harem</button>
+    <button role="tab" data-view="str" title="How strong each character is across the registered teams" data-i18n="tab.str" data-i18n-title="tab.str.title">Character strength</button>
     <button role="tab" data-view="up" title="Find which character to upgrade next, from the best teams" data-i18n="tab.up" data-i18n-title="tab.up.title">Upgrade planner</button>
     <button role="tab" data-view="pull" title="Find which character is worth pulling next" data-i18n="tab.pull" data-i18n-title="tab.pull.title">Pull planner</button>
-    <button role="tab" data-view="str" title="How strong each character is across the registered teams" data-i18n="tab.str" data-i18n-title="tab.str.title">Character strength</button>
     <button role="tab" data-view="ev" title="Plan your energy and demonite for the running point event" data-i18n="tab.ev" data-i18n-title="tab.ev.title">Event planner</button>
   </nav>
   <div class="sets harem-only" id="sets"></div>
@@ -85,6 +85,18 @@
     <span id="dlgClip" hidden><button id="dlgCopy" data-i18n="dlg.copy">Copy</button><button id="dlgPaste" data-i18n="dlg.paste">Paste</button></span>
     <button id="dlgCancel" data-i18n="dlg.cancel">Cancel</button>
     <button id="dlgOk" data-i18n="dlg.ok">OK</button>
+  </div>
+</dialog>
+<dialog id="styleDlg" class="styledlg">
+  <h3 style="margin-top:0" data-i18n="sty.title">Color and tag</h3>
+  <div class="row"><span id="styPrev" class="mark on"></span>
+    <label><span data-i18n="sty.tag">Tag</span> <input id="styTag" maxlength="3" size="4" spellcheck="false"></label></div>
+  <div class="muted" style="margin:10px 0 4px" data-i18n="sty.color">Color</div>
+  <div id="stySw" class="swatches"></div>
+  <div class="row" style="justify-content:flex-end; margin-top:12px">
+    <button id="styReset" style="margin-right:auto" data-i18n="sty.reset">Reset</button>
+    <button id="styCancel" data-i18n="dlg.cancel">Cancel</button>
+    <button id="styOk" data-i18n="dlg.ok">OK</button>
   </div>
 </dialog>
 <dialog id="cardDlg" class="carddlg"><div id="cardBody"></div></dialog>

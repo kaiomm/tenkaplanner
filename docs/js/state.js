@@ -70,8 +70,12 @@ const DEFAULT_SETS = ["obtained", "max lvl", "max discipline", "max potential", 
 const setLabel = s => { const k = s.name.trim().toLowerCase(); return DEFAULT_SETS.includes(k) ? tx("set." + k) : s.name; };
 const nameLabel = name => setLabel({ name });
 window.nameLabel = nameLabel;   // for sync.js
-const styleOf = (s, i) => STYLES[s.name.trim().toLowerCase()] || { c: COLORS[i % COLORS.length] };
-const tagOf = s => (STYLES[s.name.trim().toLowerCase()] || {}).tag || s.name.split(/\s+/).map(w => w[0]).join("").slice(0, 3);
+// A set can also carry its own look, picked in the color and tag editor: s.color ("#rrggbb" or "ssr") and s.tag.
+const HEX = /^#[0-9a-f]{6}$/i;
+const baseStyle = (s, i) => STYLES[s.name.trim().toLowerCase()] || { c: COLORS[i % COLORS.length] };
+const styleOf = (s, i) => s.color === "ssr" ? { g: SSR_STAR } : HEX.test(s.color || "") ? { c: s.color } : baseStyle(s, i);
+const baseTag = s => (STYLES[s.name.trim().toLowerCase()] || {}).tag || s.name.split(/\s+/).map(w => w[0]).join("").slice(0, 3);
+const tagOf = s => s.tag || baseTag(s);
 const cssVars = (s, i) => { const st = styleOf(s, i); return `--g:${st.g || `linear-gradient(${st.c}, ${st.c})`}`; };
 // Full names fetched at runtime for characters newer than the built-in FULLNAMES table (see fillMissingFullNames)
 const NAMES_STORE = "tkfm-fullnames-v1";

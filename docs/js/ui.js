@@ -17,6 +17,34 @@ function ask(title, text, value = "", clip = false) {
   });
 }
 
+// Color and tag editor, opened from the colored stripe of a set card. Changes show in the preview and are kept on OK.
+const SWATCHES = ["#5aa7ff", "#57c785", "#e8b04a", "#e0679b", "#a98bff", "#4fd1c5", "#ff7a59", "#a3a8b3", "ssr"];
+function openStyle(i) {
+  const s = state.sets[i], d = $("styleDlg");
+  let color = s.color || "", tag = s.tag || "";
+  const draw = () => {
+    const look = { ...s, color, tag };
+    $("styPrev").style.cssText = cssVars(look, i); $("styPrev").textContent = tagOf(look);
+    $("styTag").placeholder = baseTag(s);
+    const cur = styleOf(look, i), now = cur.g ? "ssr" : cur.c;
+    const custom = HEX.test(color) && !SWATCHES.includes(color.toLowerCase()) ? color : "";
+    $("stySw").innerHTML = SWATCHES.map(c => `<button class="swatch ${c === now ? "on" : ""}" data-sw="${c}" style="background:${c === "ssr" ? SSR_STAR : c}" title="${c === "ssr" ? "SSR" : c}"></button>`).join("")
+      + `<label class="swatch custom ${custom ? "on" : ""}" title="${tx("sty.custom")}" style="${custom ? `background:${custom}` : ""}">+<input type="color" id="styPick" value="${custom || (HEX.test(now) ? now : "#5aa7ff")}"></label>`;
+  };
+  $("styTag").value = tag;
+  $("styTag").oninput = e => { tag = Array.from(e.target.value.trim()).slice(0, 3).join(""); draw(); };
+  $("stySw").onclick = e => { const b = e.target.closest("[data-sw]"); if (b) { color = b.dataset.sw; draw(); } };
+  $("stySw").oninput = e => { if (e.target.id === "styPick") { color = e.target.value; draw(); } };
+  $("styReset").onclick = () => { color = ""; tag = ""; $("styTag").value = ""; draw(); };
+  $("styCancel").onclick = () => d.close();
+  $("styOk").onclick = () => {
+    if (color) s.color = color; else delete s.color;
+    if (tag) s.tag = tag; else delete s.tag;
+    d.close(); save(); render();
+  };
+  draw(); d.showModal(); $("styTag").focus();
+}
+
 // Feedback stays inside the dialog: the toast would be hidden behind it.
 const flash = (btn, key) => { btn.textContent = tx(key); clearTimeout(btn._h); btn._h = setTimeout(() => { btn.textContent = tx(btn.dataset.i18n); }, 1500); };
 $("dlgCopy").onclick = async () => {

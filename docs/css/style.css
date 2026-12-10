@@ -25,7 +25,16 @@ input[type=text] { padding: 4px 8px; }
 .sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin-bottom: 8px; }
 /* every set-coloured element gets --g (a gradient; solid colours are a flat gradient) so the rainbow set works everywhere */
 .set { position: relative; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 8px 8px 12px; }
-.set::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--g); }
+.setstyle { position: absolute; left: 0; top: 0; bottom: 0; width: 10px; padding: 0; border: 0; border-radius: 0; background: var(--g) no-repeat left / 4px 100%; cursor: pointer; transition: background-size .15s; }
+.setstyle:hover, .setstyle:focus-visible { background-size: 8px 100%; }
+.styledlg { width: min(320px, 92vw); }
+#styPrev { display: inline-block; min-width: 44px; padding: 6px 8px; font-size: 18px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+.swatch.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--panel) inset; }
+.swatch.custom { position: relative; display: inline-flex; align-items: center; justify-content: center; border: 2px dashed var(--line); color: var(--muted); font-size: 16px; overflow: hidden; }
+.swatch.custom.on { border: 2px solid var(--text); color: transparent; }
+.swatch.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .gt { background: var(--g); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ring { border: 1px solid transparent !important; background: linear-gradient(var(--ring-bg, var(--panel)), var(--ring-bg, var(--panel))) padding-box, var(--g) border-box !important; }
 .set .top { display: flex; align-items: center; gap: 6px; }

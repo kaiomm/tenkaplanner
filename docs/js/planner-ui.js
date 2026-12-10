@@ -13,7 +13,7 @@ function plSetMode(mode) {
   plRefresh();
 }
 // Tabs: "harem" is the sets + character grid; the others are the planner panel in one of its modes.
-const VIEWS = ["harem", "up", "pull", "str", "ev"];
+const VIEWS = ["harem", "str", "up", "pull", "ev"];
 function setView(v) {
   if (!VIEWS.includes(v)) v = "harem";
   if (state.view !== v) { state.view = v; save(); }

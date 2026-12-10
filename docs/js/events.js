@@ -6,6 +6,7 @@ document.addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
   const d = t.dataset;
   if (d.mark !== undefined) return toggleMember(+d.mark, +d.id);
+  if (d.style !== undefined) return openStyle(+d.style);
   if (d.addset !== undefined) {
     state.sets.push({ name: "New set", ids: [] }); save(); render();   // stored in English, shown translated
     const names = document.querySelectorAll("#sets .name"); names[names.length - 1]?.select();   // ready to rename
