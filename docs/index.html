@@ -93,6 +93,16 @@
     <label><span data-i18n="sty.tag">Tag</span> <input id="styTag" maxlength="3" size="4" spellcheck="false"></label></div>
   <div class="muted" style="margin:10px 0 4px" data-i18n="sty.color">Color</div>
   <div id="stySw" class="swatches"></div>
+  <div id="styWheel" class="wheel" hidden>
+    <div class="wheelbox"><canvas id="styCanvas" width="320" height="320"></canvas><i id="styDot"></i></div>
+    <div class="wheelside">
+      <input type="range" id="styVal" min="0" max="100" data-i18n-aria="sty.bright" aria-label="Brightness">
+      <input id="styHex" maxlength="7" spellcheck="false" aria-label="Hex">
+    </div>
+  </div>
+  <label class="muted" for="styCss" style="display:block; margin:12px 0 4px" data-i18n="sty.css">Custom CSS</label>
+  <textarea id="styCss" rows="2" spellcheck="false" placeholder="linear-gradient(45deg, #d08ed8, #f6cfe7, #efd18a)"></textarea>
+  <div id="styCssNote" class="muted small" data-i18n="sty.cssNote">A color or a gradient, like the star tag. It replaces the color above.</div>
   <div class="row" style="justify-content:flex-end; margin-top:12px">
     <button id="styReset" style="margin-right:auto" data-i18n="sty.reset">Reset</button>
     <button id="styCancel" data-i18n="dlg.cancel">Cancel</button>
