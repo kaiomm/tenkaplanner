@@ -102,6 +102,9 @@ main { padding: 12px 14px 40px; }
 .card .pic.e3 { border-color: #ffd23f; } /* light */
 .card .pic.e4 { border-color: #a45cff; } /* dark */
 .card .pic img.p { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .pic img.hi { object-position: 50% 4%; }   /* the tall portrait, cropped to the face */
+.card .pic:not(.nohi) img.lo, .grid.condensed .card .pic img.hi { display: none; }
+.grid.condensed .card .pic img.lo { display: block; }
 .card .pic .ro { position: absolute; left: 3px; top: 3px; width: 30px; height: 30px; }
 .card .pic .el { position: absolute; right: 3px; top: 3px; width: 30px; height: 30px; }
 .card .pic { cursor: pointer; }
