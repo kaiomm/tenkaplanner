@@ -98,13 +98,15 @@
     <div class="wheelside">
       <input type="range" id="styVal" min="0" max="100" data-i18n-aria="sty.bright" aria-label="Brightness">
       <input id="styHex" maxlength="7" spellcheck="false" aria-label="Hex">
+      <div class="row"><button id="styWReset" data-i18n="sty.reset">Reset</button><button id="styDel" data-i18n="sty.delBtn">Delete</button></div>
     </div>
   </div>
-  <label class="muted" for="styCss" style="display:block; margin:12px 0 4px" data-i18n="sty.css">Custom CSS</label>
+  <div class="csshead"><label class="muted" for="styCss" data-i18n="sty.css">Custom CSS</label>
+    <button id="styDice" class="dice" data-i18n-title="sty.dice" data-i18n-aria="sty.dice" title="Random gradient" aria-label="Random gradient"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5" cy="5" r="1.2" fill="currentColor"/><circle cx="11" cy="5" r="1.2" fill="currentColor"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="5" cy="11" r="1.2" fill="currentColor"/><circle cx="11" cy="11" r="1.2" fill="currentColor"/></svg></button></div>
   <textarea id="styCss" rows="2" spellcheck="false" placeholder="linear-gradient(45deg, #d08ed8, #f6cfe7, #efd18a)"></textarea>
   <div id="styCssNote" class="muted small" data-i18n="sty.cssNote">A color or a gradient, like the star tag. It replaces the color above.</div>
   <div class="row" style="justify-content:flex-end; margin-top:12px">
-    <button id="styReset" style="margin-right:auto" data-i18n="sty.reset">Reset</button>
+    <button id="styReset" style="margin-right:auto" data-i18n="sty.resetAll">Reset all</button>
     <button id="styCancel" data-i18n="dlg.cancel">Cancel</button>
     <button id="styOk" data-i18n="dlg.ok">OK</button>
   </div>

@@ -70,8 +70,8 @@ const DEFAULT_SETS = ["obtained", "max lvl", "max discipline", "max potential", 
 const setLabel = s => { const k = s.name.trim().toLowerCase(); return DEFAULT_SETS.includes(k) ? tx("set." + k) : s.name; };
 const nameLabel = name => setLabel({ name });
 window.nameLabel = nameLabel;   // for sync.js
-// A set can also carry its own look, picked in the color and tag editor: s.color ("#rrggbb" or "ssr"), s.css and s.tag.
-// s.css is a color or background image typed by the player (a gradient, say); it wins over s.color when the browser accepts it.
+// A set can also carry its own look, picked in the color and tag editor: s.color (a colour or a gradient) and s.tag.
+// Earlier versions also stored s.css (a typed look, which wins over s.color) and s.color "ssr" (the star gradient).
 // Anything that could break out of the style attribute, or load something from elsewhere, is refused.
 const HEX = /^#[0-9a-f]{6}$/i;
 const cssLook = v => {
@@ -82,7 +82,7 @@ const cssLook = v => {
   return null;
 };
 const baseStyle = (s, i) => STYLES[s.name.trim().toLowerCase()] || { c: COLORS[i % COLORS.length] };
-const styleOf = (s, i) => cssLook(s.css) || (s.color === "ssr" ? { g: SSR_STAR } : HEX.test(s.color || "") ? { c: s.color } : baseStyle(s, i));
+const styleOf = (s, i) => cssLook(s.css) || (s.color === "ssr" ? { g: SSR_STAR } : cssLook(s.color)) || baseStyle(s, i);
 const baseTag = s => (STYLES[s.name.trim().toLowerCase()] || {}).tag || s.name.split(/\s+/).map(w => w[0]).join("").slice(0, 3);
 const tagOf = s => s.tag || baseTag(s);
 const cssVars = (s, i) => { const st = styleOf(s, i); return `--g:${st.g || `linear-gradient(${st.c}, ${st.c})`}`; };

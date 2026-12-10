@@ -33,8 +33,8 @@ input[type=text] { padding: 4px 8px; }
 .swatch { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
 .swatch.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--panel) inset; }
 .swatch.custom { display: inline-flex; align-items: center; justify-content: center; border: 2px dashed var(--line); background: transparent; color: var(--muted); font-size: 16px; }
-.swatch.custom.open { border-style: solid; border-color: var(--muted); }
-.swatch.custom.on { border: 2px solid var(--text); color: transparent; }
+.wheelside .row { gap: 6px; }
+.wheelside button:disabled { opacity: .4; cursor: not-allowed; }
 .wheel { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
 .wheel[hidden] { display: none; }
 .wheelbox { position: relative; width: 160px; height: 160px; flex: none; touch-action: none; }
@@ -45,6 +45,10 @@ input[type=text] { padding: 4px 8px; }
 #styVal::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 1px solid #000; cursor: pointer; }
 #styVal::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 1px solid #000; }
 #styHex { width: 90px; font-family: monospace; }
+#styTag { width: 52px; text-align: center; }
+.csshead { display: flex; align-items: center; gap: 6px; margin: 12px 0 4px; }
+.dice { display: inline-flex; padding: 2px 4px; line-height: 0; color: var(--muted); }
+.dice:hover { color: var(--text); }
 #styCss { width: 100%; padding: 6px; font-family: monospace; font-size: 12px; resize: vertical; }
 #styCss.bad { border-color: #e05a5a; }
 .styledlg .small { font-size: 12px; margin-top: 4px; }
