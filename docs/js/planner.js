@@ -243,7 +243,7 @@ async function rankTeams(pool, status, progress) {
 function plMini(id, opts = {}) {
   const c = byId.get(id) || { id, element: -1 };
   return `<div class="mini e${c.element} ${opts.need ? "need" : ""} ${opts.big ? "big" : ""}" title="${esc(nameOf(c))}">
-    <img loading="lazy" src="${BASE}/images/characters/cs${id}_0_0.webp" onerror="this.src='${BASE}/images/default.jpg'">
+    ${faceImg(id)}
     ${opts.nob ? "" : `<span class="b">${roman(bondOf(id))}</span>`}</div>`;
 }
 

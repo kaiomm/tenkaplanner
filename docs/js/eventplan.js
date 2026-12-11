@@ -193,14 +193,15 @@ const evRewards = e => typeof GAME_EVENTS === "undefined" ? []
 const gameName = n => n?.[curLang()] || n?.en || "";
 // a reward's icon and its name (with the count), e.g. "Humongo EXP Potion × 10"
 function rewardParts([, kind, id, count]) {
-  if (kind === 3) { const c = byId.get(id); return { src: `${BASE}/images/characters/cs${id}_0_0.webp`, name: c ? nameOf(c) : "#" + id }; }
+  if (kind === 3) { const c = byId.get(id); return { face: id, name: c ? nameOf(c) : "#" + id }; }
   const it = GAME_ITEMS[kind === 1 ? "k1" : kind === 2 ? "k2" : String(id)];
   return { src: it ? `img/items/${it.pic}.webp` : "", name: `${it ? gameName(it.name) : "#" + id} × ${nf(count)}` };
 }
-function rewardHtml(r) { const { src, name } = rewardParts(r); return `${src ? `<img class="evrewico" src="${src}" alt="">` : ""}${esc(name)}`; }
+const rewardIco = ({ src, face, name }, tip = false) => face ? faceImg(face, "evrewico", tip ? `title="${esc(name)}"` : "")
+  : src ? `<img class="evrewico" src="${src}" alt=""${tip ? ` title="${esc(name)}"` : ""}>` : "";
+function rewardHtml(r) { const parts = rewardParts(r); return rewardIco(parts) + esc(parts.name); }
 // the icons of the rewards given at exactly these points (for the target boxes), named in their tooltip
-const rewardIconsAt = (e, p) => evRewards(e).filter(r => r[0] === p).map(r => { const { src, name } = rewardParts(r);
-  return src ? `<img class="evrewico" src="${src}" alt="${esc(name)}" title="${esc(name)}">` : ""; }).join("");
+const rewardIconsAt = (e, p) => evRewards(e).filter(r => r[0] === p).map(r => rewardIco(rewardParts(r), true)).join("");
 // Every reward is listed; reached ones move to the end (see evResults).
 function rewardsCard(e) {
   const list = evRewards(e);

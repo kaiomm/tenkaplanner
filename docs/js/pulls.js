@@ -39,7 +39,7 @@ function puPickRender() {
   $("puPick").innerHTML = `
     <div class="puchips">
       <span class="muted">${tx("pu.pullable", { n: ids.length, how: tx(custom ? "pu.edited" : "pu.current") })}</span>
-      ${ids.map(id => `<span class="puchip"><img class="e${byId.get(id)?.element}" src="${BASE}/images/characters/cs${id}_0_0.webp">${esc(nameOf(byId.get(id)))}
+      ${ids.map(id => `<span class="puchip">${faceImg(id, "e" + byId.get(id)?.element)}${esc(nameOf(byId.get(id)))}
         <span class="muted">${inPool(id) ? roman(bondOf(id)) : tx("pu.new")}</span><button data-purm="${id}" title="${tx("pu.remove")}">✕</button></span>`).join("")}
       <input type="text" id="puAdd" list="puAddList" placeholder="${tx("pu.add")}" style="width:150px"><datalist id="puAddList">${opts}</datalist>
       ${ids.length ? `<button class="chip" id="puClear">${tx("pu.clear")}</button>` : ""}
@@ -188,7 +188,7 @@ function puRender() {
   const appliedBox = combine && pullRes.applied.length ? `
     <div class="puapplied">
       <div class="row"><b>${tx("pu.combined")}</b>
-        ${pullRes.applied.map(a => `<span class="puchip"><img class="e${byId.get(a.id)?.element}" src="${BASE}/images/characters/cs${a.id}_0_0.webp">${esc(nameOf(byId.get(a.id)))}
+        ${pullRes.applied.map(a => `<span class="puchip">${faceImg(a.id, "e" + byId.get(a.id)?.element)}${esc(nameOf(byId.get(a.id)))}
           <span class="muted">${bondTxt(a)}${a.count > 1 ? ` (×${a.count})` : ""}</span><button data-puunapply="${a.id}" title="${tx("pu.undo")}">✕</button></span>`).join("")}
         <button class="chip" id="puClearApplied">${tx("pu.clear")}</button></div>
       <p class="muted" style="margin:6px 0 0">${tx("pu.together")} ${[1, 2, 3, 4].map(k => {
