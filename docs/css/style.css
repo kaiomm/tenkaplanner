@@ -139,6 +139,7 @@ img.face { object-fit: cover; object-position: 50% 10%; }
 .bigpic .ic.ro { top: 85.732%; }
 .card.big { position: relative; }
 .card.big .rar { position: absolute; left: 6px; top: 4px; width: 52px; height: 52px; filter: drop-shadow(0 0 3px #000); }   /* rarity badge in the popup corner, beside the card art */
+.card.big .bond img { position: absolute; left: 6px; top: 60px; width: 52px; height: auto; filter: drop-shadow(0 0 3px #000); }   /* bond gauge under it */
 .bignm { font-size: 15px; font-weight: 700; text-align: center; line-height: 1.25; }
 #bigCtl { display: flex; flex-direction: column; gap: 10px; }   /* space between the bond row and the set tags */
 #bigCtl .bond { justify-content: center; gap: 14px; }   /* − and + sit next to the bond level, not at the edges */
@@ -289,6 +290,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evtable .evtot td { font-weight: 700; }
 .evtable label { display: inline-flex; align-items: center; gap: 6px; }
 /* point rewards: a 4th column on wide screens; below that, its own row under the other cards, as wide as its list */
+#evplan .evgrid { grid-auto-flow: row dense; }   /* the cards after a full-width row fill the gaps before it */
 .evrewards { grid-column: 1 / -1; justify-self: start; width: fit-content; max-width: 100%; box-sizing: border-box; }
 @media (min-width: 1600px) {
   #evplan .evgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -302,6 +304,12 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evrewards tr.done td { opacity: .5; }
 #evplan .evrewards td { position: static; }   /* not the sticky name column of the wide tables on phones */
 .evrew { display: flex; align-items: center; gap: 6px; }
+.evshoptabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.evshoptab { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 4px; font-size: 12px; }
+.evshoptab .evrewico { width: 22px; height: 22px; }
+.evshoptab b { width: 22px; text-align: center; font-size: 16px; }
+.evshoptab.on { border-color: var(--accent); color: var(--accent); }
+.evprice { display: inline-flex; align-items: center; gap: 3px; } .evprice .evrewico { width: 20px; height: 20px; }
 .evrewico { width: 28px; height: 28px; border-radius: 4px; flex: none; }
 @media (max-width: 560px) {   /* phones: smaller text and icons so the four columns fit */
   .evrewards .evtable th, .evrewards .evtable td { padding: 3px 3px; font-size: 12px; }

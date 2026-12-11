@@ -94,10 +94,14 @@ nameCache.names = nameCache.names || {};
 const fullRec = id => FULLNAMES[id] || nameCache.names[id];
 // tkfmdata unit page for a character, in the site language (tkfmdata calls Korean "kr"), or "" when unknown
 const tkfmUrl = id => { const code = (fullRec(id) || {}).code; return code ? `https://tkfmdata.com/${curLang() === "ko" ? "kr" : curLang()}/unit/?code=${encodeURIComponent(code)}` : ""; };
-// Full names come from the game files first (gamenames.js), then tkfmdata (fullnames.js and the runtime cache), then
+// Full names come from the game files first (data/chars.json), then tkfmdata (fullnames.js and the runtime cache), then
 // TenkaAssist. Short names stay TenkaAssist's: the game's short name drops the variant ("Ba'al" for every Ba'al), while
 // TenkaAssist's tells them apart (F.Baal, X.Baal).
-const gameNamesOf = id => (typeof GAME_NAMES !== "undefined" && GAME_NAMES.char[id]) || null;
+// Game data written by the dump script, in data/*.json. chars.json: character id -> {lang: [full name, short name]};
+// it loads at start-up and the page draws again when it arrives (TenkaAssist's names until then).
+const gameJson = name => fetch(`data/${name}.json`).then(r => { if (!r.ok) throw new Error(`${name}.json: ${r.status}`); return r.json(); });
+let GAME_CHARS = null;
+const gameNamesOf = id => (GAME_CHARS && GAME_CHARS[id]) || null;
 const gameFullName = (id, lang) => { const g = gameNamesOf(id); return (g && g[lang] && g[lang][0]) || ""; };
 const fullNameOf = c => {
   const g = gameFullName(c.id, state.lang); if (g) return g;

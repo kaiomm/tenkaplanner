@@ -2,9 +2,14 @@
 // Network first, so updates show up right away; the saved copy is only used when the network fails.
 // Only the page's own files and TenkaAssist's scripts are kept; sign-in, sync and the team list are left alone.
 const CACHE = "tkfm-app-v1";
+// the game data, saved as soon as the worker installs, so every tab works offline even if it was never opened online
+const DATA = ["events", "items", "chars", "meta"].map(n => `data/${n}.json`);
 const KEEP = url => url.origin === location.origin || url.href.startsWith("https://inittt.github.io/tenkaassist/js/");
 
-self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("install", e => e.waitUntil((async () => {
+  await (await caches.open(CACHE)).addAll(DATA).catch(() => {});   // offline at install: saved on first use instead
+  await self.skipWaiting();
+})()));
 self.addEventListener("activate", e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith("tkfm-app-") && k !== CACHE) await caches.delete(k);
   await self.clients.claim();

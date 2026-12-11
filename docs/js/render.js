@@ -114,7 +114,7 @@ function renderGrid() {
   $("summary").textContent = tx("grid.shown", { n: list.length }) + (nameStatus ? ` · ${nameStatus}` : "");
   renderCols();
   $("grid").innerHTML = list.map(cardHtml).join("");
-  if ($("cardDlg").open) $("bigCtl").innerHTML = cardCtl(cardOpen);   // the popup follows the change made in it (portrait left alone)
+  if ($("cardDlg").open) { $("bigCtl").innerHTML = cardCtl(cardOpen); $("bigBond").innerHTML = bigBondHtml(cardOpen); }   // the popup follows the change made in it (portrait left alone)
 }
 
 // One character card. Condensed cards (many per row on a phone) show only the portrait, the bond inside it (.cb)
@@ -159,6 +159,9 @@ function cardHtml(c) {
 // Characters with no game portrait yet show TenkaAssist's square icon inside the frame instead.
 const RARITY = ["n", "r", "sr", "ssr"];   // rarity icons: rarIcon(x)
 let cardOpen = null;
+// the game's bond gauge (a star of 5 shards, one lit per bond level) under the rarity badge, for characters in a set
+const bigBondHtml = c => state.sets.some((_, i) => inSet(i, c.id))
+  ? `<img src="img/bond${bondOf(c.id)}.webp" alt="${roman(bondOf(c.id))}" title="${roman(bondOf(c.id))}">` : "";
 function bigCardHtml(c) {
   const small = faceFallback(c.id), url = tkfmUrl(c.id);   // the portrait opens its tkfmdata page
   const el = c.element >= 0 && c.element < 5 ? c.element : 5;   // bg5 is the game's neutral background
@@ -174,6 +177,7 @@ function bigCardHtml(c) {
         ${url ? `<a class="tkfm" href="${url}" target="_blank" rel="noopener" title="TKFM Data Room">${portrait}</a>` : portrait}
       </div>
       ${RARITY[c.rarity] ? `<img class="rar" src="${rarIcon(RARITY[c.rarity])}" alt="${RARITY[c.rarity].toUpperCase()}">` : ""}
+      <span class="bond" id="bigBond">${bigBondHtml(c)}</span>
       <div class="bignm">${esc(fullNameOf(c) || nameOf(c))}</div>
       <div id="bigCtl">${cardCtl(c)}</div>
     </div>`;
