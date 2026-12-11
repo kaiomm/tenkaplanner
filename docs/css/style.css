@@ -269,15 +269,16 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 #evplan .evstages .evtable { width: 100%; }
 .evstages td { white-space: normal; overflow-wrap: anywhere; }
 .evstages td .evico { width: 16px; height: 16px; vertical-align: -3px; margin-left: 2px; }
-/* phones: each stage stacks, its name and energy on top, its two reward lists side by side below */
-@media (max-width: 700px) {
+/* each stage stacks, its name and energy on top, its two reward lists side by side below (at every width) */
+@media all {
   .evstages thead { display: none; }
-  .evstages tbody tr { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .evstages tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .evstages tbody td { border: 0; padding: 2px 0; min-width: 0; }
   .evstages tbody td:first-child { min-width: 0; }
+  .evstages tbody tr:not(.evdone) > td:nth-child(2) { justify-self: end; }   /* the energy, at the right of the name */
   .evstages tbody td[data-h]::before { content: attr(data-h); display: block; font-size: 11px; color: var(--muted); }
   .evstages tbody td[data-h]:empty, .evstages tbody td[data-h]:has(.evrews:empty) { display: none; }
-  .evstages .evch th { display: block; }
+  .evstages .evch th { display: block; grid-column: 1 / -1; }
   .evstages .evdone { grid-template-columns: 1fr; }
 }
 .evstars { display: inline-flex; align-items: center; gap: 3px; } .evstars img { width: 18px; height: 18px; }
@@ -334,14 +335,12 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
   #evplan .evgrid > section:only-child .evtable { width: 100%; }
   #evplan .evgrid > section:only-child .evtable :is(th, td):first-child { width: 1%; white-space: nowrap; }   /* the reward column takes the room */
 }
-.evstarbtn { margin-left: 6px; }   /* the cards after a full-width row fill the gaps before it */
-.evrewards { grid-column: 1 / -1; justify-self: start; width: fit-content; max-width: 100%; box-sizing: border-box; }
-@media (min-width: 1600px) {
-  #evplan .evgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .evrewards { grid-column: auto; justify-self: stretch; width: auto; }
-  #evplan .evrewscroll { max-height: 480px; }
-  #evplan .evrewscroll .evtable { width: 100%; }   /* the card is a grid column here: its table fills it */
-}
+.evstarbtn { margin-left: 6px; }
+/* Every event card is as wide as on a phone (325px), on any screen: as many fit on a row as the page allows,
+   so the cards are laid out once for all sizes. */
+@media (min-width: 701px) { #evplan .evgrid { grid-template-columns: repeat(auto-fill, 325px); } }
+#evplan .evrewscroll .evtable { width: 100%; }
+#evplan .putable th, #evplan .putable td { padding: 5px 6px; }
 .evrewscroll { max-height: 380px; overflow-y: auto; margin-top: 8px; }
 .evrewscroll .evtable { margin-top: 0; width: auto; }   /* columns hug their content on wide screens */
 #evplan .evrewscroll thead th { position: sticky; top: 0; left: auto; background: var(--panel); z-index: 2; }
@@ -350,12 +349,20 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evrew { display: flex; align-items: center; gap: 6px; }
 .evshoptabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .evshoptab { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 4px; font-size: 12px; }
-.evshoptab .evrewico { width: 22px; height: 22px; }
+.evshoptabs { flex-wrap: nowrap; }   /* icons only: one line */
+.evshoptab { padding: 3px 6px; justify-content: center; flex: 1 1 0; min-width: 0; }
+.evshoptab .evrewico { width: 26px; height: 26px; }
+.evwallet { margin-top: 8px; }
+/* as wide as the shop's stock has digits (--d), plus the up and down arrows */
+#evplan .evshop input.evstock { width: calc(var(--d, 2) * 1ch + 30px); min-width: 0; padding: 3px 4px; text-align: right; }
+/* − and + around the stock, big enough for a thumb; the box between them can still be typed in */
+.evstep { display: inline-flex; align-items: center; gap: 3px; }
+.evstep button { width: 26px; height: 26px; padding: 0; font-size: 16px; line-height: 1; }
 .evshoptab b { width: 22px; text-align: center; font-size: 16px; }
 .evshoptab.on { border-color: var(--accent); color: var(--accent); }
 .evprice { display: inline-flex; align-items: center; gap: 3px; } .evprice .evrewico { width: 20px; height: 20px; }
 .evrewico { width: 28px; height: 28px; border-radius: 4px; flex: none; }
-@media (max-width: 560px) {   /* phones: smaller text and icons so the four columns fit */
+@media all {   /* smaller text and icons so the reward tables fit the card */
   .evrewards .evtable th, .evrewards .evtable td { padding: 3px 3px; font-size: 12px; }
   .evrewards .evrewst { font-size: 11px; }
   .evrewico { width: 22px; height: 22px; }
@@ -426,3 +433,16 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 #resplan .evcard { flex: 1 1 420px; min-width: 0; }
 #resplan .evcard:has(#resEvo) { flex: 0 1 auto; }
 #resEvo thead th { text-align: center; }
+/* the Points card is as wide as its rewards table: its note wraps instead of widening it */
+.evpts .evnote { width: 0; min-width: 100%; box-sizing: border-box; }
+#evplan .evpts .evtable { width: 100%; }
+/* one column, like the Energy card beside it */
+#evplan .evgrid > .evpts { grid-column: auto; justify-self: stretch; width: auto; }
+.evrewst .evico { width: 14px; height: 14px; vertical-align: -2px; margin-left: 2px; }
+/* as tall as the row (the Energy card beside it): its rewards list fills what's left */
+@media (min-width: 701px) {
+  #evplan .evgrid > .evpts { align-self: stretch; display: flex; flex-direction: column; }
+  #evplan .evpts .evrewscroll { flex: 1 1 0; min-height: 120px; max-height: none; }
+}
+/* touch screens slide these up and down (see evdrag in eventplan.js): the page doesn't scroll from them */
+input.evdrag { touch-action: none; }
