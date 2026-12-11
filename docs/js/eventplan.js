@@ -332,6 +332,9 @@ function stagesCard(e) {
 const nf = n => Math.round(n).toLocaleString(curLang() === "jp" ? "ja" : curLang() === "sc" ? "zh-CN" : curLang() === "tc" ? "zh-TW" : curLang());
 const evWhen = ms => new Date(ms).toLocaleString(document.documentElement.lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const num = (key, val, attrs = "") => `<input type="number" min="0" inputmode="numeric" data-ev="${key}" value="${esc(String(val ?? ""))}" ${attrs}>`;
+// Touch screens get up and down arrows inside a number box (computers have the browser's own): see the spin code
+// at the end of this file.
+const spin = input => `<span class="evspin">${input}<span class="evarrows" aria-hidden="true"><button type="button" tabindex="-1" data-spin="1">▲</button><button type="button" tabindex="-1" data-spin="-1">▼</button></span></span>`;
 // an icon after the box, for the fields whose label is the icon's name
 const iconAfter = (input, icon) => `<span class="evin">${input}<img class="evico" src="img/${icon}.webp" alt=""></span>`;
 const field = (label, input, title = "", icon = "") => `<label class="evf"${title ? ` title="${esc(title)}"` : ""}><span>${icon ? `<img class="evico" src="img/${icon}.webp" alt="">` : ""}${label}</span>${input}</label>`;
@@ -417,7 +420,7 @@ function evRender() {
       <div class="row evadd">${num("newMile", "", `id="evNewMile" class="wide" placeholder="${esc(tx("ev.mile.ph"))}"`)}<button id="evAddMile">${tx("ev.mile.add")}</button></div>`}
     </section>
     <section class="evcard" data-pane="items"><h3>${tx("ev.h.items")}</h3>
-      <div class="evfields">${field(tx("ev.in.need"), num("need", inp.need, 'class="wide evdrag"'), tx("ev.in.need.title"))}</div>
+      <div class="evfields">${field(tx("ev.in.need"), spin(num("need", inp.need, 'class="wide"')), tx("ev.in.need.title"))}</div>
       <table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.energy")}</th><th>${tx("ev.th.target")}</th><th>${tx("ev.th.other")}</th><th class="l">${tx("ev.th.runs")}</th><th></th></tr></thead>
         <tbody>${mapRows}</tbody></table>
       <div class="row evadd"><button id="evAddMap">${tx("ev.map.add")}</button></div>
@@ -566,31 +569,36 @@ function evShow() { evRender(); evLoad(); }
 // a cleared points box goes back to the estimate once the player leaves it
 document.addEventListener("focusout", e => { if (e.target.id === "evCur") setTimeout(evResults); });
 
-// Touch screens: slide a finger up or down on a number box (class evdrag) to raise or lower it, like dragging the
-// arrows with a mouse; the further it goes, the faster it counts. A tap without sliding opens the keyboard as usual.
+// The arrows of a number box (spin, above), working like a computer's: a tap steps once, holding repeats, and
+// pressing an arrow then sliding up or down raises or lowers the number, faster the further it goes.
 (() => {
-  let drag = null;
+  let sp = null;
+  const set = v => {
+    const { box } = sp, min = box.min === "" ? -Infinity : +box.min, max = box.max === "" ? Infinity : +box.max;
+    v = Math.max(min, Math.min(max, v));
+    if (v !== +box.value) { box.value = v; box.dispatchEvent(new Event("input", { bubbles: true })); }
+  };
+  const stop = () => { if (sp) { clearTimeout(sp.hold); clearInterval(sp.rep); } sp = null; };
   document.addEventListener("pointerdown", e => {
-    const box = e.target.closest?.("input.evdrag");
-    if (!box || e.pointerType === "mouse") return;
-    e.preventDefault();   // no keyboard yet: it opens on a tap, below
-    drag = { box, id: e.pointerId, y: e.clientY, v: +box.value || 0, moved: false };
-    try { box.setPointerCapture(e.pointerId); } catch {}   // keeps the moves coming when the finger leaves the box
+    const b = e.target.closest?.(".evarrows button"); if (!b) return;
+    e.preventDefault();   // no keyboard, no focus change
+    const box = b.closest(".evspin").querySelector("input"), d = +b.dataset.spin;
+    stop();
+    sp = { box, d, id: e.pointerId, y: e.clientY, v: +box.value || 0, moved: false, stepped: false };
+    try { b.setPointerCapture(e.pointerId); } catch {}
+    sp.hold = setTimeout(() => { sp.stepped = true; sp.rep = setInterval(() => set((+sp.box.value || 0) + sp.d), 80); }, 400);
   });
   document.addEventListener("pointermove", e => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const dy = drag.y - e.clientY;   // up raises the value
-    if (!drag.moved && Math.abs(dy) < 8) return;
-    drag.moved = true;
-    const steps = Math.sign(dy) * Math.round(Math.pow(Math.abs(dy) / 10, 1.6));
-    const { box } = drag, min = box.min === "" ? -Infinity : +box.min, max = box.max === "" ? Infinity : +box.max;
-    const v = Math.max(min, Math.min(max, drag.v + steps));
-    if (v !== +box.value) { box.value = v; box.dispatchEvent(new Event("input", { bubbles: true })); }
+    if (!sp || e.pointerId !== sp.id) return;
+    const dy = sp.y - e.clientY;   // up raises
+    if (!sp.moved && Math.abs(dy) < 8) return;
+    if (!sp.moved) { sp.moved = true; clearTimeout(sp.hold); clearInterval(sp.rep); sp.v = +sp.box.value || 0; sp.y = e.clientY; return; }
+    set(sp.v + Math.sign(dy) * Math.round(Math.pow(Math.abs(dy) / 10, 1.6)));
   });
   const end = e => {
-    if (!drag || e.pointerId !== drag.id) return;
-    if (!drag.moved && e.type === "pointerup") drag.box.focus();   // a tap: type as usual
-    drag = null;
+    if (!sp || e.pointerId !== sp.id) return;
+    if (e.type === "pointerup" && !sp.moved && !sp.stepped) set((+sp.box.value || 0) + sp.d);   // a tap: one step
+    stop();
   };
   document.addEventListener("pointerup", end);
   document.addEventListener("pointercancel", end);

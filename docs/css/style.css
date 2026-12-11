@@ -444,5 +444,14 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
   #evplan .evgrid > .evpts { align-self: stretch; display: flex; flex-direction: column; }
   #evplan .evpts .evrewscroll { flex: 1 1 0; min-height: 120px; max-height: none; }
 }
-/* touch screens slide these up and down (see evdrag in eventplan.js): the page doesn't scroll from them */
-input.evdrag { touch-action: none; }
+/* a number box's own arrows on touch screens (spin in eventplan.js), stacked inside its right edge */
+.evspin { position: relative; display: inline-flex; width: max-content; align-self: flex-start; }
+.evarrows { display: none; }
+@media (pointer: coarse) {
+  .evspin input { padding-right: 30px; }
+  .evarrows { display: flex; flex-direction: column; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 26px; touch-action: none; }
+  .evarrows button { flex: 1; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 0; font-size: 9px; line-height: 1; color: var(--muted); background: var(--panel2); user-select: none; -webkit-user-select: none; }
+  .evarrows button:first-child { border-bottom: 1px solid var(--line); border-top-right-radius: 5px; }
+  .evarrows button:last-child { border-bottom-right-radius: 5px; }
+  .evarrows button:active { color: var(--accent); }
+}
