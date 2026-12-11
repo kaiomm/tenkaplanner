@@ -71,9 +71,16 @@ function evSave(patch, evPatch) {
 }
 const evActive = () => (evCache?.list || []).filter(e => e.type === "point" && e.start <= Date.now() && Date.now() < e.end).sort((a, b) => a.start - b.start);
 // point events not started yet: shown greyed out after the running ones, and open to look at their rewards and shop
-const evUpcoming = () => (evCache?.list || []).filter(e => e.type === "point" && e.start > Date.now()).sort((a, b) => a.start - b.start);
+// The banner row: running point events and hard modes, the latest to start on the left, then the ones not started
+// yet, the soonest first. Hard modes are events of their own there, showing their star rewards.
+const evBannered = e => e.type === "point" || e.type === "hard";
+const evRunning = () => (evCache?.list || []).filter(e => evBannered(e) && e.start <= Date.now() && Date.now() < e.end).sort((a, b) => b.start - a.start);
+const evUpcoming = () => (evCache?.list || []).filter(e => evBannered(e) && e.start > Date.now()).sort((a, b) => a.start - b.start);
 const evSoon = e => e.start > Date.now();
-const evSel = () => { const a = evActive(), u = evUpcoming(); return [...a, ...u].find(e => e.code === evOpt().sel) || a[0] || u[0] || null; };
+const evSel = () => {
+  const all = [...evRunning(), ...evUpcoming()];
+  return all.find(e => e.code === evOpt().sel) || evActive()[0] || all[0] || null;
+};
 const evHard = e => e.hard ? (evCache?.list || []).find(c => c.code === e.hard) || null : null;
 
 // ---------- Calculations ----------
@@ -206,13 +213,37 @@ function rewardHtml(r) { const parts = rewardParts(r); return rewardIco(parts) +
 // the icons of the rewards given at exactly these points (for the target boxes), named in their tooltip
 const rewardIconsAt = (e, p) => evRewards(e).filter(r => r[0] === p).map(r => rewardIco(rewardParts(r), true)).join("");
 // Every reward is listed; reached ones move to the end (see evResults). Comebacks have a shop instead, so no card.
+// What the event's points are called in the game ("Racing Distance"; for comebacks, the shop currency they earn),
+// from events.json's unit; "Points" when the data doesn't say.
+const evUnit = e => (e.unit && (e.unit.name?.[curLang()] || e.unit.name?.en)) || tx("ev.th.points");
+// its picture: the item's (comebacks), else the one the dump found for the event (unit.pic), else none
+const evUnitIco = e => e.unit?.item ? rewardIco(rewardParts([0, 4, e.unit.item, 0]), true)
+  : e.unit?.pic ? `<img class="evrewico" src="img/items/${esc(e.unit.pic)}.webp" alt="${esc(evUnit(e))}" title="${esc(evUnit(e))}">` : "";
+
+// A hard mode's star rewards, unlocked by the stars earned in its challenge missions: [stars, kind, id, amount].
+// The planner can't know the stars, so the energy potions among them have a button that puts them in storage
+// (and takes them back on a second press); the rewards added are kept as claimed, by their stars.
+function starsCard(h) {
+  if (!h.stars?.length) return "";
+  const claimed = evInputs(h).claimed || [];
+  const btn = r => {
+    if (r[1] !== 4 || r[2] !== POT_REWARD) return "";
+    const done = claimed.includes(r[0]), t = esc(tx(done ? "ev.star.added" : "ev.star.add"));
+    return `<button class="evx evstarbtn${done ? " on" : ""}" data-evstar="${r[0]}" title="${t}" aria-label="${t}" aria-pressed="${done}">${done ? "✓" : "+"}</button>`;
+  };
+  return `<section class="evcard evrewards evhardc" data-pane="stars"><h3>${tx("ev.h.stars")}</h3>
+    <div class="evrewscroll"><table class="putable evtable"><thead><tr><th>${tx("ev.th.stars")}</th><th class="l">${tx("ev.th.reward")}</th></tr></thead>
+      <tbody>${h.stars.map(r => `<tr><td><span class="evstars">${nf(r[0])}<img src="img/star.webp" alt=""></span></td><td class="l"><span class="evrew">${rewardHtml(r)}${btn(r)}</span></td></tr>`).join("")}</tbody></table></div>
+  </section>`;
+}
+
 // An event not started yet lists its rewards without the status and target columns.
 function rewardsCard(e, soon = false) {
   const list = evRewards(e);
   if (!list.length && e.shop?.length) return "";
   if (!list.length) return `<section class="evcard evrewards" data-pane="rewards"><h3>${tx("ev.h.rewards")}</h3><p class="muted">${tx("ev.rew.none")}</p></section>`;
   return `<section class="evcard evrewards evpoints" data-pane="rewards"><h3>${tx("ev.h.rewards")}</h3>
-    <div class="evrewscroll"><table class="putable evtable"><thead><tr><th>${tx("ev.th.points")}</th><th class="l">${tx("ev.th.reward")}</th>${soon ? "" : `<th class="l">${tx("ev.th.status")}</th><th></th>`}</tr></thead>
+    <div class="evrewscroll"><table class="putable evtable"><thead><tr><th title="${esc(evUnit(e))}">${evUnitIco(e) || tx("ev.th.points")}</th><th class="l">${tx("ev.th.reward")}</th>${soon ? "" : `<th class="l">${tx("ev.th.status")}</th><th></th>`}</tr></thead>
       <tbody>${list.map(r => `<tr data-rewp="${r[0]}"><td>${nf(r[0])}</td><td class="l"><span class="evrew">${rewardHtml(r)}</span></td>${soon ? "" : `<td class="l evrewst"></td>
         <td><button class="evx" data-evaddmile="${r[0]}" title="${esc(tx("ev.rew.add"))}" aria-label="${esc(tx("ev.rew.add"))}">+</button></td>`}</tr>`).join("")}</tbody></table></div>
   </section>`;
@@ -253,10 +284,11 @@ const field = (label, input, title = "", icon = "") => `<label class="evf"${titl
 // Phones show one card at a time, picked from a row of tabs above them (one per card the page has);
 // wider screens show every card and hide the tabs (see .evsubtabs in style.css).
 let evPane = "energy";
-const EV_PANES = ["energy", "points", "rewards", "items", "shop"];
+const EV_PANES = ["energy", "points", "rewards", "items", "shop", "stars"];
 function evPanes(cards) {
   const have = EV_PANES.filter(k => cards.includes(`data-pane="${k}"`));
   const on = have.includes(evPane) ? evPane : have[0];
+  if (have.length < 2) return `<div class="evgrid">${cards}</div>`;   // a single card needs no tabs
   return `<nav class="evsubtabs" role="tablist">${have.map(k => `<button role="tab" data-evpane="${k}" class="${k === on ? "on" : ""}" aria-selected="${k === on}">${tx("ev.tab." + k)}</button>`).join("")}</nav>
   <div class="evgrid" data-show="${on}">${cards}</div>`;
 }
@@ -276,7 +308,7 @@ function evRender() {
   const o = evOpt(), inv = o.inv, inp = evInputs(e), act = evActive(), hard = evHard(e);
   const lang = curLang() === "ko" ? "kr" : curLang();
   // one banner per running point event (usually up to 3), then the coming ones greyed out; a banner opens that event
-  const banners = `<div class="evbanners" role="tablist">${[...act, ...evUpcoming()].map(x => {
+  const banners = `<div class="evbanners" role="tablist">${[...evRunning(), ...evUpcoming()].map(x => {
     const on = x.code === e.code, name = esc(evName(x)), soon = evSoon(x);
     // the game's banner in the page's language, then in English; until the dump has banners, tkfmdata's
     const img = x.banner
@@ -285,12 +317,14 @@ function evRender() {
     const tip = soon ? `${name} · ${esc(tx("ev.starts", { when: evWhen(x.start) }))}` : name;
     return `<button role="tab" class="evbanner${on ? " on" : ""}${soon ? " soon" : ""}" data-evsel="${esc(x.code)}" aria-selected="${on}" title="${tip}">${img}</button>`;
   }).join("")}</div>`;
-  const info = [tx("ev.kind." + evKind(e)), evSoon(e) ? tx("ev.starts", { when: evWhen(e.start) }) : "", tx("ev.ends", { when: evWhen(e.end) }), hard ? tx(hard.start > Date.now() ? "ev.hardFrom" : "ev.hardOn", { when: evWhen(hard.start) }) : ""].filter(Boolean).join(" · ");
+  const info = [e.type === "hard" ? "" : tx("ev.kind." + evKind(e)), evSoon(e) ? tx("ev.starts", { when: evWhen(e.start) }) : "", tx("ev.ends", { when: evWhen(e.end) }), hard ? tx(hard.start > Date.now() ? "ev.hardFrom" : "ev.hardOn", { when: evWhen(hard.start) }) : ""].filter(Boolean).join(" · ");
   const milesRows = inp.miles.map((p, i) => `<tr><td class="l"><label><input type="radio" name="evGoal" data-evgoal="${i}"${i === inp.goal ? " checked" : ""}> ${num("mile", p, `data-i="${i}" class="pts" max="999999"`)}<span class="evmileico" id="evMi${i}"></span></label></td><td class="l" id="evMs${i}"></td><td><button class="evx" data-evdelmile="${i}" title="${esc(tx("ev.remove"))}" aria-label="${esc(tx("ev.remove"))}">×</button></td></tr>`).join("");
   const mapRows = inp.maps.map((m, i) => `<tr><td class="l">${num("map.e", m.e, `data-i="${i}"`)}</td><td>${num("map.t", m.t, `data-i="${i}"`)}</td><td>${num("map.o", m.o, `data-i="${i}"`)}</td><td class="l" id="evRun${i}"></td><td><button class="evx" data-evdelmap="${i}" title="${esc(tx("ev.remove"))}" aria-label="${esc(tx("ev.remove"))}">×</button></td></tr>`).join("");
   const head = `<div class="evhead"><strong>${esc(evName(e))}</strong>
     <a href="https://tkfmdata.com/${lang}/event/?code=${encodeURIComponent(e.code)}" target="_blank" rel="noopener">TKFM Data Room ↗</a>
     <div class="muted">${esc(info)}</div></div>`;
+  // a hard mode: only its star rewards
+  if (e.type === "hard") { box.innerHTML = `${top}${banners}${head}${evPanes(starsCard(e))}`; return; }
   // not started yet: nothing to plan, only what the event will give
   if (evSoon(e)) {
     box.innerHTML = `${top}${banners}${head}<p class="muted evnote">${tx("ev.soon")}</p>${evPanes(rewardsCard(e, true) + shopCard(e))}`;
@@ -320,7 +354,7 @@ function evRender() {
       <table class="putable evtable" id="evEnergy"></table>
     </section>
     <section class="evcard" data-pane="points"><h3>${tx("ev.h.points")}</h3>
-      <div class="evfields">${field(tx("ev.in.cur"), num("cur", evEstimate(e, inp), 'class="wide" id="evCur"'), tx("ev.in.cur.title"))}</div>
+      <div class="evfields">${field(tx("ev.in.cur"), `<span class="evin evunit">${num("cur", evEstimate(e, inp), 'class="wide" id="evCur"')}${evUnitIco(e)}<span>${esc(evUnit(e))}</span></span>`, tx("ev.in.cur.title"))}</div>
       <p class="muted evnote" id="evEst"></p>
       <table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.mile")}</th><th class="l">${tx("ev.th.status")}</th><th></th></tr></thead>
         <tbody>${milesRows}</tbody></table>
@@ -435,6 +469,13 @@ document.addEventListener("click", e => {
     evShopTab[ev.code] = b.dataset.evshop;
     b.closest(".evshop").outerHTML = shopCard(ev);
     return;
+  }
+  if (b.dataset.evstar !== undefined) {   // a hard mode's potion reward, into storage or back out
+    const s = +b.dataset.evstar, claimed = inp.claimed || [], had = claimed.includes(s);
+    const n = (ev.stars || []).filter(r => r[0] === s && r[1] === 4 && r[2] === POT_REWARD).reduce((t, r) => t + r[3], 0);
+    const inv = evOpt().inv, large = Math.max(0, (+inv.large || 0) + (had ? -n : n));
+    evSave({ inv: { ...inv, large } }, { claimed: had ? claimed.filter(x => x !== s) : [...claimed, s] });
+    return evRender();
   }
   if (b.dataset.evuse) {   // use one potion from storage: its energy goes into this event's points
     const k = b.dataset.evuse, inv = evOpt().inv, have = +inv[k] || 0;

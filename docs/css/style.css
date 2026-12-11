@@ -250,14 +250,17 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 /* section tabs: phones only, one card at a time, the tabs staying at the top while scrolling */
 .evsubtabs { display: none; }
 @media (max-width: 700px) {
-  .evsubtabs { display: flex; gap: 4px; position: sticky; top: 0; z-index: 5; margin: 10px -4px 0; padding: 6px 4px; background: var(--bg); overflow-x: auto; }
+  .evsubtabs { display: flex; gap: 4px; position: sticky; top: 0; z-index: 5; margin: 10px -4px 0; padding: 6px 4px; background: var(--bg); flex-wrap: wrap; }   /* a second row when they don't fit */
   .evsubtabs button { flex: 1 1 auto; padding: 6px 5px; font-size: 12px; white-space: nowrap; }
   .evsubtabs button.on { border-color: var(--accent); color: var(--accent); }
   #evplan .evgrid[data-show] > section { display: none; }
   #evplan .evgrid[data-show="energy"] > [data-pane="energy"], #evplan .evgrid[data-show="points"] > [data-pane="points"],
   #evplan .evgrid[data-show="rewards"] > [data-pane="rewards"], #evplan .evgrid[data-show="items"] > [data-pane="items"],
-  #evplan .evgrid[data-show="shop"] > [data-pane="shop"] { display: block; }
+  #evplan .evgrid[data-show="shop"] > [data-pane="shop"], #evplan .evgrid[data-show="stars"] > [data-pane="stars"] { display: block; }
 }
+.evstarbtn.on { color: #57c785; border-color: currentColor; }
+.evstars { display: inline-flex; align-items: center; gap: 3px; } .evstars img { width: 18px; height: 18px; }
+.evunit > span { font-size: 13px; white-space: nowrap; } .evunit .evrewico { width: 22px; height: 22px; }   /* the points' icon and name after their box */
 .evbanner.soon img { filter: grayscale(1) brightness(.7); }   /* not started yet */
 .evbanner.soon.on img, .evbanner.soon:hover img { filter: grayscale(.6) brightness(.85); }
 .evbanner img { display: block; width: 100%; height: auto; }
@@ -303,13 +306,20 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evtable .evtot td { font-weight: 700; }
 .evtable label { display: inline-flex; align-items: center; gap: 6px; }
 /* point rewards: a 4th column on wide screens; below that, its own row under the other cards, as wide as its list */
-#evplan .evgrid { grid-auto-flow: row dense; }   /* the cards after a full-width row fill the gaps before it */
+#evplan .evgrid { grid-auto-flow: row dense; }
+/* phones: a card alone (a hard mode, an event that hasn't started) takes the whole width, its table too */
+@media (max-width: 700px) {
+  #evplan .evgrid > section:only-child { grid-column: 1 / -1; justify-self: stretch; width: auto; }
+  #evplan .evgrid > section:only-child .evtable { width: 100%; }
+  #evplan .evgrid > section:only-child .evtable :is(th, td):first-child { width: 1%; white-space: nowrap; }   /* the reward column takes the room */
+}
+.evstarbtn { margin-left: 6px; }   /* the cards after a full-width row fill the gaps before it */
 .evrewards { grid-column: 1 / -1; justify-self: start; width: fit-content; max-width: 100%; box-sizing: border-box; }
 @media (min-width: 1600px) {
   #evplan .evgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .evrewards { grid-column: auto; justify-self: stretch; width: auto; }
-  .evrewscroll { max-height: 480px; }
-  .evrewscroll .evtable { width: 100%; }
+  #evplan .evrewscroll { max-height: 480px; }
+  #evplan .evrewscroll .evtable { width: 100%; }   /* the card is a grid column here: its table fills it */
 }
 .evrewscroll { max-height: 380px; overflow-y: auto; margin-top: 8px; }
 .evrewscroll .evtable { margin-top: 0; width: auto; }   /* columns hug their content on wide screens */
