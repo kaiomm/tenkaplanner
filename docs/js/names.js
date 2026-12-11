@@ -1,4 +1,4 @@
-// TenkaPlanner: Fetching full names and page codes missing from fullnames.js from tkfmdata.com, once.
+// TenkaPlanner: Fetching page codes (and full names the game files don't have) missing from fullnames.js from tkfmdata.com, once.
 // Plain script, loaded in order by index.html; all files share one global scope.
 
 // ---------- Missing full names -> fetch once from tkfmdata.com ----------
@@ -41,7 +41,10 @@ async function fillMissingFullNames(force = false) {
   const sameAsLastTry = (nameCache.lastMissing || []).join() === missing.join();
   if (!force && sameAsLastTry && Date.now() - (nameCache.lastTry || 0) < RETRY_MS) return;
 
-  nameStatus = tx("names.fetching", { n: missing.length }); renderGrid();
+  // names the game files already give are not news: only say something when a full name is actually missing,
+  // otherwise just look up the page codes (for the tkfmdata links) quietly
+  const noName = missing.filter(id => !gameFullName(id, "en"));
+  if (noName.length) { nameStatus = tx("names.fetching", { n: noName.length }); renderGrid(); }
   const found = {};
   try {
     const home = await (await fetch(`${TKFM}/en/`)).text();
@@ -60,9 +63,11 @@ async function fillMissingFullNames(force = false) {
   nameCache.lastTry = Date.now();
   nameCache.lastMissing = still;
   localStorage.setItem(NAMES_STORE, JSON.stringify(nameCache));
-  const n = Object.keys(found).length;
-  nameStatus = n ? tx("names.added", { n }) + (still.length ? ", " + tx("names.notYet", { n: still.length }) : "")
-                 : tx("names.notYet", { n: still.length });
   render();
+  if (!noName.length) return;
+  const n = noName.filter(id => found[id]).length, notYet = still.filter(id => !gameFullName(id, "en")).length;
+  nameStatus = n ? tx("names.added", { n }) + (notYet ? ", " + tx("names.notYet", { n: notYet }) : "")
+                 : tx("names.notYet", { n: notYet });
+  renderGrid();
   setTimeout(() => { nameStatus = ""; renderGrid(); }, 6000);
 }

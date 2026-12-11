@@ -48,7 +48,7 @@ function puPickRender() {
   $("puAdd").onchange = e => {
     // accept the short name or any full name (English, Japanese, Chinese, Korean)
     const q = e.target.value.trim().toLowerCase();
-    const names = c => [nameOf(c), c.name, c.fullname, ...Object.entries(fullRec(c.id) || {}).filter(([k]) => k !== "code").map(([, v]) => v)].filter(Boolean).map(s => s.toLowerCase());
+    const names = c => [nameOf(c), c.name, c.fullname, ...Object.entries(fullRec(c.id) || {}).filter(([k]) => k !== "code").map(([, v]) => v), ...gameNamesAll(c.id)].filter(Boolean).map(s => s.toLowerCase());
     const c = chars.find(c => names(c).includes(q)) || (q.length > 2 && chars.filter(c => names(c).some(s => s.includes(q))).length === 1 ? chars.find(c => names(c).some(s => s.includes(q))) : null);
     if (!c) return;
     state.pulls = { ...(state.pulls || {}), ids: [...ids, c.id] }; save(); puPickRender();

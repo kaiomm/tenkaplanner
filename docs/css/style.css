@@ -255,7 +255,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evhead .muted { flex-basis: 100%; }
 .evsum { margin: 8px 0 12px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--panel2); border-radius: 6px; font-weight: 600; }
 .evsum:empty { display: none; }
-.evgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.evgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(300px, calc((100% - 24px) / 3)), 1fr)); gap: 12px; align-items: start; }   /* up to 3 columns */
 .evcard { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .evcard h3 { margin: 0 0 8px; font-size: 15px; }
 .evfields { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px 10px; align-items: end; }
@@ -281,9 +281,32 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evtable th, .evtable td { white-space: normal; padding: 4px 5px; }
 #evplan .evtable input[type=number] { width: 58px; }
 #evplan .evtable input[type=number].wide { width: 90px; }
+#evplan .evtable input[type=number].pts { width: 74px; }   /* points never pass 6 digits */
+.evmileico { display: inline-flex; gap: 2px; min-width: 28px; }
 .evtable { display: table !important; }   /* no sideways scrolling: these tables are small */
 .evtable .evtot td { font-weight: 700; }
 .evtable label { display: inline-flex; align-items: center; gap: 6px; }
+/* point rewards: a 4th column on wide screens; below that, its own row under the other cards, as wide as its list */
+.evrewards { grid-column: 1 / -1; justify-self: start; width: fit-content; max-width: 100%; box-sizing: border-box; }
+@media (min-width: 1600px) {
+  #evplan .evgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .evrewards { grid-column: auto; justify-self: stretch; width: auto; }
+  .evrewscroll { max-height: 480px; }
+  .evrewscroll .evtable { width: 100%; }
+}
+.evrewscroll { max-height: 380px; overflow-y: auto; margin-top: 8px; }
+.evrewscroll .evtable { margin-top: 0; width: auto; }   /* columns hug their content on wide screens */
+#evplan .evrewscroll thead th { position: sticky; top: 0; left: auto; background: var(--panel); z-index: 2; }
+.evrewards tr.done td { opacity: .5; }
+#evplan .evrewards td { position: static; }   /* not the sticky name column of the wide tables on phones */
+.evrew { display: flex; align-items: center; gap: 6px; }
+.evrewico { width: 28px; height: 28px; border-radius: 4px; flex: none; }
+@media (max-width: 560px) {   /* phones: smaller text and icons so the four columns fit */
+  .evrewards .evtable th, .evrewards .evtable td { padding: 3px 3px; font-size: 12px; }
+  .evrewards .evrewst { font-size: 11px; }
+  .evrewico { width: 22px; height: 22px; }
+  .evrew { gap: 4px; }
+}
 .evx { padding: 0 8px; color: var(--muted); }
 #resplan .evcard p { margin: 0 0 8px; font-size: 12px; }
 #resplan input[type=number] { width: 58px; padding: 3px 6px; font-variant-numeric: tabular-nums; }

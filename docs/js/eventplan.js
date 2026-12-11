@@ -181,8 +181,35 @@ function evCalc(e) {
   const canGet = maps.some(m => m.e > 0 && m.t > 0);
   if (need > 0 && canGet) while (!plan.ok && k < kPts + 2000) { k++; plan = evPlan(free + k * REFILL_E, need, maps); }
   const most = evPlan(free + k * REFILL_E, 0, maps);   // most items in all, ignoring the target type
-  return { inp, inv, rate, cur, est, en, free, maps, miles, goal, kPts, k, plan, most, need, canGet,
+  return { inp, inv, rate, cur, est, en, free, maps, miles, goal, kPts, k, plan, most, need, canGet, refillsFor,
     final: cur + (free + k * REFILL_E) * rate };
+}
+
+// ---------- Point rewards (from the game files, gamedata.js) ----------
+// GAME_EVENTS is keyed by the game's own id; tkfmdata's code links them. Two records can share a code, so take the
+// one with a rewards list. Each reward is [points, kind (1 coins, 2 demonite, 3 character, 4 item), id, count].
+const evRewards = e => typeof GAME_EVENTS === "undefined" ? []
+  : (Object.values(GAME_EVENTS).find(g => g.code === e.code && g.rewards.length) || { rewards: [] }).rewards;
+const gameName = n => n?.[curLang()] || n?.en || "";
+// a reward's icon and its name (with the count), e.g. "Humongo EXP Potion × 10"
+function rewardParts([, kind, id, count]) {
+  if (kind === 3) { const c = byId.get(id); return { src: `${BASE}/images/characters/cs${id}_0_0.webp`, name: c ? nameOf(c) : "#" + id }; }
+  const it = GAME_ITEMS[kind === 1 ? "k1" : kind === 2 ? "k2" : String(id)];
+  return { src: it ? `img/items/${it.pic}.webp` : "", name: `${it ? gameName(it.name) : "#" + id} × ${nf(count)}` };
+}
+function rewardHtml(r) { const { src, name } = rewardParts(r); return `${src ? `<img class="evrewico" src="${src}" alt="">` : ""}${esc(name)}`; }
+// the icons of the rewards given at exactly these points (for the target boxes), named in their tooltip
+const rewardIconsAt = (e, p) => evRewards(e).filter(r => r[0] === p).map(r => { const { src, name } = rewardParts(r);
+  return src ? `<img class="evrewico" src="${src}" alt="${esc(name)}" title="${esc(name)}">` : ""; }).join("");
+// Every reward is listed; reached ones move to the end (see evResults).
+function rewardsCard(e) {
+  const list = evRewards(e);
+  if (!list.length) return `<section class="evcard evrewards"><h3>${tx("ev.h.rewards")}</h3><p class="muted">${tx("ev.rew.none")}</p></section>`;
+  return `<section class="evcard evrewards"><h3>${tx("ev.h.rewards")}</h3>
+    <div class="evrewscroll"><table class="putable evtable"><thead><tr><th>${tx("ev.th.points")}</th><th class="l">${tx("ev.th.reward")}</th><th class="l">${tx("ev.th.status")}</th><th></th></tr></thead>
+      <tbody>${list.map(r => `<tr data-rewp="${r[0]}"><td>${nf(r[0])}</td><td class="l"><span class="evrew">${rewardHtml(r)}</span></td><td class="l evrewst"></td>
+        <td><button class="evx" data-evaddmile="${r[0]}" title="${esc(tx("ev.rew.add"))}" aria-label="${esc(tx("ev.rew.add"))}">+</button></td></tr>`).join("")}</tbody></table></div>
+  </section>`;
 }
 
 // ---------- Page ----------
@@ -212,7 +239,7 @@ function evRender() {
     return `<button role="tab" class="evbanner${on ? " on" : ""}" data-evsel="${esc(x.code)}" aria-selected="${on}" title="${name}">${img}</button>`;
   }).join("")}</div>`;
   const info = [tx("ev.kind." + evKind(e)), tx("ev.ends", { when: evWhen(e.end) }), hard ? tx(hard.start > Date.now() ? "ev.hardFrom" : "ev.hardOn", { when: evWhen(hard.start) }) : ""].filter(Boolean).join(" · ");
-  const milesRows = inp.miles.map((p, i) => `<tr><td class="l"><label><input type="radio" name="evGoal" data-evgoal="${i}"${i === inp.goal ? " checked" : ""}> ${num("mile", p, `data-i="${i}" class="wide"`)}</label></td><td class="l" id="evMs${i}"></td><td><button class="evx" data-evdelmile="${i}" title="${esc(tx("ev.remove"))}" aria-label="${esc(tx("ev.remove"))}">×</button></td></tr>`).join("");
+  const milesRows = inp.miles.map((p, i) => `<tr><td class="l"><label><input type="radio" name="evGoal" data-evgoal="${i}"${i === inp.goal ? " checked" : ""}> ${num("mile", p, `data-i="${i}" class="pts" max="999999"`)}<span class="evmileico" id="evMi${i}"></span></label></td><td class="l" id="evMs${i}"></td><td><button class="evx" data-evdelmile="${i}" title="${esc(tx("ev.remove"))}" aria-label="${esc(tx("ev.remove"))}">×</button></td></tr>`).join("");
   const mapRows = inp.maps.map((m, i) => `<tr><td class="l">${num("map.e", m.e, `data-i="${i}"`)}</td><td>${num("map.t", m.t, `data-i="${i}"`)}</td><td>${num("map.o", m.o, `data-i="${i}"`)}</td><td class="l" id="evRun${i}"></td><td><button class="evx" data-evdelmap="${i}" title="${esc(tx("ev.remove"))}" aria-label="${esc(tx("ev.remove"))}">×</button></td></tr>`).join("");
   box.innerHTML = `${top}
   ${banners}
@@ -253,6 +280,7 @@ function evRender() {
       <div class="row evadd"><button id="evAddMap">${tx("ev.map.add")}</button></div>
       <div id="evPlanOut"></div>
     </section>
+    ${rewardsCard(e)}
   </div>
   <p class="muted evnote">${tx("ev.note")}</p>`;
   evResults();
@@ -269,12 +297,26 @@ function evResults() {
   if (document.activeElement !== $("evCur")) $("evCur").value = r.est;
   $("evEst").textContent = typed ? tx("ev.estFrom", { p: nf(+r.inp.cur || 0), when: evWhen(r.inp.curT) }) : tx("ev.est");
   r.miles.forEach((m, i) => {
+    const ico = $("evMi" + i); if (ico) ico.innerHTML = rewardIconsAt(e, m.p);
     const el = $("evMs" + i); if (!el) return;
     el.innerHTML = m.reached ? `<span class="gain">${tx("ev.ms.reached")}</span>`
       : !m.refills ? `<span class="gain">${tx("ev.ms.free")}</span>`
       : tx("ev.ms.refills", { n: nf(m.refills), d: nf(m.refills * REFILL_D) });
   });
   $("evFinal").textContent = tx("ev.final", { p: nf(r.cur + r.free * r.rate), rate: r.rate });
+  // reward status, worked out like the targets above; reached rewards go to the end of the list, in points order
+  const body = document.querySelector("#evOut .evrewards tbody");
+  if (body) {
+    const rows = [...body.children];
+    rows.forEach(tr => {
+      const p = +tr.dataset.rewp, n = r.refillsFor(p), done = r.cur >= p;
+      tr.classList.toggle("done", done);
+      tr.querySelector(".evrewst").innerHTML = done ? `<span class="gain">${tx("ev.ms.reached")}</span>`
+        : !n ? `<span class="gain">${tx("ev.ms.free")}</span>` : tx("ev.ms.refills", { n: nf(n), d: nf(n * REFILL_D) });
+    });
+    const sorted = rows.slice().sort((a, b) => a.classList.contains("done") - b.classList.contains("done") || a.dataset.rewp - b.dataset.rewp);
+    if (sorted.some((tr, i) => tr !== rows[i])) body.append(...sorted);
+  }
   r.maps.forEach((m, i) => { const el = $("evRun" + i); if (el) el.textContent = plan.runs[i] ? "× " + nf(plan.runs[i]) : ""; });
   const out = [];
   if (r.maps.some(m => m.e > 0)) {
@@ -320,6 +362,10 @@ document.addEventListener("click", e => {
     const p = +$("evNewMile").value; if (!(p > 0)) return $("evNewMile").focus();
     const miles = [...inp.miles, p].sort((a, b) => a - b), goalP = inp.miles[inp.goal];
     evSave(null, { miles, goal: goalP === undefined ? miles.indexOf(p) : miles.indexOf(goalP) }); return evRender();
+  }
+  if (b.dataset.evaddmile !== undefined) {   // a reward's points become a target (and the goal)
+    const p = +b.dataset.evaddmile, miles = inp.miles.includes(p) ? inp.miles : [...inp.miles, p].sort((a, b) => a - b);
+    evSave(null, { miles, goal: miles.indexOf(p) }); return evRender();
   }
   if (b.dataset.evdelmile !== undefined) {
     const i = +b.dataset.evdelmile, miles = inp.miles.filter((_, k) => k !== i);

@@ -57,7 +57,7 @@ function passes(c) {
   if (filter.q) {
     const q = filter.q.toLowerCase();
     const tr = typeof translate !== "undefined" ? translate[c.name] : null;
-    const hay = [c.name, c.fullname, tr && tr.en, tr && tr.jp, tr && tr.sc, tr && tr.tc, ...Object.entries(fullRec(c.id) || {}).filter(([k]) => k !== "code").map(([, v]) => v)].filter(Boolean).join(" ").toLowerCase();
+    const hay = [c.name, c.fullname, tr && tr.en, tr && tr.jp, tr && tr.sc, tr && tr.tc, ...Object.entries(fullRec(c.id) || {}).filter(([k]) => k !== "code").map(([, v]) => v), ...gameNamesAll(c.id)].filter(Boolean).join(" ").toLowerCase();
     if (!hay.includes(q)) return false;
   }
   return true;

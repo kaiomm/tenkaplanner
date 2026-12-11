@@ -94,11 +94,19 @@ nameCache.names = nameCache.names || {};
 const fullRec = id => FULLNAMES[id] || nameCache.names[id];
 // tkfmdata unit page for a character, in the site language (tkfmdata calls Korean "kr"), or "" when unknown
 const tkfmUrl = id => { const code = (fullRec(id) || {}).code; return code ? `https://tkfmdata.com/${curLang() === "ko" ? "kr" : curLang()}/unit/?code=${encodeURIComponent(code)}` : ""; };
+// Full names come from the game files first (gamenames.js), then tkfmdata (fullnames.js and the runtime cache), then
+// TenkaAssist. Short names stay TenkaAssist's: the game's short name drops the variant ("Ba'al" for every Ba'al), while
+// TenkaAssist's tells them apart (F.Baal, X.Baal).
+const gameNamesOf = id => (typeof GAME_NAMES !== "undefined" && GAME_NAMES.char[id]) || null;
+const gameFullName = (id, lang) => { const g = gameNamesOf(id); return (g && g[lang] && g[lang][0]) || ""; };
 const fullNameOf = c => {
+  const g = gameFullName(c.id, state.lang); if (g) return g;
   if (state.lang === "ko") return c.fullname || c.name;
   const f = fullRec(c.id);
   return (f && (f[state.lang] || f.en)) || nameOf(c);
 };
+// every name the game gives a character, in all languages, for searching
+const gameNamesAll = id => Object.values(gameNamesOf(id) || {}).flat().filter(Boolean);
 const bondOf = id => state.bonds[id] || 1;
 const inSet = (i, id) => state.sets[i].ids.includes(id);
 // One ordering for the grid, copied codes and the team-search link. Element sort matches TenkaAssist: element, role, id.
