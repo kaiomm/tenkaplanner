@@ -70,7 +70,10 @@ function evSave(patch, evPatch) {
   state.evplan = o; save();
 }
 const evActive = () => (evCache?.list || []).filter(e => e.type === "point" && e.start <= Date.now() && Date.now() < e.end).sort((a, b) => a.start - b.start);
-const evSel = () => { const a = evActive(); return a.find(e => e.code === evOpt().sel) || a[0] || null; };
+// point events not started yet: shown greyed out after the running ones, and open to look at their rewards and shop
+const evUpcoming = () => (evCache?.list || []).filter(e => e.type === "point" && e.start > Date.now()).sort((a, b) => a.start - b.start);
+const evSoon = e => e.start > Date.now();
+const evSel = () => { const a = evActive(), u = evUpcoming(); return [...a, ...u].find(e => e.code === evOpt().sel) || a[0] || u[0] || null; };
 const evHard = e => e.hard ? (evCache?.list || []).find(c => c.code === e.hard) || null : null;
 
 // ---------- Calculations ----------
@@ -203,14 +206,15 @@ function rewardHtml(r) { const parts = rewardParts(r); return rewardIco(parts) +
 // the icons of the rewards given at exactly these points (for the target boxes), named in their tooltip
 const rewardIconsAt = (e, p) => evRewards(e).filter(r => r[0] === p).map(r => rewardIco(rewardParts(r), true)).join("");
 // Every reward is listed; reached ones move to the end (see evResults). Comebacks have a shop instead, so no card.
-function rewardsCard(e) {
+// An event not started yet lists its rewards without the status and target columns.
+function rewardsCard(e, soon = false) {
   const list = evRewards(e);
   if (!list.length && e.shop?.length) return "";
-  if (!list.length) return `<section class="evcard evrewards"><h3>${tx("ev.h.rewards")}</h3><p class="muted">${tx("ev.rew.none")}</p></section>`;
-  return `<section class="evcard evrewards evpoints"><h3>${tx("ev.h.rewards")}</h3>
-    <div class="evrewscroll"><table class="putable evtable"><thead><tr><th>${tx("ev.th.points")}</th><th class="l">${tx("ev.th.reward")}</th><th class="l">${tx("ev.th.status")}</th><th></th></tr></thead>
-      <tbody>${list.map(r => `<tr data-rewp="${r[0]}"><td>${nf(r[0])}</td><td class="l"><span class="evrew">${rewardHtml(r)}</span></td><td class="l evrewst"></td>
-        <td><button class="evx" data-evaddmile="${r[0]}" title="${esc(tx("ev.rew.add"))}" aria-label="${esc(tx("ev.rew.add"))}">+</button></td></tr>`).join("")}</tbody></table></div>
+  if (!list.length) return `<section class="evcard evrewards" data-pane="rewards"><h3>${tx("ev.h.rewards")}</h3><p class="muted">${tx("ev.rew.none")}</p></section>`;
+  return `<section class="evcard evrewards evpoints" data-pane="rewards"><h3>${tx("ev.h.rewards")}</h3>
+    <div class="evrewscroll"><table class="putable evtable"><thead><tr><th>${tx("ev.th.points")}</th><th class="l">${tx("ev.th.reward")}</th>${soon ? "" : `<th class="l">${tx("ev.th.status")}</th><th></th>`}</tr></thead>
+      <tbody>${list.map(r => `<tr data-rewp="${r[0]}"><td>${nf(r[0])}</td><td class="l"><span class="evrew">${rewardHtml(r)}</span></td>${soon ? "" : `<td class="l evrewst"></td>
+        <td><button class="evx" data-evaddmile="${r[0]}" title="${esc(tx("ev.rew.add"))}" aria-label="${esc(tx("ev.rew.add"))}">+</button></td>`}</tr>`).join("")}</tbody></table></div>
   </section>`;
 }
 
@@ -228,7 +232,7 @@ function shopCard(e) {
   const curName = id => rewardParts([0, 4, id, 0]).name.replace(/ × \S+$/, "");
   const on = tabs.find(t => t.key === evShopTab[e.code]) || tabs[0];
   const total = on.currency ? on.items.reduce((s, [, , , price, stock]) => s + price * stock, 0) : 0;
-  return `<section class="evcard evrewards evshop"><h3>${tx("ev.h.shop")}</h3>
+  return `<section class="evcard evrewards evshop" data-pane="shop"><h3>${tx("ev.h.shop")}</h3>
     <div class="evshoptabs" role="tablist">${tabs.map(t => `<button role="tab" class="evshoptab${t === on ? " on" : ""}" data-evshop="${t.key}" aria-selected="${t === on}"
       title="${esc(t.currency ? curName(t.currency) : tx("ev.shop.inf"))}">${t.currency ? cur(t.currency) + `<span>${esc(curName(t.currency))}</span>` : `<b>∞</b><span>${tx("ev.shop.inf")}</span>`}</button>`).join("")}</div>
     <div class="evrewscroll"><table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.item")}</th><th>${tx("ev.th.price")}</th>${on.currency ? `<th>${tx("ev.th.stock")}</th>` : ""}</tr></thead>
@@ -246,11 +250,23 @@ const num = (key, val, attrs = "") => `<input type="number" min="0" inputmode="n
 const iconAfter = (input, icon) => `<span class="evin">${input}<img class="evico" src="img/${icon}.webp" alt=""></span>`;
 const field = (label, input, title = "", icon = "") => `<label class="evf"${title ? ` title="${esc(title)}"` : ""}><span>${icon ? `<img class="evico" src="img/${icon}.webp" alt="">` : ""}${label}</span>${input}</label>`;
 
+// Phones show one card at a time, picked from a row of tabs above them (one per card the page has);
+// wider screens show every card and hide the tabs (see .evsubtabs in style.css).
+let evPane = "energy";
+const EV_PANES = ["energy", "points", "rewards", "items", "shop"];
+function evPanes(cards) {
+  const have = EV_PANES.filter(k => cards.includes(`data-pane="${k}"`));
+  const on = have.includes(evPane) ? evPane : have[0];
+  return `<nav class="evsubtabs" role="tablist">${have.map(k => `<button role="tab" data-evpane="${k}" class="${k === on ? "on" : ""}" aria-selected="${k === on}">${tx("ev.tab." + k)}</button>`).join("")}</nav>
+  <div class="evgrid" data-show="${on}">${cards}</div>`;
+}
+
 function evRender() {
   const box = $("evOut"); if (!box || state.view !== "ev") return;
   const st = evLoading ? tx("ev.loading") : evErr ? tx("ev.loadFail") : evCache ? tx("ev.updated", { when: evWhen(evCache.t) }) : "";
   const top = `<div class="row"><span class="muted" id="evStatus">${esc(st)}</span></div>`;
   const e = evSel();
+  if (!e && !evCache) { box.innerHTML = top; return; }
   if (!e) {
     const next = (evCache?.list || []).filter(x => x.type === "point" && x.start > Date.now()).sort((a, b) => a.start - b.start)[0];
     box.innerHTML = top + (evCache ? `<p class="muted">${tx("ev.none")}${next ? " " + tx("ev.next", { name: esc(evName(next)), when: evWhen(next.start) }) : ""}</p>` : "");
@@ -259,26 +275,33 @@ function evRender() {
   evTick();
   const o = evOpt(), inv = o.inv, inp = evInputs(e), act = evActive(), hard = evHard(e);
   const lang = curLang() === "ko" ? "kr" : curLang();
-  // one banner per running point event (usually up to 3); the banner opens that event's plan
-  const banners = `<div class="evbanners" role="tablist">${act.map(x => {
-    const on = x.code === e.code, name = esc(evName(x));
+  // one banner per running point event (usually up to 3), then the coming ones greyed out; a banner opens that event
+  const banners = `<div class="evbanners" role="tablist">${[...act, ...evUpcoming()].map(x => {
+    const on = x.code === e.code, name = esc(evName(x)), soon = evSoon(x);
     // the game's banner in the page's language, then in English; until the dump has banners, tkfmdata's
     const img = x.banner
       ? `<img src="img/banners/${esc(x.banner)}_${curLang()}.webp" alt="${name}" onerror="if(this.dataset.en)this.replaceWith(this.alt);else{this.dataset.en=1;this.src='img/banners/${esc(x.banner)}_en.webp'}">`
       : `<img src="https://cdn.tkfmdata.com/event/banner/ln3${esc(x.code)}_${lang}.png" alt="${name}" onerror="this.replaceWith(this.alt)">`;
-    return `<button role="tab" class="evbanner${on ? " on" : ""}" data-evsel="${esc(x.code)}" aria-selected="${on}" title="${name}">${img}</button>`;
+    const tip = soon ? `${name} · ${esc(tx("ev.starts", { when: evWhen(x.start) }))}` : name;
+    return `<button role="tab" class="evbanner${on ? " on" : ""}${soon ? " soon" : ""}" data-evsel="${esc(x.code)}" aria-selected="${on}" title="${tip}">${img}</button>`;
   }).join("")}</div>`;
-  const info = [tx("ev.kind." + evKind(e)), tx("ev.ends", { when: evWhen(e.end) }), hard ? tx(hard.start > Date.now() ? "ev.hardFrom" : "ev.hardOn", { when: evWhen(hard.start) }) : ""].filter(Boolean).join(" · ");
+  const info = [tx("ev.kind." + evKind(e)), evSoon(e) ? tx("ev.starts", { when: evWhen(e.start) }) : "", tx("ev.ends", { when: evWhen(e.end) }), hard ? tx(hard.start > Date.now() ? "ev.hardFrom" : "ev.hardOn", { when: evWhen(hard.start) }) : ""].filter(Boolean).join(" · ");
   const milesRows = inp.miles.map((p, i) => `<tr><td class="l"><label><input type="radio" name="evGoal" data-evgoal="${i}"${i === inp.goal ? " checked" : ""}> ${num("mile", p, `data-i="${i}" class="pts" max="999999"`)}<span class="evmileico" id="evMi${i}"></span></label></td><td class="l" id="evMs${i}"></td><td><button class="evx" data-evdelmile="${i}" title="${esc(tx("ev.remove"))}" aria-label="${esc(tx("ev.remove"))}">×</button></td></tr>`).join("");
   const mapRows = inp.maps.map((m, i) => `<tr><td class="l">${num("map.e", m.e, `data-i="${i}"`)}</td><td>${num("map.t", m.t, `data-i="${i}"`)}</td><td>${num("map.o", m.o, `data-i="${i}"`)}</td><td class="l" id="evRun${i}"></td><td><button class="evx" data-evdelmap="${i}" title="${esc(tx("ev.remove"))}" aria-label="${esc(tx("ev.remove"))}">×</button></td></tr>`).join("");
+  const head = `<div class="evhead"><strong>${esc(evName(e))}</strong>
+    <a href="https://tkfmdata.com/${lang}/event/?code=${encodeURIComponent(e.code)}" target="_blank" rel="noopener">TKFM Data Room ↗</a>
+    <div class="muted">${esc(info)}</div></div>`;
+  // not started yet: nothing to plan, only what the event will give
+  if (evSoon(e)) {
+    box.innerHTML = `${top}${banners}${head}<p class="muted evnote">${tx("ev.soon")}</p>${evPanes(rewardsCard(e, true) + shopCard(e))}`;
+    return;
+  }
   box.innerHTML = `${top}
   ${banners}
-  <div class="evhead"><strong>${esc(evName(e))}</strong>
-    <a href="https://tkfmdata.com/${lang}/event/?code=${encodeURIComponent(e.code)}" target="_blank" rel="noopener">TKFM Data Room ↗</a>
-    <div class="muted">${esc(info)}</div></div>
+  ${head}
   <div class="evsum" id="evSum"></div>
-  <div class="evgrid">
-    <section class="evcard"><h3>${tx("ev.h.energy")}</h3>
+  ${evPanes(`
+    <section class="evcard" data-pane="energy"><h3>${tx("ev.h.energy")}</h3>
       <div class="evfields">
         ${field(tx("ev.in.pack"), `<input type="date" data-ev="inv.packEnd" value="${esc(inv.packEnd)}">`, tx("ev.in.pack.title"))}
         ${field(tx("ev.in.spend"), num("inv.spend", inv.spend), tx("ev.in.spend.title"))}
@@ -296,7 +319,7 @@ function evRender() {
       </div>
       <table class="putable evtable" id="evEnergy"></table>
     </section>
-    <section class="evcard"><h3>${tx("ev.h.points")}</h3>
+    <section class="evcard" data-pane="points"><h3>${tx("ev.h.points")}</h3>
       <div class="evfields">${field(tx("ev.in.cur"), num("cur", evEstimate(e, inp), 'class="wide" id="evCur"'), tx("ev.in.cur.title"))}</div>
       <p class="muted evnote" id="evEst"></p>
       <table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.mile")}</th><th class="l">${tx("ev.th.status")}</th><th></th></tr></thead>
@@ -305,15 +328,14 @@ function evRender() {
       <p class="muted evnote" id="evFinal"></p>
     </section>
     ${rewardsCard(e)}
-    <section class="evcard"><h3>${tx("ev.h.items")}</h3>
+    <section class="evcard" data-pane="items"><h3>${tx("ev.h.items")}</h3>
       <div class="evfields">${field(tx("ev.in.need"), num("need", inp.need, 'class="wide"'), tx("ev.in.need.title"))}</div>
       <table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.energy")}</th><th>${tx("ev.th.target")}</th><th>${tx("ev.th.other")}</th><th class="l">${tx("ev.th.runs")}</th><th></th></tr></thead>
         <tbody>${mapRows}</tbody></table>
       <div class="row evadd"><button id="evAddMap">${tx("ev.map.add")}</button></div>
       <div id="evPlanOut"></div>
     </section>
-    ${shopCard(e)}
-  </div>
+    ${shopCard(e)}`)}
   <p class="muted evnote">${tx("ev.note")}</p>`;
   evResults();
 }
@@ -394,6 +416,13 @@ document.addEventListener("change", e => {
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || !b.closest("#evOut")) return;
   const ev = evSel();
+  if (b.dataset.evpane) {   // a section tab (phones): show that card only
+    evPane = b.dataset.evpane;
+    const grid = document.querySelector("#evOut .evgrid"); grid.dataset.show = evPane;
+    for (const t of b.parentNode.children) { t.classList.toggle("on", t === b); t.setAttribute("aria-selected", t === b); }
+    if (b.parentNode.getBoundingClientRect().top < 0) b.parentNode.scrollIntoView({ block: "start" });
+    return;
+  }
   if (b.dataset.evsel) { evSave({ sel: b.dataset.evsel }); return evRender(); }
   if (!ev) return;
   const inp = evInputs(ev);

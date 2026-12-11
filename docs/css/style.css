@@ -247,6 +247,19 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
   background: var(--panel2); cursor: pointer; opacity: .55; transition: opacity .15s, border-color .15s; min-height: 48px; }
 .evbanner:hover { opacity: .85; }
 .evbanner.on { opacity: 1; border-color: var(--accent); }
+/* section tabs: phones only, one card at a time, the tabs staying at the top while scrolling */
+.evsubtabs { display: none; }
+@media (max-width: 700px) {
+  .evsubtabs { display: flex; gap: 4px; position: sticky; top: 0; z-index: 5; margin: 10px -4px 0; padding: 6px 4px; background: var(--bg); overflow-x: auto; }
+  .evsubtabs button { flex: 1 1 auto; padding: 6px 5px; font-size: 12px; white-space: nowrap; }
+  .evsubtabs button.on { border-color: var(--accent); color: var(--accent); }
+  #evplan .evgrid[data-show] > section { display: none; }
+  #evplan .evgrid[data-show="energy"] > [data-pane="energy"], #evplan .evgrid[data-show="points"] > [data-pane="points"],
+  #evplan .evgrid[data-show="rewards"] > [data-pane="rewards"], #evplan .evgrid[data-show="items"] > [data-pane="items"],
+  #evplan .evgrid[data-show="shop"] > [data-pane="shop"] { display: block; }
+}
+.evbanner.soon img { filter: grayscale(1) brightness(.7); }   /* not started yet */
+.evbanner.soon.on img, .evbanner.soon:hover img { filter: grayscale(.6) brightness(.85); }
 .evbanner img { display: block; width: 100%; height: auto; }
 #evplan input[type=number], #evplan input[type=date] { width: 72px; padding: 3px 6px; font-variant-numeric: tabular-nums; }
 #evplan input[type=number].wide { width: 100px; }
