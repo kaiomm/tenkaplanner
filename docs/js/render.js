@@ -135,27 +135,18 @@ function cardCtl(c) {
         <div class="marks" style="--n:${n}">${marks}</div>`;
 }
 
-// Regular cards use Data Room's borderless portraits (167x512, cropped to the face by CSS), served from its GitHub
-// repository through jsDelivr; condensed cards, and characters it has no portrait for, use TenkaAssist's 74px icon.
-// Both images are lazy, and the hidden one (display: none) is never downloaded. The characters found missing are
-// remembered (for a week), so their portrait isn't asked for again on every visit.
-const NOHI_STORE = "tkfm-nohi-v1";
-let noHi;
-try { noHi = JSON.parse(localStorage.getItem(NOHI_STORE)); } catch { noHi = null; }
-if (!noHi || !Array.isArray(noHi.ids) || Date.now() - noHi.t > 7 * 864e5) noHi = { t: Date.now(), ids: [] };
-const hiPortrait = id => `https://cdn.jsdelivr.net/gh/hinorpio/TKFM-Data-Room@main/assets/character/selection_original/cs${id}_0_0.png`;
-function hiFail(img) {
-  const id = +img.closest(".card").dataset.card;
-  img.parentNode.classList.add("nohi"); img.remove();
-  if (!noHi.ids.includes(id)) { noHi.ids.push(id); localStorage.setItem(NOHI_STORE, JSON.stringify(noHi)); }
-}
+// Regular cards use the borderless 167x512 portraits from the game files, kept in img/portraits (cropped to the face
+// by CSS); condensed cards, and characters with no portrait there yet, use TenkaAssist's 74px icon. Both images are
+// lazy, and the hidden one (display: none) is never downloaded.
+const hiPortrait = id => `img/portraits/cs${id}.webp`;
+
 function cardHtml(c) {
     const n = state.sets.length;
     const member = state.sets.some((_, i) => inSet(i, c.id));
     return `
       <div class="card ${member ? "" : "none"}" data-card="${c.id}">
-        <div class="pic e${c.element}${noHi.ids.includes(c.id) ? " nohi" : ""}">
-          ${noHi.ids.includes(c.id) ? "" : `<img class="p hi" loading="lazy" src="${hiPortrait(c.id)}" alt="" onerror="hiFail(this)">`}
+        <div class="pic e${c.element}">
+          <img class="p hi" loading="lazy" src="${hiPortrait(c.id)}" alt="" onerror="this.parentNode.classList.add('nohi');this.remove()">
           <img class="p lo" loading="lazy" src="${BASE}/images/characters/cs${c.id}_0_0.webp" alt="" onerror="this.onerror=null;this.src='${BASE}/images/default.jpg'">
           ${c.role >= 0 ? `<img class="ro" src="${roIcon(c.role)}">` : ""}
           ${c.element >= 0 ? `<img class="el" src="${elIcon(c.element)}">` : ""}
