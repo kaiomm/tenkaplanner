@@ -6,7 +6,7 @@
 // The totals count everything as tier 3 (3 to 4 stars) and tier 4 (4 to 5 stars).
 const EVO_TIERS = 4;
 // Data Room's item icons: IP310<element 0-4><tier 1-4>, fire first
-const evoIcon = (i, k) => `https://cdn.tkfmdata.com/item/IP310${i}${k + 1}.png`;
+const evoIcon = (i, k) => `img/IP310${i}${k + 1}.webp`;   // evolution materials, from the game files
 const evo3 = t => t[2] + (t[0] / 4 + t[1]) / 3;
 const evo4 = t => t[3] + evo3(t) / 5;
 
@@ -75,7 +75,7 @@ function resResults() {
   $("resDisc").innerHTML = `<thead><tr><th></th>${[1, 2, 3].map(n => `<th>${tx("res.room", { n })}</th>`).join("")}<th>${tx("res.all")}</th></tr></thead><tbody>`
     + Object.entries(DISC_COST).map(([r, c]) => {
       const all = c.reduce((a, b) => a + b, 0);
-      return `<tr><th class="l"><img src="${ICON}/rarity_${r.toLowerCase()}.png" alt="${r}" title="${r}" class="resrar"></th>${c.map(x => `<td>${resBar(exp / x, r)}</td>`).join("")}<td class="restot">${resBar(exp / all, r)}</td></tr>`;
+      return `<tr><th class="l"><img src="${rarIcon(r)}" alt="${r}" title="${r}" class="resrar"></th>${c.map(x => `<td>${resBar(exp / x, r)}</td>`).join("")}<td class="restot">${resBar(exp / all, r)}</td></tr>`;
     }).join("") + "</tbody>";
 }
 

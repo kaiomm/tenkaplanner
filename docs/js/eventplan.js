@@ -190,8 +190,8 @@ const nf = n => Math.round(n).toLocaleString(curLang() === "jp" ? "ja" : curLang
 const evWhen = ms => new Date(ms).toLocaleString(document.documentElement.lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const num = (key, val, attrs = "") => `<input type="number" min="0" inputmode="numeric" data-ev="${key}" value="${esc(String(val ?? ""))}" ${attrs}>`;
 // an icon after the box, for the fields whose label is the icon's name
-const iconAfter = (input, icon) => `<span class="evin">${input}<img class="evico" src="img/${icon}.png" alt=""></span>`;
-const field = (label, input, title = "", icon = "") => `<label class="evf"${title ? ` title="${esc(title)}"` : ""}><span>${icon ? `<img class="evico" src="img/${icon}.png" alt="">` : ""}${label}</span>${input}</label>`;
+const iconAfter = (input, icon) => `<span class="evin">${input}<img class="evico" src="img/${icon}.webp" alt=""></span>`;
+const field = (label, input, title = "", icon = "") => `<label class="evf"${title ? ` title="${esc(title)}"` : ""}><span>${icon ? `<img class="evico" src="img/${icon}.webp" alt="">` : ""}${label}</span>${input}</label>`;
 
 function evRender() {
   const box = $("evOut"); if (!box || state.view !== "ev") return;
@@ -229,11 +229,11 @@ function evRender() {
         ${field(tx("ev.in.demonite"), iconAfter(num("inv.demonite", inv.demonite, 'step="250" class="wide"'), "demonite"))}
         <div class="evpotrow">
         <fieldset class="evpots"><legend>${tx("ev.h.storage")}</legend>
-          <label class="evpot" title="${esc(tx("ev.in.small"))}">${num("inv.small", inv.small)}<img src="img/potion_small.png" alt="${esc(tx("ev.in.small"))}"></label>
-          <label class="evpot" title="${esc(tx("ev.in.medium"))}">${num("inv.medium", inv.medium)}<img src="img/potion_medium.png" alt="${esc(tx("ev.in.medium"))}"></label>
-          <label class="evpot" title="${esc(tx("ev.in.large"))}">${num("inv.large", inv.large)}<img src="img/potion_large.png" alt="${esc(tx("ev.in.large"))}"></label>
+          <label class="evpot" title="${esc(tx("ev.in.small"))}">${num("inv.small", inv.small)}<img src="img/potion_small.webp" alt="${esc(tx("ev.in.small"))}"></label>
+          <label class="evpot" title="${esc(tx("ev.in.medium"))}">${num("inv.medium", inv.medium)}<img src="img/potion_medium.webp" alt="${esc(tx("ev.in.medium"))}"></label>
+          <label class="evpot" title="${esc(tx("ev.in.large"))}">${num("inv.large", inv.large)}<img src="img/potion_large.webp" alt="${esc(tx("ev.in.large"))}"></label>
         </fieldset>
-        <label class="evpot evevent" title="${esc(tx("ev.in.potions.title"))}"><span>${tx("ev.in.potions")}</span>${num("potions", inp.potions)}<img src="img/potion_large.png" alt=""></label>
+        <label class="evpot evevent" title="${esc(tx("ev.in.potions.title"))}"><span>${tx("ev.in.potions")}</span>${num("potions", inp.potions)}<img src="img/potion_large.webp" alt=""></label>
         </div>
       </div>
       <table class="putable evtable" id="evEnergy"></table>
@@ -262,7 +262,7 @@ function evRender() {
 function evResults() {
   const e = evSel(); if (!e || !$("evSum")) return;
   const r = evCalc(e), { plan, most, need } = r;
-  $("evEnergy").innerHTML = r.en.rows.filter(([, v]) => v).map(([k, v, pot]) => `<tr><td class="l">${tx(k)}</td><td class="evrw">${pot ? `<img class="evico" src="img/potion_${pot}.png" alt="">× ${nf(v / POT[pot])}` : ""}</td><td>${v < 0 ? "−" + nf(-v) : nf(v)}</td></tr>`).join("")
+  $("evEnergy").innerHTML = r.en.rows.filter(([, v]) => v).map(([k, v, pot]) => `<tr><td class="l">${tx(k)}</td><td class="evrw">${pot ? `<img class="evico" src="img/potion_${pot}.webp" alt="">× ${nf(v / POT[pot])}` : ""}</td><td>${v < 0 ? "−" + nf(-v) : nf(v)}</td></tr>`).join("")
     + `<tr class="evtot"><td class="l">${tx("ev.src.total", { time: evLeft(r.en.ms) })}</td><td></td><td>${nf(r.free)}</td></tr>`;
   const typed = r.inp.cur !== "" && r.inp.cur != null && r.inp.curT;
   // still the estimate: keep the box up to date, unless the player is typing in it

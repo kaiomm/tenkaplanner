@@ -125,15 +125,21 @@ main { padding: 12px 14px 40px; }
 .dots i { height: 4px; border-radius: 2px; background: var(--g); }
 .dots i.off { background: var(--line); opacity: .5; }
 .carddlg { width: min(280px, 86vw); padding: 0; border: 0; background: transparent; overflow: visible; }
-/* expanded card in the popup: full-body portrait over an element-tinted backdrop, rarity, full name, controls */
+/* expanded card in the popup: the game's roster card (element background, portrait, rarity frame, element and role icons), rarity, full name, controls.
+   Layers are placed as in the game's card, which is 248x806: background 238x700, portrait 220x698, both centred; icons 100x100, 330 above and 338 below the centre. */
 .card.big { padding: 8px; gap: 8px; }
-.bigpic { --ec: var(--line); position: relative; height: min(56vh, 460px); border-radius: 6px; overflow: hidden; border: 3px solid var(--ec);
-  background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--ec) 45%, transparent), transparent 70%), #0d0e12; }
-.bigpic.e0 { --ec: #ff5a4f; } .bigpic.e1 { --ec: #3d9bff; } .bigpic.e2 { --ec: #44c767; } .bigpic.e3 { --ec: #ffd23f; } .bigpic.e4 { --ec: #a45cff; }
-.bigpic img:not(.rar) { display: block; height: 100%; width: 100%; object-fit: contain; }
-.bigpic img.sq { object-fit: cover; }
+.bigpic { position: relative; height: min(56vh, 460px); aspect-ratio: 248 / 806; margin: 0 auto; }
 .bigpic .tkfm { display: block; height: 100%; }
-.bigpic .rar { position: absolute; left: 2px; top: 0; width: 52px; height: 52px; filter: drop-shadow(0 0 3px #000); }
+.bigpic .bg, .bigpic .ch, .bigpic .fr, .bigpic .ic { position: absolute; display: block; }
+.bigpic .bg { left: 2.016%; top: 6.576%; width: 95.968%; height: 86.849%; }
+.bigpic .ch { left: 5.645%; top: 6.700%; width: 88.710%; height: 86.600%; }
+.bigpic .ch.sq { object-fit: cover; }
+.bigpic .fr { left: 0; top: 0; width: 100%; height: 100%; }
+.bigpic .ic { left: 29.839%; width: 40.323%; height: 12.407%; }
+.bigpic .ic.el { top: 2.854%; }
+.bigpic .ic.ro { top: 85.732%; }
+.card.big { position: relative; }
+.card.big .rar { position: absolute; left: 6px; top: 4px; width: 52px; height: 52px; filter: drop-shadow(0 0 3px #000); }   /* rarity badge in the popup corner, beside the card art */
 .bignm { font-size: 15px; font-weight: 700; text-align: center; line-height: 1.25; }
 #bigCtl { display: flex; flex-direction: column; gap: 10px; }   /* space between the bond row and the set tags */
 #bigCtl .bond { justify-content: center; gap: 14px; }   /* − and + sit next to the bond level, not at the edges */

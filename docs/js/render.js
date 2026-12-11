@@ -157,18 +157,28 @@ function cardHtml(c) {
       </div>`;
 }
 
-// Tapping a condensed card, or the portrait of a regular one, opens an expanded card in a modal: rarity, full name, the full-body portrait from
-// tkfmdata and the bond and set controls. The page behind is dimmed and can't be clicked; a tap on it closes the popup.
-const RARITY = ["n", "r", "sr", "ssr"];   // tkfmdata rarity icons: ICON/rarity_<x>.png
+// Tapping a condensed card, or the portrait of a regular one, opens an expanded card in a modal: rarity, full name, the portrait
+// and the bond and set controls. The page behind is dimmed and can't be clicked; a tap on it closes the popup.
+// The portrait is put together like the game's roster card, from layers in img/card taken from the game files: the element
+// background, the character, the rarity frame, then the element icon in the top diamond and the role icon in the bottom one.
+// Characters with no game portrait yet show TenkaAssist's square icon inside the frame instead.
+const RARITY = ["n", "r", "sr", "ssr"];   // rarity icons: rarIcon(x)
 let cardOpen = null;
 function bigCardHtml(c) {
   const small = `${BASE}/images/characters/cs${c.id}_0_0.webp`, url = tkfmUrl(c.id);   // the portrait opens its tkfmdata page
+  const el = c.element >= 0 && c.element < 5 ? c.element : 5;   // bg5 is the game's neutral background
+  const portrait = `
+        <img class="bg" src="img/card/bg${el}.webp" alt="">
+        <img class="ch" src="${hiPortrait(c.id)}" alt="" onerror="this.onerror=null;this.src='${small}';this.classList.add('sq')">
+        <img class="fr" src="img/card/frame_${RARITY[c.rarity] || "n"}.webp" alt="">
+        ${c.element >= 0 ? `<img class="ic el" src="img/card/el${c.element}.webp" alt="">` : ""}
+        ${c.role >= 0 ? `<img class="ic ro" src="img/card/ro${c.role}.webp" alt="">` : ""}`;
   return `
     <div class="card big">
-      <div class="bigpic e${c.element}">
-        ${url ? `<a class="tkfm" href="${url}" target="_blank" rel="noopener" title="TKFM Data Room">` : ""}<img src="https://cdn.tkfmdata.com/character/selection/cs${c.id}_0_0.png" alt="" onerror="this.onerror=null;this.src='${small}';this.classList.add('sq')">${url ? "</a>" : ""}
-        ${RARITY[c.rarity] ? `<img class="rar" src="${ICON}/rarity_${RARITY[c.rarity]}.png" alt="${RARITY[c.rarity].toUpperCase()}">` : ""}
+      <div class="bigpic">
+        ${url ? `<a class="tkfm" href="${url}" target="_blank" rel="noopener" title="TKFM Data Room">${portrait}</a>` : portrait}
       </div>
+      ${RARITY[c.rarity] ? `<img class="rar" src="${rarIcon(RARITY[c.rarity])}" alt="${RARITY[c.rarity].toUpperCase()}">` : ""}
       <div class="bignm">${esc(fullNameOf(c) || nameOf(c))}</div>
       <div id="bigCtl">${cardCtl(c)}</div>
     </div>`;
