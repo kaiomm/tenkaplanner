@@ -28,7 +28,10 @@ function resOpt() {
   return d;
 }
 
-const resNum = (key, val) => `<input type="number" min="0" inputmode="numeric" data-res="${key}" value="${val || ""}" placeholder="0">`;
+const resNum = (key, val, attrs = "") => `<input type="number" min="0" inputmode="numeric" data-res="${key}" value="${val || ""}" placeholder="0" ${attrs}>`;
+// The evolution boxes are filled down each column, from the right column to the left one (tier 4 first): Tab, Enter
+// and the keyboard's Next key go to the box below, Shift+Tab back up. After the last box comes the discipline calculator.
+const EVO_ORDER = [3, 2, 1, 0].flatMap(k => ELEMENTS.map(e => `evo.${e}.${k}`));
 const resLocale = () => ({ jp: "ja", sc: "zh-CN", tc: "zh-TW" }[curLang()] || curLang());
 const dec = (v, n = 2) => v.toLocaleString(resLocale(), { maximumFractionDigits: n });
 const pct = v => dec(v * 100, v < .1 ? 1 : 0) + "%";
@@ -46,7 +49,7 @@ function resRender() {
   const box = $("resOut"); if (!box || state.view !== "res") return;
   const o = resOpt();
   const evoRows = ELEMENTS.map((e, i) => `<tr><th class="l"><img src="${elIcon(i)}" alt="${tx("el." + e)}" title="${tx("el." + e)}" class="resel"> <span class="resname">${tx("el." + e)}</span></th>
-    ${o.evo[e].map((v, k) => `<td><label class="resitem">${resNum(`evo.${e}.${k}`, v)}<img src="${evoIcon(i, k)}" alt=""></label></td>`).join("")}
+    ${o.evo[e].map((v, k) => `<td><label class="resitem">${resNum(`evo.${e}.${k}`, v, 'enterkeyhint="next"')}<img src="${evoIcon(i, k)}" alt=""></label></td>`).join("")}
     ${[3, 4].map(n => `<td class="restot"><span class="resitem"><span id="resE${n}${e}"></span><img src="${evoIcon(i, n - 1)}" alt=""></span></td>`).join("")}</tr>`).join("");
   const discIn = DISC_EXP.map((x, k) => `<label class="resdisc" style="--rc:${DISC_COL[k]}">${resNum(`disc.${k}`, o.disc[k])}<span class="resexp">+${dec(x, 0)}</span></label>`).join("");
   box.innerHTML = `<div class="evgrid">
@@ -84,6 +87,22 @@ document.addEventListener("input", e => {
   const r = state.res = resOpt(), v = Math.max(0, +e.target.value || 0), p = k.split(".");
   if (p[0] === "evo") r.evo[p[1]][+p[2]] = v; else r.disc[+p[1]] = v;
   save(); resResults();
+});
+
+document.addEventListener("keydown", e => {
+  const i = EVO_ORDER.indexOf(e.target.dataset?.res);
+  if (i < 0 || !(e.key === "Tab" || e.key === "Enter") || e.altKey || e.ctrlKey || e.metaKey) return;
+  const j = i + (e.key === "Tab" && e.shiftKey ? -1 : 1);
+  e.preventDefault();
+  let next;
+  if (j >= EVO_ORDER.length) next = document.querySelector('[data-res="disc.0"]');   // on to the discipline calculator
+  else if (j >= 0) next = document.querySelector(`#resEvo [data-res="${EVO_ORDER[j]}"]`);
+  else {   // back past the first box: whatever comes before the table
+    const table = $("resEvo"), all = [...document.querySelectorAll("button, input, select, a[href], [tabindex]")];
+    next = all.filter(x => !x.disabled && x.offsetParent && table.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING && !table.contains(x)).pop();
+  }
+  if (!next) return e.target.blur();
+  next.focus(); next.select?.();
 });
 
 // the percentage bubble: shown while a bar is pressed; a short click or tap pins it (until the next one elsewhere, or
