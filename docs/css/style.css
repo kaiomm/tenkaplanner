@@ -266,7 +266,10 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evevent span { margin-right: 6px; font-size: 12px; color: var(--muted); }
 .evpots { flex: 0 0 auto; display: flex; gap: 8px; margin: 0; padding: 0 6px 6px; border: 1px solid var(--line); border-radius: 6px; }
 .evpot { display: flex; align-items: center; gap: 2px; }
-.evpot img { width: 32px; height: 32px; flex: none; }
+.evpot img { width: 32px; height: 32px; flex: none; display: block; }
+.evuse { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; }   /* a tap uses one potion */
+.evuse:hover img { filter: brightness(1.25); } .evuse:active img { transform: scale(.9); }
+.evchk { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 #evplan .evpot input[type=number] { width: 52px; padding: 3px 4px; }
 .evpots legend { padding: 0 4px; font-size: 12px; color: var(--muted); }
 .evin { display: flex; align-items: center; gap: 4px; }

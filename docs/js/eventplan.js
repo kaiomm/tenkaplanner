@@ -14,6 +14,17 @@ const POT = { large: 100, medium: 60, small: 10 };
 const EV_RATE = { normal: 10, rerun: 0.8 };      // points per energy
 const FRIENDS = 35, WEEKLY = 200;                // energy from friends each day, from the weekly missions each Monday
 const LOGIN_DAYS = [5, 11, 17, 23];              // days of the month with a login potion (20 energy)
+const POT_REWARD = 25003;                        // the Large Energy Potion among the point rewards
+// The game's day starts at the server reset, 21:00 UTC (05:00 in UTC+8): that's when the login reward, the weekly
+// missions (on Mondays) and the monthly card's potion arrive. A game day's date is its UTC+8 date.
+const RESET_UTC = 21;
+const lastReset = (t = Date.now()) => { const d = new Date(t), r = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), RESET_UTC); return r > t ? r - DAY : r; };
+const resetsIn = (a, b) => { const out = []; for (let r = lastReset(b); r > a; r -= DAY) out.unshift(r); return out; };   // after a, up to b
+// the potions a reset gives: large ones from the weekly missions and the monthly card, small ones on login days
+function dayGifts(r, inv) {
+  const d = new Date(r + 3 * 36e5), date = d.toISOString().slice(0, 10);
+  return { weekly: d.getUTCDay() === 1 ? 2 : 0, login: LOGIN_DAYS.includes(d.getUTCDate()) ? 2 : 0, pack: inv.packEnd && date <= inv.packEnd ? 1 : 0 };
+}
 let evCache = null, evLoading = null, evErr = false;
 try { evCache = JSON.parse(localStorage.getItem(EV_STORE)); } catch { evCache = null; }
 
@@ -72,14 +83,18 @@ async function evLoad(force = false) {
 
 // ---------- Saved inputs ----------
 // state.evplan = { sel: event code, inv: the player's energy sources, ev: {code: inputs for that event} }
-const INV_DEF = { energy: 0, large: 0, medium: 0, small: 0, demonite: 0, packEnd: "", spend: 0 };
+// autoUse: potions are used as soon as they arrive (their points go to the estimate) instead of going to storage;
+// resetT: the last server reset whose potions were handed out.
+const INV_DEF = { energy: 0, large: 0, medium: 0, small: 0, demonite: 0, packEnd: "", spend: 0, autoUse: false, resetT: 0 };
 const evOpt = () => { const o = state.evplan || {}; return { sel: o.sel || "", inv: { ...INV_DEF, ...(o.inv || {}) }, ev: o.ev || {} }; };
 const evName = e => e.name[curLang() === "ko" ? "kr" : curLang()] || e.name.en || e.code;
 // Reruns end their name with "-Comeback-" (復刻 / 复刻 / 복각). tkfmdata also has an isReturn flag, set on no event so far.
 const evRerun = e => e.ret || /comeback|復刻|复刻|복각/i.test(Object.values(e.name).join(" "));
 const evKind = e => evRerun(e) ? "rerun" : "normal";
+// potions: event potions still to earn, filled from the point rewards the first time the event is opened (seeded);
+// got: points of the rewards whose potions were handed out; bonus: points from potions used since the points were typed.
 const evDef = e => ({
-  cur: "", potions: 0, need: 0,
+  cur: "", potions: 0, need: 0, got: [], seeded: false, bonus: 0,
   miles: evRerun(e) ? [3200] : [80000, 100000, 125000], goal: evRerun(e) ? 0 : 2,
   maps: [{ e: 45, t: 2, o: 6 }, { e: 30, t: 5, o: 0 }],
 });
@@ -100,25 +115,15 @@ const evHard = e => (evCache?.list || []).find(c => c.type === "CHALLENGE" && c.
 // ---------- Calculations ----------
 function evEnergy(e, inv, inp, now = Date.now()) {
   const ms = Math.max(0, e.end - now), fd = Math.floor(ms / DAY);
-  const d0 = new Date(now); d0.setHours(0, 0, 0, 0);
-  const endDay = new Date(e.end); endDay.setHours(0, 0, 0, 0);
-  let mondays = 0, logins = 0;
-  for (let d = new Date(d0); d <= endDay; d.setDate(d.getDate() + 1)) {
-    if (d.getDay() === 1) mondays++;
-    if (LOGIN_DAYS.includes(d.getDate())) logins++;
-  }
-  let pack = 0;
-  if (inv.packEnd) {
-    const [y, m, d] = inv.packEnd.split("-").map(Number), pe = new Date(y, m - 1, d).getTime();
-    pack = 100 * Math.max(0, Math.floor((Math.min(pe, e.end) - d0.getTime()) / DAY));
-  }
+  const g = { weekly: 0, login: 0, pack: 0 };   // the resets still to come before the event ends
+  for (const r of resetsIn(now, e.end - 1)) { const d = dayGifts(r, inv); for (const k in g) g[k] += d[k]; }
   const rows = [
     ["ev.src.now", +inv.energy || 0],
     ["ev.src.regen", Math.floor(ms / 3e5)],
     ["ev.src.friends", FRIENDS * fd],
-    ["ev.src.weekly", WEEKLY * mondays, "large"],          // 2 large potions a week
-    ["ev.src.login", 20 * logins, "small"],   // 2 small potions each login day
-    ["ev.src.pack", pack, "large"],                         // 1 large potion a day
+    ["ev.src.weekly", POT.large * g.weekly, "large"],   // 2 large potions a week
+    ["ev.src.login", POT.small * g.login, "small"],     // 2 small potions each login day
+    ["ev.src.pack", POT.large * g.pack, "large"],       // 1 large potion a day
     ["ev.src.eventPot", 100 * (+inp.potions || 0)],
     ["ev.src.storage", POT.large * (+inv.large || 0) + POT.medium * (+inv.medium || 0) + POT.small * (+inv.small || 0)],
     ["ev.src.spend", -(+inv.spend || 0) * fd],
@@ -126,21 +131,56 @@ function evEnergy(e, inv, inp, now = Date.now()) {
   return { rows, total: Math.max(0, rows.reduce((s, r) => s + r[1], 0)), ms };
 }
 
-// Points earned since a moment: the energy regenerated since then, plus the weekly missions of each Monday from
-// that day until yesterday (today's Monday is counted with the energy still to come).
+// Points earned since a moment from the energy regenerated since then. Potions go to storage (see evTick).
 function evGained(e, from, now = Date.now()) {
   from = Math.max(from, e.start);
-  const regen = Math.floor(Math.max(0, Math.min(now, e.end) - from) / 3e5);
-  const d0 = new Date(now); d0.setHours(0, 0, 0, 0);
-  let mondays = 0;
-  for (let d = new Date(from); d.setHours(0, 0, 0, 0) < d0.getTime(); d.setDate(d.getDate() + 1)) if (d.getDay() === 1) mondays++;
-  return Math.floor((regen + WEEKLY * mondays) * EV_RATE[evKind(e)]);
+  return Math.floor(Math.floor(Math.max(0, Math.min(now, e.end) - from) / 3e5) * EV_RATE[evKind(e)]);
 }
 // Points the player probably has now: the points they typed, plus what they earned since; without them, all
-// that was earned since the event started.
+// that was earned since the event started. Either way, plus the potions used since (bonus).
 function evEstimate(e, inp = evInputs(e)) {
   const typed = inp.cur !== "" && inp.cur != null && inp.curT;
-  return typed ? (+inp.cur || 0) + evGained(e, inp.curT) : evGained(e, e.start);
+  return (typed ? (+inp.cur || 0) + evGained(e, inp.curT) : evGained(e, e.start)) + (+inp.bonus || 0);
+}
+
+// Hands out the potions that arrived since the page last looked, for every running event:
+// - at each server reset, the login, weekly mission and monthly card potions;
+// - when the points reach a reward with event potions, those potions leave "still to earn".
+// They go to storage, or with autoUse they are used at once and their points added to the estimate (which can reach
+// more rewards). The first time an event is opened, its potions still to earn are filled from all its rewards.
+// Events that ended are left out: what was pending for them no longer matters.
+function evTick(now = Date.now()) {
+  const o = evOpt(), inv = o.inv, act = evActive();
+  let changed = false;
+  const inpOf = e => ({ ...evDef(e), ...(o.ev[e.code] || {}) });
+  const use = (e, energy) => { const inp = inpOf(e); o.ev[e.code] = { ...inp, bonus: (+inp.bonus || 0) + energy * EV_RATE[evKind(e)] }; };
+  // first visit: hand out today's potions too (the energy still to come only counts the resets ahead)
+  if (!inv.resetT) { inv.resetT = lastReset(now) - DAY; changed = true; }
+  for (const r of resetsIn(inv.resetT, now)) {
+    const g = dayGifts(r, inv), large = g.weekly + g.pack, small = g.login;
+    if (inv.autoUse) { for (const e of act) if (r >= e.start) use(e, large * POT.large + small * POT.small); }
+    else { inv.large = (+inv.large || 0) + large; inv.small = (+inv.small || 0) + small; }
+    inv.resetT = r; changed = true;
+  }
+  for (const e of act) {
+    const pots = evRewards(e).filter(r => r[1] === 4 && r[2] === POT_REWARD);
+    if (!pots.length) continue;
+    let inp = inpOf(e);
+    // first open: every reward potion is still to earn; the ones already reached are handed out just below
+    if (!inp.seeded) { inp = { ...inp, seeded: true, got: [], potions: pots.reduce((s, r) => s + r[3], 0) }; changed = true; }
+    for (;;) {
+      const est = evEstimate(e, inp), hit = pots.find(r => r[0] <= est && !inp.got.includes(r[0]));
+      if (!hit) break;
+      const n = pots.filter(r => r[0] === hit[0]).reduce((s, r) => s + r[3], 0);
+      inp = { ...inp, got: [...inp.got, hit[0]], potions: Math.max(0, (+inp.potions || 0) - n) };
+      if (inv.autoUse) inp.bonus = (+inp.bonus || 0) + n * POT.large * EV_RATE[evKind(e)];
+      else inv.large = (+inv.large || 0) + n;
+      changed = true;
+    }
+    o.ev[e.code] = inp;
+  }
+  if (changed) { state.evplan = o; save(); }
+  return changed;
 }
 
 // Best whole number of runs of at most two stages within the energy: all the target items first (when possible),
@@ -231,6 +271,7 @@ function evRender() {
     box.innerHTML = top + (evCache ? `<p class="muted">${tx("ev.none")}${next ? " " + tx("ev.next", { name: esc(evName(next)), when: evWhen(next.start) }) : ""}</p>` : "");
     return;
   }
+  evTick();
   const o = evOpt(), inv = o.inv, inp = evInputs(e), act = evActive(), hard = evHard(e);
   const lang = curLang() === "ko" ? "kr" : curLang();
   // one banner per running point event (usually up to 3); the banner opens that event's plan
@@ -257,12 +298,13 @@ function evRender() {
         ${field(tx("ev.in.demonite"), iconAfter(num("inv.demonite", inv.demonite, 'step="250" class="wide"'), "demonite"))}
         <div class="evpotrow">
         <fieldset class="evpots"><legend>${tx("ev.h.storage")}</legend>
-          <label class="evpot" title="${esc(tx("ev.in.small"))}">${num("inv.small", inv.small)}<img src="img/potion_small.webp" alt="${esc(tx("ev.in.small"))}"></label>
-          <label class="evpot" title="${esc(tx("ev.in.medium"))}">${num("inv.medium", inv.medium)}<img src="img/potion_medium.webp" alt="${esc(tx("ev.in.medium"))}"></label>
-          <label class="evpot" title="${esc(tx("ev.in.large"))}">${num("inv.large", inv.large)}<img src="img/potion_large.webp" alt="${esc(tx("ev.in.large"))}"></label>
+          <span class="evpot">${num("inv.small", inv.small, `aria-label="${esc(tx("ev.in.small"))}"`)}<button type="button" class="evuse" data-evuse="small" title="${esc(tx("ev.use", { pot: tx("ev.in.small") }))}"><img src="img/potion_small.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.small") }))}"></button></span>
+          <span class="evpot">${num("inv.medium", inv.medium, `aria-label="${esc(tx("ev.in.medium"))}"`)}<button type="button" class="evuse" data-evuse="medium" title="${esc(tx("ev.use", { pot: tx("ev.in.medium") }))}"><img src="img/potion_medium.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.medium") }))}"></button></span>
+          <span class="evpot">${num("inv.large", inv.large, `aria-label="${esc(tx("ev.in.large"))}"`)}<button type="button" class="evuse" data-evuse="large" title="${esc(tx("ev.use", { pot: tx("ev.in.large") }))}"><img src="img/potion_large.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.large") }))}"></button></span>
         </fieldset>
         <label class="evpot evevent" title="${esc(tx("ev.in.potions.title"))}"><span>${tx("ev.in.potions")}</span>${num("potions", inp.potions)}<img src="img/potion_large.webp" alt=""></label>
         </div>
+        <label class="evchk" title="${esc(tx("ev.auto.title"))}"><input type="checkbox" data-ev="inv.autoUse"${inv.autoUse ? " checked" : ""}> ${tx("ev.auto")}</label>
       </div>
       <table class="putable evtable" id="evEnergy"></table>
     </section>
@@ -290,13 +332,21 @@ function evRender() {
 // Only the computed parts, so typing in a box keeps its focus.
 function evResults() {
   const e = evSel(); if (!e || !$("evSum")) return;
+  // potions handed out since: show the new counts, except in the box being typed in
+  if (evTick()) {
+    const o = evOpt(), inp = evInputs(e);
+    for (const [k, v] of [["inv.small", o.inv.small], ["inv.medium", o.inv.medium], ["inv.large", o.inv.large], ["potions", inp.potions]]) {
+      const box = document.querySelector(`#evOut [data-ev="${k}"]`); if (box && box !== document.activeElement) box.value = v;
+    }
+  }
   const r = evCalc(e), { plan, most, need } = r;
   $("evEnergy").innerHTML = r.en.rows.filter(([, v]) => v).map(([k, v, pot]) => `<tr><td class="l">${tx(k)}</td><td class="evrw">${pot ? `<img class="evico" src="img/potion_${pot}.webp" alt="">× ${nf(v / POT[pot])}` : ""}</td><td>${v < 0 ? "−" + nf(-v) : nf(v)}</td></tr>`).join("")
     + `<tr class="evtot"><td class="l">${tx("ev.src.total", { time: evLeft(r.en.ms) })}</td><td></td><td>${nf(r.free)}</td></tr>`;
   const typed = r.inp.cur !== "" && r.inp.cur != null && r.inp.curT;
   // still the estimate: keep the box up to date, unless the player is typing in it
   if (document.activeElement !== $("evCur")) $("evCur").value = r.est;
-  $("evEst").textContent = typed ? tx("ev.estFrom", { p: nf(+r.inp.cur || 0), when: evWhen(r.inp.curT) }) : tx("ev.est");
+  $("evEst").textContent = (typed ? tx("ev.estFrom", { p: nf(+r.inp.cur || 0), when: evWhen(r.inp.curT) }) : tx("ev.est"))
+    + (+r.inp.bonus ? " " + tx("ev.estPots", { p: nf(r.inp.bonus) }) : "");
   r.miles.forEach((m, i) => {
     const ico = $("evMi" + i); if (ico) ico.innerHTML = rewardIconsAt(e, m.p);
     const el = $("evMs" + i); if (!el) return;
@@ -345,7 +395,7 @@ document.addEventListener("input", e => {
   if (k.startsWith("inv.")) { const o = evOpt(); evSave({ inv: { ...o.inv, [k.slice(4)]: v } }); }
   else if (k === "mile") { const ev = evSel(), m = evInputs(ev).miles.slice(); m[+e.target.dataset.i] = +v || 0; evSave(null, { miles: m }); }
   else if (k.startsWith("map.")) { const ev = evSel(), maps = evInputs(ev).maps.map(x => ({ ...x })); maps[+e.target.dataset.i][k.slice(4)] = +v || 0; evSave(null, { maps }); }
-  else if (k === "cur") evSave(null, { cur: v, curT: Date.now() });
+  else if (k === "cur") evSave(null, { cur: v, curT: Date.now(), bonus: 0 });   // typed points already count the potions used
   else evSave(null, { [k]: v });
   evResults();
 });
@@ -363,6 +413,13 @@ document.addEventListener("click", e => {
     const p = +$("evNewMile").value; if (!(p > 0)) return $("evNewMile").focus();
     const miles = [...inp.miles, p].sort((a, b) => a - b), goalP = inp.miles[inp.goal];
     evSave(null, { miles, goal: goalP === undefined ? miles.indexOf(p) : miles.indexOf(goalP) }); return evRender();
+  }
+  if (b.dataset.evuse) {   // use one potion from storage: its energy goes into this event's points
+    const k = b.dataset.evuse, inv = evOpt().inv, have = +inv[k] || 0;
+    if (!have) return;
+    evSave({ inv: { ...inv, [k]: have - 1 } }, { bonus: (+inp.bonus || 0) + POT[k] * EV_RATE[evKind(ev)] });
+    const box = document.querySelector(`#evOut [data-ev="inv.${k}"]`); if (box) box.value = have - 1;
+    return evResults();
   }
   if (b.dataset.evaddmile !== undefined) {   // a reward's points become a target (and the goal)
     const p = +b.dataset.evaddmile, miles = inp.miles.includes(p) ? inp.miles : [...inp.miles, p].sort((a, b) => a - b);
