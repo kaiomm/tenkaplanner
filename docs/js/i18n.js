@@ -363,6 +363,16 @@ const I18N = {
   "ev.tab.rewards": ["Point rewards", "포인트 보상", "ポイント報酬", "积分奖励", "積分獎勵"],
   "ev.tab.items": ["Items", "아이템", "アイテム", "道具", "道具"],
   "ev.tab.shop": ["Item shop", "아이템 상점", "アイテムショップ", "道具商店", "道具商店"],
+  "ev.tab.stages": ["Stages", "스테이지", "ステージ", "关卡", "關卡"],
+  "ev.h.stages": ["Event stages", "이벤트 스테이지", "イベントステージ", "活动关卡", "活動關卡"],
+  "ev.th.stage": ["Stage", "스테이지", "ステージ", "关卡", "關卡"],
+  "ev.th.cost": ["Energy", "행동력", "スタミナ", "体力", "體力"],
+  "ev.th.first": ["First clear", "최초 클리어", "初回クリア", "首次通关", "首次通關"],
+  "ev.th.run": ["Each run", "매회", "毎回", "每次", "每次"],
+  "ev.st.story": ["Story", "스토리", "ストーリー", "剧情", "劇情"],
+  "ev.st.done": ["Main track completion", "메인 스토리 완료", "メインストーリー完了", "主线完成", "主線完成"],
+  "ev.chance.2": ["Common", "일반", "コモン", "普通", "普通"],
+  "ev.chance.3": ["Rare", "희귀", "レア", "稀有", "稀有"],
   "ev.tab.stars": ["Star rewards", "별 보상", "星報酬", "星星奖励", "星星獎勵"],
   "ev.h.stars": ["Star rewards", "별 보상", "星報酬", "星星奖励", "星星獎勵"],
   "ev.star.add": ["Add these potions to storage", "이 물약을 보관함에 추가", "この回復薬を所持に追加", "把这些药水加入库存", "把這些藥水加入庫存"],
@@ -446,7 +456,6 @@ const I18N = {
   "ev.sum.itemsFree": ["All target items: no extra demonite.", "목표 아이템 전부: 추가 마정석 불필요.", "目標アイテム全部: 追加の魔晶石は不要。", "全部目标道具：不需额外魔晶石。", "全部目標道具：不需額外魔晶石。"],
   "ev.sum.short": ["Demonite to spend: {d}. You have {have}.", "필요한 마정석: {d}. 보유: {have}.", "必要な魔晶石: {d}。所持: {have}。", "需要魔晶石：{d}。拥有：{have}。", "需要魔晶石：{d}。擁有：{have}。"],
   "ev.sum.have": ["Demonite to spend: {d} of your {have}.", "필요한 마정석: 보유 {have} 중 {d}.", "必要な魔晶石: 所持{have}のうち{d}。", "需要魔晶石：拥有的 {have} 中的 {d}。", "需要魔晶石：擁有的 {have} 中的 {d}。"],
-  "ev.note": ["Events end at 10:00 UTC+8. A refill is 250 demonite for 120 energy. Events where the team changes the points per energy aren't supported yet.", "이벤트는 UTC+8 10:00에 끝납니다. 충전 1회는 마정석 250으로 행동력 120입니다. 덱에 따라 행동력당 포인트가 바뀌는 이벤트는 아직 지원하지 않습니다.", "イベントはUTC+8の10:00に終了します。回復1回は魔晶石250でスタミナ120です。チームによってスタミナあたりのポイントが変わるイベントにはまだ対応していません。", "活动在 UTC+8 10:00 结束。补充一次是 250 魔晶石换 120 体力。暂不支持队伍会改变每点体力积分的活动。", "活動在 UTC+8 10:00 結束。補充一次是 250 魔晶石換 120 體力。暫不支援隊伍會改變每點體力積分的活動。"],
 };
 
 // Current language: the saved page setting (also readable before state.js has run).

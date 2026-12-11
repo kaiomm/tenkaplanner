@@ -256,9 +256,30 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
   #evplan .evgrid[data-show] > section { display: none; }
   #evplan .evgrid[data-show="energy"] > [data-pane="energy"], #evplan .evgrid[data-show="points"] > [data-pane="points"],
   #evplan .evgrid[data-show="rewards"] > [data-pane="rewards"], #evplan .evgrid[data-show="items"] > [data-pane="items"],
-  #evplan .evgrid[data-show="shop"] > [data-pane="shop"], #evplan .evgrid[data-show="stars"] > [data-pane="stars"] { display: block; }
+  #evplan .evgrid[data-show="shop"] > [data-pane="shop"], #evplan .evgrid[data-show="stars"] > [data-pane="stars"], #evplan .evgrid[data-show="stages"] > [data-pane="stages"] { display: block; }
 }
 .evstarbtn.on { color: #57c785; border-color: currentColor; }
+.evstages .evrews { display: flex; flex-direction: column; gap: 2px; }
+.evstages .evch th { text-align: left; padding-top: 10px; color: var(--accent); }
+.evstages .evdone td { background: rgba(255, 255, 255, .04); }
+.evstages td:first-child { min-width: 0; }
+.evstages .evsub { font-size: 12px; }
+/* no sideways scrolling: the table fits its card, long reward names wrap */
+.evstages .evrewscroll { overflow-x: hidden; }
+#evplan .evstages .evtable { width: 100%; }
+.evstages td { white-space: normal; overflow-wrap: anywhere; }
+.evstages td .evico { width: 16px; height: 16px; vertical-align: -3px; margin-left: 2px; }
+/* phones: each stage stacks, its name and energy on top, its two reward lists side by side below */
+@media (max-width: 700px) {
+  .evstages thead { display: none; }
+  .evstages tbody tr { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .evstages tbody td { border: 0; padding: 2px 0; min-width: 0; }
+  .evstages tbody td:first-child { min-width: 0; }
+  .evstages tbody td[data-h]::before { content: attr(data-h); display: block; font-size: 11px; color: var(--muted); }
+  .evstages tbody td[data-h]:empty, .evstages tbody td[data-h]:has(.evrews:empty) { display: none; }
+  .evstages .evch th { display: block; }
+  .evstages .evdone { grid-template-columns: 1fr; }
+}
 .evstars { display: inline-flex; align-items: center; gap: 3px; } .evstars img { width: 18px; height: 18px; }
 .evunit > span { font-size: 13px; white-space: nowrap; } .evunit .evrewico { width: 22px; height: 22px; }   /* the points' icon and name after their box */
 .evbanner.soon img { filter: grayscale(1) brightness(.7); }   /* not started yet */

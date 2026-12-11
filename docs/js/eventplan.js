@@ -203,8 +203,14 @@ const gameName = n => n?.[curLang()] || n?.en || "";
 // a reward's icon and its name (with the count), e.g. "Humongo EXP Potion × 10"
 function rewardParts([, kind, id, count]) {
   if (kind === 3) { const c = byId.get(id); return { face: id, name: c ? nameOf(c) : "#" + id }; }
+  if (kind === 9) {   // an event's points: named and pictured as on its Points card
+    const ev = evCache?.list.find(x => x.id === id), it = ev?.unit?.item && GAME_ITEMS[ev.unit.item];
+    const src = it ? `img/items/${it.pic}.webp` : ev?.unit?.pic ? `img/items/${ev.unit.pic}.webp` : "";
+    return { src, name: `${ev ? evUnit(ev) : tx("ev.th.points")} × ${nf(count)}` };
+  }
   if (kind > 4) return { src: "", name: `? × ${nf(count)}` };   // a kind the site doesn't know (badges, titles)
-  const it = GAME_ITEMS[kind === 1 ? "k1" : kind === 2 ? "k2" : String(id)];
+  // coins (1/0) and demonite (2/1) are "k1" and "k2"; another id of those kinds (Souls, 2/2) is "k<kind>_<id>"
+  const it = GAME_ITEMS[kind === 4 ? String(id) : id <= 1 ? "k" + kind : `k${kind}_${id}`];
   return { src: it ? `img/items/${it.pic}.webp` : "", name: `${it ? gameName(it.name) : "#" + id} × ${nf(count)}` };
 }
 const rewardIco = ({ src, face, name }, tip = false) => face ? faceImg(face, "evrewico", tip ? `title="${esc(name)}"` : "")
@@ -273,6 +279,42 @@ function shopCard(e) {
   </section>`;
 }
 
+// Every stage of the event, chapter by chapter (the part of the label before "-": Match, Midwinter, Training):
+// its energy, its first-clear rewards and what one run drops. The story stages that close the first chapter (the
+// main track) are shown as its completion rewards. drops: [kind, id, amount, chance], chance 1 always, 2 common, 3 rare.
+// rewards of the same kind and id added together: [kind, id, amount]
+const sumRewards = rs => Object.values(rs.reduce((m, [k, id, n]) => { const key = k + ":" + id; m[key] = m[key] ? [k, id, m[key][2] + n] : [k, id, n]; return m; }, {}));
+function stagesCard(e) {
+  const st = e.stages || [];
+  if (!st.length) return "";
+  const label = s => (s.name?.[curLang()] || s.name?.en || [String(s.id), ""]);
+  const chapters = [];
+  for (const s of st) {
+    const ch = label(s)[0].split("-")[0];
+    const have = chapters.find(c => c.name === ch);   // a chapter's I and II stages come apart in the list
+    if (have) have.stages.push(s); else chapters.push({ name: ch, stages: [s] });
+  }
+  // the chapters whose runs drop a shop currency (where the event is farmed) come first
+  const cur = new Set((e.shop || []).map(t => t.currency));
+  const farm = c => c.stages.some(s => s.drops.some(r => r[0] === 4 && cur.has(r[1])));
+  const main = chapters[0];
+  chapters.sort((a, b) => farm(b) - farm(a));
+  const list = rs => rs.map(r => `<span class="evrew">${rewardHtml([0, ...r])}${r[3] > 1 ? ` <span class="muted">(${tx("ev.chance." + r[3])})</span>` : ""}</span>`).join("");
+  const row = s => { const [lab, title] = label(s); return `<tr><td class="l"><b>${esc(lab)}</b><div class="muted evsub">${esc(title)}</div></td>
+    <td>${s.energy ? nf(s.energy) + '<img class="evico" src="img/energy.webp" alt="">' : `<span class="muted">${tx("ev.st.story")}</span>`}</td>
+    <td class="l" data-h="${esc(tx("ev.th.first"))}"><div class="evrews">${list(s.first)}</div></td><td class="l" data-h="${esc(tx("ev.th.run"))}"><div class="evrews">${list(s.drops)}</div></td></tr>`; };
+  const body = chapters.map((c, i) => {
+    let rows = c.stages, done = [];
+    if (c === main) { let k = rows.length; while (k > 0 && !rows[k - 1].energy) k--; if (k > 0 && k < rows.length) { done = rows.slice(k); rows = rows.slice(0, k); } }
+    return `<tr class="evch"><th class="l" colspan="4">${esc(c.name)}</th></tr>${rows.map(row).join("")}${done.length
+      ? `<tr class="evdone"><td class="l" colspan="2"><b>${tx("ev.st.done")}</b></td><td class="l" colspan="2"><div class="evrews">${list(sumRewards(done.flatMap(s => s.first)))}</div></td></tr>` : ""}`;
+  }).join("");
+  return `<section class="evcard evrewards evstages" data-pane="stages"><h3>${tx("ev.h.stages")}</h3>
+    <div class="evrewscroll"><table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.stage")}</th><th>${tx("ev.th.cost")}</th><th class="l">${tx("ev.th.first")}</th><th class="l">${tx("ev.th.run")}</th></tr></thead>
+      <tbody>${body}</tbody></table></div>
+  </section>`;
+}
+
 // ---------- Page ----------
 const nf = n => Math.round(n).toLocaleString(curLang() === "jp" ? "ja" : curLang() === "sc" ? "zh-CN" : curLang() === "tc" ? "zh-TW" : curLang());
 const evWhen = ms => new Date(ms).toLocaleString(document.documentElement.lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -284,7 +326,7 @@ const field = (label, input, title = "", icon = "") => `<label class="evf"${titl
 // Phones show one card at a time, picked from a row of tabs above them (one per card the page has);
 // wider screens show every card and hide the tabs (see .evsubtabs in style.css).
 let evPane = "energy";
-const EV_PANES = ["energy", "points", "rewards", "items", "shop", "stars"];
+const EV_PANES = ["energy", "points", "rewards", "items", "shop", "stages", "stars"];
 function evPanes(cards) {
   const have = EV_PANES.filter(k => cards.includes(`data-pane="${k}"`));
   const on = have.includes(evPane) ? evPane : have[0];
@@ -324,10 +366,10 @@ function evRender() {
     <a href="https://tkfmdata.com/${lang}/event/?code=${encodeURIComponent(e.code)}" target="_blank" rel="noopener">TKFM Data Room ↗</a>
     <div class="muted">${esc(info)}</div></div>`;
   // a hard mode: only its star rewards
-  if (e.type === "hard") { box.innerHTML = `${top}${banners}${head}${evPanes(starsCard(e))}`; return; }
+  if (e.type === "hard") { box.innerHTML = `${top}${banners}${head}${evPanes(starsCard(e) + stagesCard(e))}`; return; }
   // not started yet: nothing to plan, only what the event will give
   if (evSoon(e)) {
-    box.innerHTML = `${top}${banners}${head}<p class="muted evnote">${tx("ev.soon")}</p>${evPanes(rewardsCard(e, true) + shopCard(e))}`;
+    box.innerHTML = `${top}${banners}${head}<p class="muted evnote">${tx("ev.soon")}</p>${evPanes(rewardsCard(e, true) + shopCard(e) + stagesCard(e))}`;
     return;
   }
   box.innerHTML = `${top}
@@ -369,8 +411,8 @@ function evRender() {
       <div class="row evadd"><button id="evAddMap">${tx("ev.map.add")}</button></div>
       <div id="evPlanOut"></div>
     </section>
-    ${shopCard(e)}`)}
-  <p class="muted evnote">${tx("ev.note")}</p>`;
+    ${shopCard(e)}
+    ${stagesCard(e)}`)}`;
   evResults();
 }
 
