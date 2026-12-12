@@ -354,10 +354,8 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evshoptab .evrewico { width: 26px; height: 26px; }
 .evwallet { margin-top: 8px; }
 /* as wide as the shop's stock has digits (--d), plus the up and down arrows */
-#evplan .evshop input.evstock { width: calc(var(--d, 2) * 1ch + 30px); min-width: 0; padding: 3px 4px; text-align: right; }
+#evplan .evshop input.evstock { width: calc(var(--d, 2) * 1ch + 30px); min-width: 0; padding: 3px 22px 3px 4px; text-align: right; }
 /* − and + around the stock, big enough for a thumb; the box between them can still be typed in */
-.evstep { display: inline-flex; align-items: center; gap: 3px; }
-.evstep button { width: 26px; height: 26px; padding: 0; font-size: 16px; line-height: 1; }
 .evshoptab b { width: 22px; text-align: center; font-size: 16px; }
 .evshoptab.on { border-color: var(--accent); color: var(--accent); }
 .evprice { display: inline-flex; align-items: center; gap: 3px; } .evprice .evrewico { width: 20px; height: 20px; }
@@ -405,7 +403,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evnote { font-size: 12px; margin: 8px 0 0; }
 #evPlanOut p { margin: 8px 0 0; }
 .evwarn { color: #e0679b; }
-@media (max-width: 560px) {
+@media all {   /* resources: the same compact layout on every screen */
   .restable thead th { white-space: normal; }
   .restable th, .restable td { padding: 3px 2px; }
   #resplan .restable input[type=number] { width: 44px; padding: 3px 4px; }
@@ -428,10 +426,11 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
   #resDisc td { width: auto; }
   #resDisc thead th { font-size: 11px; }
 }
-/* resources: the evolution card keeps its natural width, the discipline card takes the rest or wraps below */
+/* resources: cards fill a phone's width, and are that width on wider screens */
 #resplan .evgrid { display: flex; flex-wrap: wrap; }
 #resplan .evcard { flex: 1 1 420px; min-width: 0; }
 #resplan .evcard:has(#resEvo) { flex: 0 1 auto; }
+@media (min-width: 701px) { #resplan .evcard, #resplan .evcard:has(#resEvo) { flex: 0 0 325px; } }   /* the phone width, like the event cards */
 #resEvo thead th { text-align: center; }
 /* the Points card is as wide as its rewards table: its note wraps instead of widening it */
 .evpts .evnote { width: 0; min-width: 100%; box-sizing: border-box; }
@@ -444,14 +443,35 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
   #evplan .evgrid > .evpts { align-self: stretch; display: flex; flex-direction: column; }
   #evplan .evpts .evrewscroll { flex: 1 1 0; min-height: 120px; max-height: none; }
 }
-/* a number box's own arrows on touch screens (spin in eventplan.js), stacked inside its right edge */
+/* a number box's own arrows (spin in eventplan.js), stacked inside its right edge, in place of the browser's */
 .evspin { position: relative; display: inline-flex; width: max-content; align-self: flex-start; }
-.evarrows { display: none; }
-@media (pointer: coarse) {
-  .evspin input { padding-right: 30px; }
-  .evarrows { display: flex; flex-direction: column; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 26px; touch-action: none; }
-  .evarrows button { flex: 1; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 0; font-size: 9px; line-height: 1; color: var(--muted); background: var(--panel2); user-select: none; -webkit-user-select: none; }
-  .evarrows button:first-child { border-bottom: 1px solid var(--line); border-top-right-radius: 5px; }
-  .evarrows button:last-child { border-bottom-right-radius: 5px; }
-  .evarrows button:active { color: var(--accent); }
+.evspin input { -moz-appearance: textfield; appearance: textfield; }
+.evspin input::-webkit-inner-spin-button, .evspin input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.evarrows { display: flex; flex-direction: column; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 20px; touch-action: none; }
+.evarrows button { flex: 1; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 0; font-size: 9px; line-height: 1; color: var(--muted); background: var(--panel2); cursor: ns-resize; user-select: none; -webkit-user-select: none; }
+.evarrows button:first-child { border-bottom: 1px solid var(--line); border-top-right-radius: 5px; }
+.evarrows button:last-child { border-bottom-right-radius: 5px; }
+.evarrows button:hover { color: var(--text); }
+.evarrows button:active { color: var(--accent); }
+/* room for the arrows: each box 20px wider than without them */
+#evplan .evspin input[type=number], #resplan .evspin input[type=number] { padding-right: 22px; }
+#evplan .evspin input[type=number] { width: 92px; }
+#evplan .evspin input[type=number].wide { width: 120px; }
+#evplan .evspin input[type=number].short { width: 84px; }
+#evplan .evpot .evspin input[type=number] { width: 58px; padding-left: 4px; }
+#evplan .evshop .evspin input.evstock { width: calc(var(--d, 2) * 1ch + 30px); }
+#resplan .evspin input[type=number] { width: 78px; }
+#resplan .resdisc .evspin input[type=number] { width: 84px; }
+@media all {
+  #resplan .restable .evspin input[type=number] { width: 64px; }
+  #resplan .restable .resitem .evspin input[type=number] { width: 53px; }
+  #resEvo label.resitem { flex-direction: column-reverse; gap: 1px; }   /* icon above the box, to make room for its arrows */
 }
+#resplan .resdisc .evarrows { top: 2px; right: 2px; bottom: 2px; width: 24px; border-radius: 0 999px 999px 0; overflow: hidden; }
+#resplan .resdisc .evarrows button { border-radius: 0; padding-right: 4px; }
+/* the shop's target buttons and the Items card's plan */
+#evplan .evtgt { flex: none; margin-right: 4px; padding: 0 6px; line-height: 20px; }
+#evplan .evtgt.on { color: #57c785; border-color: currentColor; }
+#evplan .evitems .evtable { width: 100%; }
+#evplan .evcurs, #evplan .evruns { margin-top: 10px; }
+#evplan .evcurs .evrewico { margin: 0; }

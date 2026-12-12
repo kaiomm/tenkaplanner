@@ -49,9 +49,9 @@ function resRender() {
   const box = $("resOut"); if (!box || state.view !== "res") return;
   const o = resOpt();
   const evoRows = ELEMENTS.map((e, i) => `<tr><th class="l"><img src="${elIcon(i)}" alt="${tx("el." + e)}" title="${tx("el." + e)}" class="resel"> <span class="resname">${tx("el." + e)}</span></th>
-    ${o.evo[e].map((v, k) => `<td><label class="resitem">${resNum(`evo.${e}.${k}`, v, 'enterkeyhint="next"')}<img src="${evoIcon(i, k)}" alt=""></label></td>`).join("")}
+    ${o.evo[e].map((v, k) => `<td><label class="resitem">${spin(resNum(`evo.${e}.${k}`, v, 'enterkeyhint="next"'))}<img src="${evoIcon(i, k)}" alt=""></label></td>`).join("")}
     ${[3, 4].map(n => `<td class="restot"><span class="resitem"><span id="resE${n}${e}"></span><img src="${evoIcon(i, n - 1)}" alt=""></span></td>`).join("")}</tr>`).join("");
-  const discIn = DISC_EXP.map((x, k) => `<label class="resdisc" style="--rc:${DISC_COL[k]}">${resNum(`disc.${k}`, o.disc[k])}<span class="resexp">+${dec(x, 0)}</span></label>`).join("");
+  const discIn = DISC_EXP.map((x, k) => `<label class="resdisc" style="--rc:${DISC_COL[k]}">${spin(resNum(`disc.${k}`, o.disc[k]))}<span class="resexp">+${dec(x, 0)}</span></label>`).join("");
   box.innerHTML = `<div class="evgrid">
     <section class="evcard"><h3>${tx("res.h.evo")}</h3>
       <table class="putable evtable restable" id="resEvo">
