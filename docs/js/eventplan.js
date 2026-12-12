@@ -60,6 +60,7 @@ const evDef = e => ({
   targets: [],             // the shop items ("currency:row") the player wants, first is most wanted: the Targets card plans them
   mats: {},                // stage materials the player wants, per item id: the Stage materials card plans their runs
   disc: {},                // discipline exp the player wants per element line (keyed by its first material's id)
+  afterPrev: false,        // comebacks: count only from the end of the point event they overlap (evPrev)
   miles: evRerun(e) ? [3200] : [80000, 100000, 125000], goal: evRerun(e) ? 0 : 2,
 });
 const evInputs = e => ({ ...evDef(e), ...(evOpt().ev[e.code] || {}) });
@@ -89,8 +90,13 @@ const evHard = e => e.hard ? (evCache?.list || []).find(c => c.code === e.hard) 
 // ---------- Calculations ----------
 // A coming event counts from its start: the energy the player has now goes elsewhere before then, the potions in
 // storage can wait for it.
+// A comeback can wait for the point event it overlaps (afterPrev): until that one ends, the player's energy and the
+// potions in storage all go to it, and the comeback counts only from then.
+const evPrev = e => evRerun(e) ? (evCache?.list || []).filter(x => x.type === "point" && !evRerun(x) && x.start < e.start && x.end > e.start && x.end < e.end).sort((a, b) => b.end - a.end)[0] || null : null;
+const evAfter = (e, inp, now = Date.now()) => { const p = inp.afterPrev ? evPrev(e) : null; return p && p.end > now ? p : null; };
 function evEnergy(e, inv, inp, now = Date.now()) {
-  const from = Math.max(now, e.start), ms = Math.max(0, e.end - from), fd = Math.floor(ms / DAY);
+  const after = evAfter(e, inp, now);
+  const from = Math.max(now, e.start, after ? after.end : 0), ms = Math.max(0, e.end - from), fd = Math.floor(ms / DAY);
   const g = { weekly: 0, login: 0, pack: 0 };   // the resets still to come before the event ends
   for (const r of resetsIn(from, e.end - 1)) { const d = dayGifts(r, inv); for (const k in g) g[k] += d[k]; }
   const rows = [
@@ -101,10 +107,10 @@ function evEnergy(e, inv, inp, now = Date.now()) {
     ["ev.src.login", POT.small * g.login, "small"],     // 2 small potions each login day
     ["ev.src.pack", POT.large * g.pack, "large"],       // 1 large potion a day
     ["ev.src.eventPot", 100 * (+inp.potions || 0)],
-    ["ev.src.storage", POT.large * (+inv.large || 0) + POT.medium * (+inv.medium || 0) + POT.small * (+inv.small || 0)],
+    ["ev.src.storage", after ? 0 : POT.large * (+inv.large || 0) + POT.medium * (+inv.medium || 0) + POT.small * (+inv.small || 0)],
     ["ev.src.spend", -(+inv.spend || 0) * fd],
   ];
-  return { rows, total: Math.max(0, rows.reduce((s, r) => s + r[1], 0)), ms };
+  return { rows, total: Math.max(0, rows.reduce((s, r) => s + r[1], 0)), ms, from };
 }
 
 // Points earned since a moment from the energy regenerated since then. Potions go to storage (see evTick).
@@ -442,6 +448,7 @@ function evRender() {
     return `<button role="tab" class="evbanner${on ? " on" : ""}${soon ? " soon" : ""}" data-evsel="${esc(x.code)}" aria-selected="${on}" title="${tip}">${img}</button>`;
   }).join("")}</div>`;
   const info = [e.type === "hard" ? "" : tx("ev.kind." + evKind(e)), evSoon(e) ? tx("ev.starts", { when: evWhen(e.start) }) : "", tx("ev.ends", { when: evWhen(e.end) }), hard ? tx(hard.start > Date.now() ? "ev.hardFrom" : "ev.hardOn", { when: evWhen(hard.start) }) : ""].filter(Boolean).join(" · ");
+  const prev = evPrev(e);   // a comeback's overlapping point event, for the afterPrev toggle
   const hasRew = evRewards(e).length > 0;   // with point rewards, their table replaces the targets one
   const milesRows = inp.miles.map((p, i) => `<tr><td class="l"><label><input type="radio" name="evGoal" data-evgoal="${i}"${i === inp.goal ? " checked" : ""}> ${num("mile", p, `data-i="${i}" class="pts" max="999999"`)}<span class="evmileico" id="evMi${i}"></span></label></td><td class="l" id="evMs${i}"></td><td><button class="evx" data-evdelmile="${i}" title="${esc(tx("ev.remove"))}" aria-label="${esc(tx("ev.remove"))}">×</button></td></tr>`).join("");
   // comebacks have no points: what the runs earn is the shop currency, planned in the Targets card
@@ -461,7 +468,8 @@ function evRender() {
   box.innerHTML = `${top}
   ${banners}
   ${head}
-  ${evSoon(e) ? `<p class="muted evnote">${tx("ev.soon", { when: evWhen(e.start) })}</p>` : ""}
+  ${evAfter(e, inp) ? `<p class="muted evnote">${tx("ev.after", { name: esc(evName(evAfter(e, inp))), end: evWhen(evAfter(e, inp).end) })}</p>`
+    : evSoon(e) ? `<p class="muted evnote">${tx("ev.soon", { when: evWhen(e.start) })}</p>` : ""}
   <div class="evsum" id="evSum"></div>
   ${evPanes(`
     <section class="evcard" data-pane="energy"><h3>${tx("ev.h.energy")}</h3>
@@ -479,6 +487,7 @@ function evRender() {
         <label class="evpot evevent" title="${esc(tx("ev.in.potions.title"))}"><span>${tx("ev.in.potions")}</span>${spin(num("potions", inp.potions, 'data-slow="10"'))}<img src="img/potion_large.webp" alt=""></label>
         </div>
         <label class="evchk" title="${esc(tx("ev.auto.title"))}"><input type="checkbox" data-ev="inv.autoUse"${inv.autoUse ? " checked" : ""}> ${tx("ev.auto")}</label>
+        ${prev && prev.end > Date.now() ? `<label class="evchk" title="${esc(tx("ev.afterPrev.title", { name: evName(prev), when: evWhen(prev.end) }))}"><input type="checkbox" data-ev="afterPrev"${inp.afterPrev ? " checked" : ""}> ${tx("ev.afterPrev", { name: esc(evName(prev)) })}</label>` : ""}
       </div>
       <table class="putable evtable" id="evEnergy"></table>
     </section>
@@ -503,7 +512,7 @@ function evResults() {
   }
   const r = evCalc(e);
   $("evEnergy").innerHTML = r.en.rows.filter(([, v]) => v).map(([k, v, pot]) => `<tr><td class="l">${tx(k)}</td><td class="evrw">${pot ? `<img class="evico" src="img/potion_${pot}.webp" alt="">× ${nf(v / POT[pot])}` : ""}</td><td>${v < 0 ? "−" + nf(-v) : nf(v)}</td></tr>`).join("")
-    + `<tr class="evtot"><td class="l">${tx(evSoon(e) ? "ev.src.totalSoon" : "ev.src.total", { time: evLeft(r.en.ms) })}</td><td></td><td>${nf(r.free)}</td></tr>`;
+    + `<tr class="evtot"><td class="l">${tx(r.en.from > Date.now() ? "ev.src.totalSoon" : "ev.src.total", { time: evLeft(r.en.ms) })}</td><td></td><td>${nf(r.free)}</td></tr>`;
   const typed = r.inp.cur !== "" && r.inp.cur != null && r.inp.curT;
   // still the estimate: keep the box up to date, unless the player is typing in it
   if ($("evCur") && document.activeElement !== $("evCur")) $("evCur").value = r.est;
@@ -684,6 +693,7 @@ document.addEventListener("input", e => {
   if (k === "mat") { const ev = evSel(), m = { ...evInputs(ev).mats, [e.target.dataset.evmat]: v }; if (!v) delete m[e.target.dataset.evmat]; evSave(null, { mats: m }); return evResults(); }
   if (k.startsWith("inv.")) { const o = evOpt(); evSave({ inv: { ...o.inv, [k.slice(4)]: v } }); }
   else if (k === "mile") { const ev = evSel(), m = evInputs(ev).miles.slice(); m[+e.target.dataset.i] = +v || 0; evSave(null, { miles: m }); }
+  else if (k === "afterPrev") { evSave(null, { afterPrev: v }); return evRender(); }   // the note above the cards changes too
   else if (k === "cur") evSave(null, { cur: v, curT: Date.now(), bonus: 0 });   // typed points already count the potions used
   else evSave(null, { [k]: v });
   evResults();
