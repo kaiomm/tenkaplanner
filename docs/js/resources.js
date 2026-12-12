@@ -136,7 +136,6 @@ function resResults() {
     const el = $("resPq" + id); if (!el) continue;
     const more = n - (+o.pot[id] || 0);
     el.textContent = more > 0 ? "+" + dec(more, 0) : "";
-    el.title = tx("res.pot.craft", { r: potRecipe(+id) });
   }
   const exp = o.disc.reduce((a, n, k) => a + n * DISC_EXP[k], 0);
   $("resExp").textContent = tx("res.totalExp", { n: dec(exp, 0) });

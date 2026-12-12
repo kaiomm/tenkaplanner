@@ -60,7 +60,8 @@ const evDef = e => ({
   targets: [],             // the shop items ("currency:row") the player wants, first is most wanted: the Targets card plans them
   mats: {},                // stage materials the player wants, per item id: the Stage materials card plans their runs
   disc: {},                // discipline exp the player wants per element line (keyed by its first material's id)
-  afterPrev: false,        // comebacks: count only from the end of the point event they overlap (evPrev)
+  afterPrev: null,         // comebacks: count only from the end of the point event they overlap (evPrev); on by default
+                           // for the ones opened before they start (evRender), off for the others
   miles: evRerun(e) ? [3200] : [80000, 100000, 125000], goal: evRerun(e) ? 0 : 2,
 });
 const evInputs = e => ({ ...evDef(e), ...(evOpt().ev[e.code] || {}) });
@@ -449,6 +450,7 @@ function evRender() {
   }).join("")}</div>`;
   const info = [e.type === "hard" ? "" : tx("ev.kind." + evKind(e)), evSoon(e) ? tx("ev.starts", { when: evWhen(e.start) }) : "", tx("ev.ends", { when: evWhen(e.end) }), hard ? tx(hard.start > Date.now() ? "ev.hardFrom" : "ev.hardOn", { when: evWhen(hard.start) }) : ""].filter(Boolean).join(" · ");
   const prev = evPrev(e);   // a comeback's overlapping point event, for the afterPrev toggle
+  if (prev && evSoon(e) && inp.afterPrev == null) { evSave(null, { afterPrev: true }); inp.afterPrev = true; }
   const hasRew = evRewards(e).length > 0;   // with point rewards, their table replaces the targets one
   const milesRows = inp.miles.map((p, i) => `<tr><td class="l"><label><input type="radio" name="evGoal" data-evgoal="${i}"${i === inp.goal ? " checked" : ""}> ${num("mile", p, `data-i="${i}" class="pts" max="999999"`)}<span class="evmileico" id="evMi${i}"></span></label></td><td class="l" id="evMs${i}"></td><td><button class="evx" data-evdelmile="${i}" title="${esc(tx("ev.remove"))}" aria-label="${esc(tx("ev.remove"))}">×</button></td></tr>`).join("");
   // comebacks have no points: what the runs earn is the shop currency, planned in the Targets card
