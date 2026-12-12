@@ -1,4 +1,4 @@
-// TenkaPlanner: Resources planner. What the player's evolution and discipline materials add up to.
+// TenkaPlanner: Resources planner. What the player's evolution, discipline and potential materials add up to.
 // Plain script, loaded in order by index.html; all files share one global scope.
 
 // ---------- Evolution ----------
@@ -20,11 +20,38 @@ const DISC_COST = { SSR: [18000, 90000, 300000] };
 DISC_COST.SR = DISC_COST.SSR.map(c => c / 1.5);
 DISC_COST.R = DISC_COST.SR.map(c => c / 1.5);
 
-const RES_DEF = () => ({ evo: Object.fromEntries(ELEMENTS.map(e => [e, [0, 0, 0, 0]])), disc: [0, 0, 0, 0] });
+// ---------- Potential ----------
+// Lv1 to Lv3 come in a line per element (item ids IP300xx): 6 of Lv1 make a Lv2, 3 of Lv2 a Lv3. Lv4 and Lv5 are
+// crafted from them (recipes from the game's Alchemy_C table): a Lv4 from 4 Lv2 of one line and 4 Lv1 of
+// another, a Lv5 from 2 of its Lv4 and 3 Lv2 of a line.
+// shown claw, metal, bottles, jar, powder (wind, fire, water, light, dark), as the player sorts them
+const POT_ORDER = ["wind", "fire", "water", "light", "dark"];
+const POT_LINE = { fire: [30004, 30005, 30006], water: [30007, 30008, 30009], wind: [30001, 30002, 30003], light: [30010, 30011, 30012], dark: [30013, 30014, 30015] };
+// [id, [line, Lv2 or Lv1, count] or [Lv4 id, count], ...], in the game's order: the two Lv4 rows, then the Lv5 made from each
+const POT_ADV = [
+  [[30016, ["wind", 2], ["dark", 1]], [30018, ["fire", 2], ["water", 1]], [30020, ["water", 2], ["light", 1]], [30022, ["dark", 2], ["wind", 1]], [30024, ["wind", 2], ["water", 1]]],
+  [[30026, ["fire", 2], ["dark", 1]], [30028, ["light", 2], ["fire", 1]], [30030, ["dark", 2], ["wind", 1]], [30032, ["light", 2], ["light", 1]], [30034, ["water", 2], ["fire", 1]]],
+  [[30017, 30016, "dark"], [30019, 30018, "light"], [30021, 30020, "dark"], [30023, 30022, "water"], [30025, 30024, "light"]],
+  [[30027, 30026, "wind"], [30029, 30028, "wind"], [30031, 30030, "fire"], [30033, 30032, "water"], [30035, 30034, "fire"]],
+];
+const potIcon = id => `img/items/IP${id}.webp`;
+const potName = id => gameName(GAME_ITEMS[id]?.name) || "";
+// what the player has of each material, each counted with what it could be crafted into on its own (materials two
+// recipes share count for both): Lv2 and Lv3 with the lower levels, Lv4 and Lv5 with their recipes
+function potEq(have) {
+  const h = id => +have[id] || 0, eq = {};
+  for (const e of ELEMENTS) { const [a, b, c] = POT_LINE[e]; eq[b] = Math.floor(h(a) / 6) + h(b); eq[c] = Math.floor(eq[b] / 3) + h(c); }
+  for (const row of POT_ADV.slice(0, 2)) for (const [id, [la], [lb]] of row) eq[id] = Math.floor(Math.min(eq[POT_LINE[la][1]] / 4, h(POT_LINE[lb][0]) / 4)) + h(id);
+  for (const row of POT_ADV.slice(2)) for (const [id, from, l] of row) eq[id] = Math.floor(Math.min(eq[from] / 2, eq[POT_LINE[l][1]] / 3)) + h(id);
+  return eq;
+}
+
+const RES_DEF = () => ({ evo: Object.fromEntries(ELEMENTS.map(e => [e, [0, 0, 0, 0]])), disc: [0, 0, 0, 0], pot: {} });
 function resOpt() {
   const d = RES_DEF(), r = state.res || {};
   for (const e of ELEMENTS) d.evo[e] = d.evo[e].map((v, k) => +(r.evo?.[e]?.[k]) || 0);
   d.disc = d.disc.map((v, k) => +(r.disc?.[k]) || 0);
+  for (const [k, v] of Object.entries(r.pot || {})) if (+v) d.pot[k] = +v;
   return d;
 }
 
@@ -42,8 +69,39 @@ const pct = v => dec(v * 100, v < .1 ? 1 : 0) + "%";
 const RAR_GRAD = { SSR: "#d9a3ea, #f5d7ee 55%, #f1e8c0", SR: "#ecc66e, #f9f1ba", R: "#8fb0ec, #c0e2f7" };
 function resBar(v, r) {
   const full = v > 1 ? Math.ceil(v) - 1 : 0, part = Math.min(1, v - full), p = pct(v);
-  return `<div class="resfill" data-pct="${p}" role="img" aria-label="${p}" tabindex="0"><div class="resbar"><i style="width:${(part * 100).toFixed(1)}%; background-size:${part > 0 ? (100 / part).toFixed(1) : 100}% 100%; background-image:linear-gradient(90deg, ${RAR_GRAD[r]})"></i></div><span class="resx">${full ? "x" + full : ""}</span></div>`;
+  return `<div class="resfill" data-pct="${p}" role="img" aria-label="${p}" tabindex="0"><div class="resbar"><i style="width:${(part * 100).toFixed(1)}%; background-size:${part > 0 ? (100 / part).toFixed(1) : 100}% 100%; background-image:linear-gradient(90deg, ${RAR_GRAD[r]})"></i></div><span class="resx">${full ? "x" + full : ""}</span><span class="resbub">${p}</span></div>`;
 }
+
+// the potential card: a box per material for what the player has, and next to it, in green, how many more the
+// materials below it could make (its recipe on hover). Lv1 to Lv3 by element; each Lv4 on a row with the Lv5
+// it goes into.
+function potCard(o) {
+  // the icon, with its recipe in a bubble (icons and counts) shown on hover or tap, like the discipline bars
+  const img = (id, right) => { const r = potParts(id), name = esc(potName(id));
+    const bub = r.length ? `<span class="resbub${right ? " r" : ""}">${r.map(([x, n]) => `<span class="potpart"><img src="${potIcon(x)}" alt="${esc(potName(x))}">×${n}</span>`).join("")}</span>` : "";
+    return `<span class="potico${r.length ? " has" : ""}"${r.length ? ` data-pot="${id}" tabindex="0" role="button" aria-label="${name}: ${esc(tx("res.pot.craft", { r: potRecipe(id) }))}"` : ""}><img src="${potIcon(id)}" alt="${name}" title="${name}">${bub}</span>`; };
+  const cell = (id, iconAbove, right) => `<div class="potc${iconAbove ? " up" : ""}">${img(id, right)}<span class="potin">${spin(resNum("pot." + id, o.pot[id]))}<span class="potplus" id="resPq${id}"></span></span></div>`;
+  const lines = POT_ORDER.map(e => `<tr>${POT_LINE[e].map((id, k) => `<td>${cell(id, true, k === 2)}</td>`).join("")}</tr>`).join("");
+  const chains = k => POT_ADV[k].map((r, i) => `<tr><td>${cell(r[0])}</td><td class="potarrow">→</td><td>${cell(POT_ADV[k + 2][i][0])}</td></tr>`).join("");
+  return `<section class="evcard"><h3>${tx("res.h.pot")}</h3>
+      <table class="putable evtable restable pottable" id="resPot">
+        <thead><tr>${[1, 2, 3].map(n => `<th>${tx("res.tier", { n })}</th>`).join("")}</tr></thead>
+        <tbody>${lines}</tbody>
+      </table>
+      <table class="putable evtable restable pottable" id="resPotAdv">
+        <tbody><tr class="evch"><th colspan="3">${tx("res.tier", { n: 4 })} → ${tx("res.tier", { n: 5 })}</th></tr>${chains(0)}${chains(1)}</tbody>
+      </table>
+      <p class="muted evnote">${tx("res.pot.note")}</p>
+    </section>`;
+}
+// a material's recipe: [[ingredient id, count], ...] (none for Tier 1), and in words for the green count's tooltip
+function potParts(id) {
+  for (const e of ELEMENTS) { const [a, b, c] = POT_LINE[e]; if (id === b) return [[a, 6]]; if (id === c) return [[b, 3]]; }
+  for (const r of POT_ADV.slice(0, 2).flat()) if (r[0] === id) return [[POT_LINE[r[1][0]][1], 4], [POT_LINE[r[2][0]][0], 4]];
+  for (const r of POT_ADV.slice(2).flat()) if (r[0] === id) return [[r[1], 2], [POT_LINE[r[2]][1], 3]];
+  return [];
+}
+const potRecipe = id => potParts(id).map(([x, n]) => `${n} ${potName(x) || "#" + x}`).join(" + ");
 
 function resRender() {
   const box = $("resOut"); if (!box || state.view !== "res") return;
@@ -64,15 +122,24 @@ function resRender() {
       <div class="muted" id="resExp" style="margin-top:8px"></div>
       <table class="putable evtable restable" id="resDisc"></table>
     </section>
+    ${potCard(o)}
   </div>`;
   resResults();
+  if (!Object.keys(GAME_ITEMS).length) evLoad()?.then(() => { if (state.view === "res") resRender(); });   // the material names
 }
 
 // only the numbers change while typing, so the box being typed in keeps its focus
 function resResults() {
   if (!$("resExp")) return;
   const o = resOpt();
-  for (const e of ELEMENTS) { $("resE3" + e).textContent = dec(evo3(o.evo[e])); $("resE4" + e).textContent = dec(evo4(o.evo[e])); }
+  for (const e of ELEMENTS) { $("resE3" + e).textContent = dec(Math.floor(evo3(o.evo[e]) + 1e-9), 0); $("resE4" + e).textContent = dec(Math.floor(evo4(o.evo[e]) + 1e-9), 0); }   // whole materials only
+  const eq = potEq(o.pot);
+  for (const [id, n] of Object.entries(eq)) {   // what crafting adds to what the player has
+    const el = $("resPq" + id); if (!el) continue;
+    const more = n - (+o.pot[id] || 0);
+    el.textContent = more > 0 ? "+" + dec(more, 0) : "";
+    el.title = tx("res.pot.craft", { r: potRecipe(+id) });
+  }
   const exp = o.disc.reduce((a, n, k) => a + n * DISC_EXP[k], 0);
   $("resExp").textContent = tx("res.totalExp", { n: dec(exp, 0) });
   $("resDisc").innerHTML = `<thead><tr><th></th>${[1, 2, 3].map(n => `<th>${tx("res.room", { n })}</th>`).join("")}<th>${tx("res.all")}</th></tr></thead><tbody>`
@@ -85,8 +152,15 @@ function resResults() {
 document.addEventListener("input", e => {
   const k = e.target.dataset?.res; if (!k) return;
   const r = state.res = resOpt(), v = Math.max(0, +e.target.value || 0), p = k.split(".");
-  if (p[0] === "evo") r.evo[p[1]][+p[2]] = v; else r.disc[+p[1]] = v;
+  if (p[0] === "evo") r.evo[p[1]][+p[2]] = v; else if (p[0] === "pot") { if (v) r.pot[p[1]] = v; else delete r.pot[p[1]]; } else r.disc[+p[1]] = v;
   save(); resResults();
+});
+
+// a tap on a potential material's icon or its green count shows the recipe bubble until the next tap (again on it hides it)
+document.addEventListener("click", e => {
+  const plus = e.target.closest?.(".potplus"), t = plus ? plus.closest(".potc")?.querySelector(".potico.has") : e.target.closest?.(".potico.has");
+  for (const o of document.querySelectorAll(".potico.show")) if (o !== t) o.classList.remove("show");
+  t?.classList.toggle("show");
 });
 
 document.addEventListener("keydown", e => {

@@ -207,4 +207,5 @@ function render() {
     plRefresh();
   }
   if (!$("evplan").hidden) evRender();
+  if (!$("resplan").hidden) resRender();   // its tables are drawn in the page's language too
 }

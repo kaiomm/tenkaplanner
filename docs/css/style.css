@@ -380,11 +380,9 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
   -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 .resbar { flex: 1; height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; }
 .resbar i { display: block; height: 100%; border-radius: 4px; background-repeat: no-repeat; }
-.resfill::after { content: attr(data-pct); position: absolute; bottom: calc(100% + 6px); left: calc(50% - 14px); transform: translateX(-50%);   /* over the bar, not its x count */
-  padding: 2px 7px; border-radius: 6px; background: var(--text); color: var(--bg, #111); font-size: 12px; font-weight: 700;
-  white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 3; }
-.resfill.show::after, .resfill:focus-visible::after { opacity: 1; }
-@media (hover: hover) { .resfill:hover::after { opacity: 1; } }   /* touch screens keep :hover after a tap */
+.resfill .resbub { bottom: calc(100% + 6px); left: calc(50% - 14px); transform: translateX(-50%); }   /* over the bar, not its x count */
+.resfill.show .resbub, .resfill:focus-visible .resbub { opacity: 1; }
+@media (hover: hover) { .resfill:hover .resbub { opacity: 1; } }   /* touch screens keep :hover after a tap */
 .resfill:focus-visible { outline: none; }
 .resx { min-width: 22px; text-align: left; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #resDisc { width: 100%; }
@@ -417,7 +415,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
   #resplan .restable .resitem input[type=number] { width: 33px; padding: 3px 2px; text-align: center; }
   .resel { width: 20px; }
   .resfill { min-width: 0; gap: 3px; }
-  .resfill::after { left: calc(50% - 9.5px); }
+  .resfill .resbub { left: calc(50% - 9.5px); }
   .resbar { min-width: 22px; }
   .resx { min-width: 16px; font-size: 11px; }
   .resrar { height: 22px; }
@@ -464,7 +462,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 #resplan .resdisc .evspin input[type=number] { width: 84px; }
 @media all {
   #resplan .restable .evspin input[type=number] { width: 64px; }
-  #resplan .restable .resitem .evspin input[type=number] { width: 53px; }
+  #resplan .restable .resitem .evspin input[type=number] { width: 54px; padding: 3px 20px 3px 2px; }   /* the number centred left of the arrows */
   #resEvo label.resitem { flex-direction: column-reverse; gap: 1px; }   /* icon above the box, to make room for its arrows */
 }
 #resplan .resdisc .evarrows { top: 2px; right: 2px; bottom: 2px; width: 24px; border-radius: 0 999px 999px 0; overflow: hidden; }
@@ -475,3 +473,30 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 #evplan .evitems .evtable { width: 100%; }
 #evplan .evcurs, #evplan .evruns { margin-top: 10px; }
 #evplan .evcurs .evrewico { margin: 0; }
+html[lang="en"] #resEvo thead th:nth-last-child(-n+2) { white-space: nowrap; }   /* "As T3" on one line; the other languages wrap */
+/* potential materials: a box per material with what crafting adds in green beside it */
+#resplan .pottable { width: 100%; border-spacing: 0; }
+#resplan .pottable td { padding: 4px 2px; }
+#resPot thead th, #resPotAdv .evch th { text-align: center; }
+#resPotAdv { margin-top: 12px; }
+#resPotAdv .evch th { padding-top: 8px; color: var(--muted); font-weight: 600; }
+.potc { display: flex; align-items: center; gap: 4px; }
+.potc.up { flex-direction: column; gap: 2px; }
+.potc img { width: 26px; height: 26px; flex: none; }
+.potin { display: inline-flex; align-items: center; gap: 4px; }
+#resplan .potc .evspin input[type=number] { width: 58px; padding: 3px 22px 3px 4px; text-align: right; }
+.potplus { min-width: 30px; font-size: 12px; font-weight: 700; color: #57c785; font-variant-numeric: tabular-nums; cursor: help; }
+.potarrow { color: var(--muted); text-align: center; width: 12px; }
+/* the bubbles: a discipline bar's percentage, a potential material's recipe */
+.potico { position: relative; display: inline-flex; flex: none; }
+.potico.has { cursor: help; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.potico:focus-visible { outline: none; }
+.resbub { position: absolute; bottom: calc(100% + 4px); left: -4px; display: flex; align-items: center; gap: 3px; padding: 2px 7px;
+  border-radius: 6px; background: #0d0f14; border: 1px solid var(--line); color: var(--text); font-size: 12px; font-weight: 700;
+  white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .5); pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 3; }
+.potpart { display: inline-flex; align-items: center; gap: 1px; }
+.potpart + .potpart { margin-left: 6px; }
+.resbub.r { left: auto; right: -4px; }
+.resbub img { width: 20px; height: 20px; }
+.potico.show .resbub, .potico:focus-visible .resbub { opacity: 1; }
+@media (hover: hover) { .potico:hover .resbub { opacity: 1; } }

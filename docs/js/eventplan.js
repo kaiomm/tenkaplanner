@@ -450,14 +450,14 @@ function evRender() {
         ${field(tx("ev.in.pack"), `<input type="date" data-ev="inv.packEnd" value="${esc(inv.packEnd)}">`, tx("ev.in.pack.title"))}
         ${field(tx("ev.in.spend"), spin(num("inv.spend", inv.spend)), tx("ev.in.spend.title"))}
         ${field(tx("ev.in.energy"), iconAfter(spin(num("inv.energy", inv.energy, 'class="short"')), "energy"))}
-        ${field(tx("ev.in.demonite"), iconAfter(spin(num("inv.demonite", inv.demonite, 'step="250" class="wide"')), "demonite"))}
+        ${field(tx("ev.in.demonite"), iconAfter(spin(num("inv.demonite", inv.demonite, 'step="50" class="wide"')), "demonite"))}
         <div class="evpotrow">
         <fieldset class="evpots"><legend>${tx("ev.h.storage")}</legend>
-          <span class="evpot">${spin(num("inv.small", inv.small, `aria-label="${esc(tx("ev.in.small"))}"`))}<button type="button" class="evuse" data-evuse="small" title="${esc(tx("ev.use", { pot: tx("ev.in.small") }))}"><img src="img/potion_small.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.small") }))}"></button></span>
-          <span class="evpot">${spin(num("inv.medium", inv.medium, `aria-label="${esc(tx("ev.in.medium"))}"`))}<button type="button" class="evuse" data-evuse="medium" title="${esc(tx("ev.use", { pot: tx("ev.in.medium") }))}"><img src="img/potion_medium.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.medium") }))}"></button></span>
-          <span class="evpot">${spin(num("inv.large", inv.large, `aria-label="${esc(tx("ev.in.large"))}"`))}<button type="button" class="evuse" data-evuse="large" title="${esc(tx("ev.use", { pot: tx("ev.in.large") }))}"><img src="img/potion_large.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.large") }))}"></button></span>
+          <span class="evpot">${spin(num("inv.small", inv.small, `data-slow="10" aria-label="${esc(tx("ev.in.small"))}"`))}<button type="button" class="evuse" data-evuse="small" title="${esc(tx("ev.use", { pot: tx("ev.in.small") }))}"><img src="img/potion_small.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.small") }))}"></button></span>
+          <span class="evpot">${spin(num("inv.medium", inv.medium, `data-slow="10" aria-label="${esc(tx("ev.in.medium"))}"`))}<button type="button" class="evuse" data-evuse="medium" title="${esc(tx("ev.use", { pot: tx("ev.in.medium") }))}"><img src="img/potion_medium.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.medium") }))}"></button></span>
+          <span class="evpot">${spin(num("inv.large", inv.large, `data-slow="10" aria-label="${esc(tx("ev.in.large"))}"`))}<button type="button" class="evuse" data-evuse="large" title="${esc(tx("ev.use", { pot: tx("ev.in.large") }))}"><img src="img/potion_large.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.large") }))}"></button></span>
         </fieldset>
-        <label class="evpot evevent" title="${esc(tx("ev.in.potions.title"))}"><span>${tx("ev.in.potions")}</span>${spin(num("potions", inp.potions))}<img src="img/potion_large.webp" alt=""></label>
+        <label class="evpot evevent" title="${esc(tx("ev.in.potions.title"))}"><span>${tx("ev.in.potions")}</span>${spin(num("potions", inp.potions, 'data-slow="10"'))}<img src="img/potion_large.webp" alt=""></label>
         </div>
         <label class="evchk" title="${esc(tx("ev.auto.title"))}"><input type="checkbox" data-ev="inv.autoUse"${inv.autoUse ? " checked" : ""}> ${tx("ev.auto")}</label>
       </div>
@@ -637,16 +637,17 @@ document.addEventListener("focusout", e => { if (e.target.id === "evCur") setTim
     e.preventDefault();   // no keyboard, no focus change
     const box = b.closest(".evspin").querySelector("input"), d = +b.dataset.spin * (+box.step || 1);
     stop();
-    sp = { box, d, id: e.pointerId, y: e.clientY, v: +box.value || 0, moved: false, stepped: false };
+    // data-slow: boxes with small counts (potions) repeat and slide that many times slower
+    sp = { box, d, slow: +box.dataset.slow || 1, id: e.pointerId, y: e.clientY, v: +box.value || 0, moved: false, stepped: false };
     try { b.setPointerCapture(e.pointerId); } catch {}
-    sp.hold = setTimeout(() => { sp.stepped = true; sp.rep = setInterval(() => set((+sp.box.value || 0) + sp.d), 80); }, 400);
+    sp.hold = setTimeout(() => { sp.stepped = true; sp.rep = setInterval(() => set((+sp.box.value || 0) + sp.d), 80 * sp.slow); }, 400);
   });
   document.addEventListener("pointermove", e => {
     if (!sp || e.pointerId !== sp.id) return;
     const dy = sp.y - e.clientY;   // up raises
     if (!sp.moved && Math.abs(dy) < 8) return;
     if (!sp.moved) { sp.moved = true; clearTimeout(sp.hold); clearInterval(sp.rep); sp.v = +sp.box.value || 0; sp.y = e.clientY; return; }
-    set(sp.v + Math.sign(dy) * Math.round(Math.pow(Math.abs(dy) / 10, 1.6)) * Math.abs(sp.d));
+    set(sp.v + Math.sign(dy) * Math.round(Math.pow(Math.abs(dy) / 10, 1.6) / sp.slow) * Math.abs(sp.d));
   });
   const end = e => {
     if (!sp || e.pointerId !== sp.id) return;
