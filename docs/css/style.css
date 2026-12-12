@@ -254,8 +254,8 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
   .evsubtabs button { flex: 1 1 auto; padding: 6px 5px; font-size: 12px; white-space: nowrap; }
   .evsubtabs button.on { border-color: var(--accent); color: var(--accent); }
   #evplan .evgrid[data-show] > section { display: none; }
-  #evplan .evgrid[data-show="energy"] > [data-pane="energy"], #evplan .evgrid[data-show="points"] > [data-pane="points"],
-  #evplan .evgrid[data-show="rewards"] > [data-pane="rewards"], #evplan .evgrid[data-show="items"] > [data-pane="items"],
+  #evplan .evgrid[data-show="energy"] > [data-pane="energy"], #evplan .evgrid[data-show="points"] > [data-pane="points"], #evplan .evgrid[data-show="targets"] > [data-pane="targets"],
+  #evplan .evgrid[data-show="rewards"] > [data-pane="rewards"], #evplan .evgrid[data-show="items"] > [data-pane="items"], #evplan .evgrid[data-show="mats"] > [data-pane="mats"],
   #evplan .evgrid[data-show="shop"] > [data-pane="shop"], #evplan .evgrid[data-show="stars"] > [data-pane="stars"], #evplan .evgrid[data-show="stages"] > [data-pane="stages"] { display: block; }
 }
 .evstarbtn.on { color: #57c785; border-color: currentColor; }
@@ -471,6 +471,24 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 #evplan .evtgt { flex: none; margin-right: 4px; padding: 0 6px; line-height: 20px; }
 #evplan .evtgt.on { color: #57c785; border-color: currentColor; }
 #evplan .evitems .evtable { width: 100%; }
+#evplan .evmattable { width: 100%; }
+#evplan .evmattable td { text-align: center; }
+#evplan .evmat { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+#evplan .evmat .evrewico { width: 30px; height: 30px; margin: 0; }
+#evplan .evmat .evspin input[type=number] { width: 72px; }
+#evplan .evdisc td { text-align: right; }
+#evplan .evdisc td.l { text-align: left; }
+#evplan .evmatico { display: inline-flex; gap: 4px; }
+#evplan .evmatico .evrewico { width: 28px; height: 28px; margin: 0; }
+#evplan .evico.evheart { width: 22px; height: 22px; }
+#evplan .evrooms { margin-top: 8px; }
+#evplan .evrooms > div + div { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+#evplan .evrooms .resrar { height: 16px; width: auto; }
+#evplan .evtgts td { vertical-align: middle; }
+#evplan .evmvs { width: 20px; padding-right: 0; }
+#evplan .evmv { display: block; width: 20px; padding: 0; font-size: 9px; line-height: 14px; }
+#evplan .evmv + .evmv { margin-top: 2px; }
+#evplan .evmv:disabled { opacity: .25; cursor: default; }
 #evplan .evcurs, #evplan .evruns { margin-top: 10px; }
 #evplan .evcurs .evrewico { margin: 0; }
 html[lang="en"] #resEvo thead th:nth-last-child(-n+2) { white-space: nowrap; }   /* "As T3" on one line; the other languages wrap */

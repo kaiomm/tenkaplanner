@@ -12,13 +12,11 @@ const evo4 = t => t[3] + evo3(t) / 5;
 
 // ---------- Discipline ----------
 // Each character has 3 discipline rooms. The materials give 100, 200, 500 or 2000 exp, and a room costs, by rarity,
-// SSR 18k / 90k / 300k exp, SR two thirds of that and R two thirds again.
+// SSR 18k / 90k / 300k exp, SR 12k / 60k / 200k and R 10k / 40k / 80k (Data Room's stat calculator).
 const DISC_EXP = [100, 200, 500, 2000];
 // the in-game rarity colours of the four materials: grey, blue, gold and pink
 const DISC_COL = ["#b4b9c4", "#5aa7ff", "#f0a95a", "#e07be6"];
-const DISC_COST = { SSR: [18000, 90000, 300000] };
-DISC_COST.SR = DISC_COST.SSR.map(c => c / 1.5);
-DISC_COST.R = DISC_COST.SR.map(c => c / 1.5);
+const DISC_COST = { SSR: [18000, 90000, 300000], SR: [12000, 60000, 200000], R: [10000, 40000, 80000] };
 
 // ---------- Potential ----------
 // Lv1 to Lv3 come in a line per element (item ids IP300xx): 6 of Lv1 make a Lv2, 3 of Lv2 a Lv3. Lv4 and Lv5 are
@@ -80,7 +78,7 @@ function potCard(o) {
   const img = (id, right) => { const r = potParts(id), name = esc(potName(id));
     const bub = r.length ? `<span class="resbub${right ? " r" : ""}">${r.map(([x, n]) => `<span class="potpart"><img src="${potIcon(x)}" alt="${esc(potName(x))}">×${n}</span>`).join("")}</span>` : "";
     return `<span class="potico${r.length ? " has" : ""}"${r.length ? ` data-pot="${id}" tabindex="0" role="button" aria-label="${name}: ${esc(tx("res.pot.craft", { r: potRecipe(id) }))}"` : ""}><img src="${potIcon(id)}" alt="${name}" title="${name}">${bub}</span>`; };
-  const cell = (id, iconAbove, right) => `<div class="potc${iconAbove ? " up" : ""}">${img(id, right)}<span class="potin">${spin(resNum("pot." + id, o.pot[id]))}<span class="potplus" id="resPq${id}"></span></span></div>`;
+  const cell = (id, iconAbove, right) => `<div class="potc${iconAbove ? " up" : ""}">${img(id, right)}<span class="potin">${spin(resNum("pot." + id, o.pot[id], 'data-slow="5"'))}<span class="potplus" id="resPq${id}"></span></span></div>`;
   const lines = POT_ORDER.map(e => `<tr>${POT_LINE[e].map((id, k) => `<td>${cell(id, true, k === 2)}</td>`).join("")}</tr>`).join("");
   const chains = k => POT_ADV[k].map((r, i) => `<tr><td>${cell(r[0])}</td><td class="potarrow">→</td><td>${cell(POT_ADV[k + 2][i][0])}</td></tr>`).join("");
   return `<section class="evcard"><h3>${tx("res.h.pot")}</h3>
@@ -107,7 +105,7 @@ function resRender() {
   const box = $("resOut"); if (!box || state.view !== "res") return;
   const o = resOpt();
   const evoRows = ELEMENTS.map((e, i) => `<tr><th class="l"><img src="${elIcon(i)}" alt="${tx("el." + e)}" title="${tx("el." + e)}" class="resel"> <span class="resname">${tx("el." + e)}</span></th>
-    ${o.evo[e].map((v, k) => `<td><label class="resitem">${spin(resNum(`evo.${e}.${k}`, v, 'enterkeyhint="next"'))}<img src="${evoIcon(i, k)}" alt=""></label></td>`).join("")}
+    ${o.evo[e].map((v, k) => `<td><label class="resitem">${spin(resNum(`evo.${e}.${k}`, v, 'enterkeyhint="next" data-slow="5"'))}<img src="${evoIcon(i, k)}" alt=""></label></td>`).join("")}
     ${[3, 4].map(n => `<td class="restot"><span class="resitem"><span id="resE${n}${e}"></span><img src="${evoIcon(i, n - 1)}" alt=""></span></td>`).join("")}</tr>`).join("");
   const discIn = DISC_EXP.map((x, k) => `<label class="resdisc" style="--rc:${DISC_COL[k]}">${spin(resNum(`disc.${k}`, o.disc[k]))}<span class="resexp">+${dec(x, 0)}</span></label>`).join("");
   box.innerHTML = `<div class="evgrid">
