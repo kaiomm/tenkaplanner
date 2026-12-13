@@ -1,6 +1,6 @@
 # TenkaPlanner
 
-A planner for the game TenkafuMA. It runs in the browser, with nothing to install:
+A planner for the game TenkafuMA.
 **https://tenkaplanner.com/**
 
 It helps you keep track of your characters and plan what to do next:
