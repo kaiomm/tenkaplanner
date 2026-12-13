@@ -357,6 +357,8 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 #evplan .evshop input.evstock { width: calc(var(--d, 2) * 1ch + 30px); min-width: 0; padding: 3px 22px 3px 4px; text-align: right; }
 /* − and + around the stock, big enough for a thumb; the box between them can still be typed in */
 .evshoptab b { width: 22px; text-align: center; font-size: 16px; }
+.evmistabs .evshoptab { padding: 4px 8px; font-size: 12px; }
+.evmiswhen { font-size: 11px; }
 .evshoptab.on { border-color: var(--accent); color: var(--accent); }
 .evprice { display: inline-flex; align-items: center; gap: 3px; } .evprice .evrewico { width: 20px; height: 20px; }
 .evrewico { width: 28px; height: 28px; border-radius: 4px; flex: none; }
@@ -435,6 +437,10 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 #evplan .evpts .evtable { width: 100%; }
 /* one column, like the Energy card beside it */
 #evplan .evgrid > .evpts { grid-column: auto; justify-self: stretch; width: auto; }
+#evPotNote { grid-column: 1 / -1; margin: 0; }
+#evPotNote:empty { display: none; }
+.evgoalp { white-space: nowrap; cursor: pointer; }
+.evgoalp input { margin: 0 2px 0 0; vertical-align: -2px; }
 .evrewst .evico { width: 14px; height: 14px; vertical-align: -2px; margin-left: 2px; }
 /* as tall as the row (the Energy card beside it): its rewards list fills what's left */
 @media (min-width: 701px) {
@@ -518,3 +524,17 @@ html[lang="en"] #resEvo thead th:nth-last-child(-n+2) { white-space: nowrap; }  
 .resbub img { width: 20px; height: 20px; }
 .potico.show .resbub, .potico:focus-visible .resbub { opacity: 1; }
 @media (hover: hover) { .potico:hover .resbub { opacity: 1; } }
+
+/* All missions popup: the tabs as in the game, the list below */
+.evh3btn { display: flex; align-items: center; gap: 8px; }
+.evmisall { margin-left: auto; padding: 2px 8px; font-size: 12px; font-weight: normal; }
+.misdlg { width: min(640px, 94vw); }
+.mishead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.mishead h3 { margin: 0; flex: 1; }
+.mistabs { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-areas: "daily weekly monthly" "personal event guild"; gap: 6px; margin-bottom: 10px; }
+.mistab { padding: 8px 6px; font-size: 13px; }
+.mistab.on { border-color: var(--accent); color: var(--accent); }
+.mis-daily { grid-area: daily; } .mis-weekly { grid-area: weekly; } .mis-monthly { grid-area: monthly; }
+.mis-personal { grid-area: personal; } .mis-event { grid-area: event; } .mis-guild { grid-area: guild; }
+.mislist { max-height: min(60vh, 520px); overflow: auto; }
+.mislist .evtable { width: 100%; }

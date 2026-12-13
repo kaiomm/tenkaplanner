@@ -24,7 +24,9 @@ function dayGifts(r, inv) {
 // "other"), rerun, hard (the code of its hard mode), start / end / close (ISO, UTC+8), name {en, ko, jp, sc, tc},
 // banner, points [[points, kind, id, amount]], stars [[stars, kind, id, amount]], shop [{currency, items}]}.
 // data/items.json: item id -> {pic, name}; coins and demonite are k1 and k2. Both load when the planner first opens.
-let evCache = null, evLoading = null, evErr = false, GAME_ITEMS = {};
+// data/missions/event.json: the dated missions, id -> {order, type, param, param2, target, reward [kind, id, amount],
+// start, end, name}; loaded after the events, for the Mission rewards card (evMissions).
+let evCache = null, evLoading = null, evErr = false, GAME_ITEMS = {}, EV_MISSIONS = null;
 function evLoad() {
   if (evCache || evLoading) return evLoading;
   evLoading = (async () => {
@@ -32,6 +34,8 @@ function evLoad() {
       const [ev, items, meta] = await Promise.all(["events", "items", "meta"].map(gameJson));
       GAME_ITEMS = items;
       evCache = { t: Date.parse(meta.dumped) || 0, list: Object.entries(ev).map(([code, x]) => ({ ...x, code, start: Date.parse(x.start), end: Date.parse(x.end) })) };
+      gameJson("missions/event").then(m => { EV_MISSIONS = Object.entries(m).map(([id, x]) => ({ ...x, id: +id, start: Date.parse(x.start), end: Date.parse(x.end) })); evRender(); })
+        .catch(err => console.warn("Mission data failed:", err));
     } catch (err) {
       console.warn("Event data failed:", err);
       evErr = true;
@@ -52,10 +56,12 @@ const evOpt = () => { const o = state.evplan || {}; return { sel: o.sel || "", i
 const evName = e => e.name[curLang()] || e.name.en || e.code;
 const evRerun = e => !!e.rerun;   // comebacks: a shop paid with the event's currency instead of point rewards
 const evKind = e => evRerun(e) ? "rerun" : "normal";
-// potions: event potions still to earn, filled from the point rewards the first time the event is opened (seeded);
+// Event potions still to earn (evPotSplit): the ones in the point rewards up to the target (goalP, the last reward when
+// unset) that weren't handed out yet, plus potExtra, what the player added (or took away) in the box.
+// potions, seeded: the count kept before targets, turned into potExtra once (evTick).
 // got: points of the rewards whose potions were handed out; bonus: points from potions used since the points were typed.
 const evDef = e => ({
-  cur: "", potions: 0, got: [], seeded: false, bonus: 0,
+  cur: "", potions: 0, got: [], seeded: false, bonus: 0, goalP: null, potExtra: null,
   stock: {}, wallet: {},   // shop: stock left per "currency:row" as the player edits it; currency the player has, per currency
   targets: [],             // the shop items ("currency:row") the player wants, first is most wanted: the Targets card plans them
   mats: {},                // stage materials the player wants, per item id: the Stage materials card plans their runs
@@ -65,6 +71,20 @@ const evDef = e => ({
   miles: evRerun(e) ? [3200] : [80000, 100000, 125000], goal: evRerun(e) ? 0 : 2,
 });
 const evInputs = e => ({ ...evDef(e), ...(evOpt().ev[e.code] || {}) });
+// the point rewards that give event potions
+const evPotRewards = e => evRewards(e).filter(r => r[1] === 4 && r[2] === POT_REWARD);
+// the target of the Points card: the reward the player picked, or the last one
+function evGoalP(e, inp) {
+  const ps = evRewards(e).map(r => r[0]);
+  return !ps.length ? null : ps.includes(inp.goalP) ? inp.goalP : Math.max(...ps);
+}
+// the event potions still to earn: from the rewards up to the target, and added by the player
+function evPotSplit(e, inp) {
+  const g = evGoalP(e, inp), got = inp.got || [];
+  const rew = g == null ? 0 : evPotRewards(e).filter(r => r[0] <= g && !got.includes(r[0])).reduce((s, r) => s + r[3], 0);
+  const extra = inp.potExtra != null ? +inp.potExtra || 0 : Math.max(0, (+inp.potions || 0) - (inp.seeded ? rew : 0));
+  return { rew, extra, total: Math.max(0, rew + extra), goal: g };
+}
 function evSave(patch, evPatch) {
   const o = evOpt();
   if (patch) Object.assign(o, patch);
@@ -107,7 +127,7 @@ function evEnergy(e, inv, inp, now = Date.now()) {
     ["ev.src.weekly", POT.large * g.weekly, "large"],   // 2 large potions a week
     ["ev.src.login", POT.small * g.login, "small"],     // 2 small potions each login day
     ["ev.src.pack", POT.large * g.pack, "large"],       // 1 large potion a day
-    ["ev.src.eventPot", 100 * (+inp.potions || 0)],
+    ["ev.src.eventPot", 100 * evPotSplit(e, inp).total],
     ["ev.src.storage", after ? 0 : POT.large * (+inv.large || 0) + POT.medium * (+inv.medium || 0) + POT.small * (+inv.small || 0)],
     ["ev.src.spend", -(+inv.spend || 0) * fd],
   ];
@@ -130,7 +150,7 @@ function evEstimate(e, inp = evInputs(e)) {
 // - at each server reset, the login, weekly mission and monthly card potions;
 // - when the points reach a reward with event potions, those potions leave "still to earn".
 // They go to storage, or with autoUse they are used at once and their points added to the estimate (which can reach
-// more rewards). The first time an event is opened, its potions still to earn are filled from all its rewards.
+// more rewards).
 // Events that ended are left out: what was pending for them no longer matters.
 function evTick(now = Date.now()) {
   const o = evOpt(), inv = o.inv, act = evActive();
@@ -145,18 +165,17 @@ function evTick(now = Date.now()) {
     else { inv.large = (+inv.large || 0) + large; inv.small = (+inv.small || 0) + small; }
     inv.resetT = r; changed = true;
   }
-  // coming events too, so their event potions still to earn are filled in before they start
+  // coming events too, so the potions of the rewards they already reached aren't counted as still to earn
   for (const e of [...act, ...evUpcoming().filter(x => x.type === "point")]) {
-    const pots = evRewards(e).filter(r => r[1] === 4 && r[2] === POT_REWARD);
-    if (!pots.length) continue;
+    const pots = evPotRewards(e);
     let inp = inpOf(e);
-    // first open: every reward potion is still to earn; the ones already reached are handed out just below
-    if (!inp.seeded) { inp = { ...inp, seeded: true, got: [], potions: pots.reduce((s, r) => s + r[3], 0) }; changed = true; }
+    // the old single count becomes what the player added, before any reward is handed out with the new count
+    if (inp.potExtra == null) { inp = { ...inp, potExtra: evPotSplit(e, inp).extra }; changed = true; }
     for (;;) {
       const est = evEstimate(e, inp), hit = pots.find(r => r[0] <= est && !inp.got.includes(r[0]));
       if (!hit) break;
       const n = pots.filter(r => r[0] === hit[0]).reduce((s, r) => s + r[3], 0);
-      inp = { ...inp, got: [...inp.got, hit[0]], potions: Math.max(0, (+inp.potions || 0) - n) };
+      inp = { ...inp, got: [...inp.got, hit[0]] };
       if (inv.autoUse) inp.bonus = (+inp.bonus || 0) + n * POT.large * EV_RATE[evKind(e)];
       else inv.large = (+inv.large || 0) + n;
       changed = true;
@@ -258,8 +277,9 @@ function evCalc(e) {
   const en = evEnergy(e, inv, inp), free = en.total;
   const refillsFor = pts => Math.max(0, Math.ceil((pts - cur - free * rate) / (REFILL_E * rate) - 1e-9));
   const miles = inp.miles.map(p => ({ p, refills: refillsFor(p), reached: cur >= p }));
-  // with a point rewards table there is no goal: the table shows what each reward takes
-  const goal = evRewards(e).length || evRerun(e) ? null : miles[inp.goal] || null, kPts = goal ? goal.refills : 0;
+  // with a point rewards table the goal is the reward picked as the target (its radio); comebacks have none
+  const gp = evRerun(e) ? null : evGoalP(e, inp);
+  const goal = evRerun(e) ? null : gp != null ? { p: gp, refills: refillsFor(gp), reached: cur >= gp } : miles[inp.goal] || null, kPts = goal ? goal.refills : 0;
   // more refills only when the target items need more energy than that
   const items = itemsPlan(e, inp), kItems = Math.max(0, Math.ceil((items.energy - free) / REFILL_E - 1e-9));
   const k = Math.max(kPts, kItems);
@@ -279,7 +299,11 @@ function rewardParts([, kind, id, count]) {
     const src = it ? `img/items/${it.pic}.webp` : ev?.unit?.pic ? `img/items/${ev.unit.pic}.webp` : "";
     return { src, name: `${ev ? evUnit(ev) : tx("ev.th.points")} × ${nf(count)}` };
   }
-  if (kind > 4) return { src: "", name: `? × ${nf(count)}` };   // a kind the site doesn't know (badges, titles)
+  if (kind > 4) {   // Dragon Jade (6), Conquest Level EXP (7), titles (16, shown with their own badge): "k<kind>_<id>"
+    const it = GAME_ITEMS[`k${kind}_${id}`];
+    if (it) return { src: `img/items/${it.badge || it.pic}.webp`, name: gameName(it.name) + (it.badge ? "" : ` × ${nf(count)}`) };   // a title has no count
+    return { src: "", name: `? × ${nf(count)}` };   // a kind the dump hasn't named (badges, titles)
+  }
   // coins (1/0) and demonite (2/1) are "k1" and "k2"; another id of those kinds (Souls, 2/2) is "k<kind>_<id>"
   const it = GAME_ITEMS[kind === 4 ? String(id) : id <= 1 ? "k" + kind : `k${kind}_${id}`];
   return { src: it ? `img/items/${it.pic}.webp` : "", name: `${it ? gameName(it.name) : "#" + id} × ${nf(count)}` };
@@ -316,9 +340,13 @@ function starsCard(h) {
 
 // The point rewards table. On a running event it sits in the Points card, each row with its status; an event not
 // started yet lists the rewards alone.
+// soon: the Rewards card's plain list; otherwise the Points card's, with a status and a radio to pick the target
 function rewardsTable(e, soon = false) {
+  const g = soon ? null : evGoalP(e, evInputs(e)), seen = new Set(), t = esc(tx("ev.th.mile"));
+  // one radio per points value, on its first row
+  const pts = p => soon || seen.has(p) ? nf(p) : (seen.add(p), `<label class="evgoalp"><input type="radio" name="evGoalP" data-evgoalp="${p}" title="${t}" aria-label="${t}: ${nf(p)}"${p === g ? " checked" : ""}> ${nf(p)}</label>`);
   return `<div class="evrewscroll evpoints"><table class="putable evtable"><thead><tr><th title="${esc(evUnit(e))}">${evUnitIco(e) || tx("ev.th.points")}</th><th class="l">${tx("ev.th.reward")}</th>${soon ? "" : `<th class="l">${tx("ev.th.status")}</th>`}</tr></thead>
-      <tbody>${evRewards(e).map(r => `<tr data-rewp="${r[0]}"><td>${nf(r[0])}</td><td class="l"><span class="evrew">${rewardHtml(r)}</span></td>${soon ? "" : `<td class="l evrewst"></td>`}</tr>`).join("")}</tbody></table></div>`;
+      <tbody>${evRewards(e).map(r => `<tr data-rewp="${r[0]}"><td>${pts(r[0])}</td><td class="l"><span class="evrew">${rewardHtml(r)}</span></td>${soon ? "" : `<td class="l evrewst"></td>`}</tr>`).join("")}</tbody></table></div>`;
 }
 function rewardsCard(e) {
   if (!evRewards(e).length) return "";
@@ -329,6 +357,74 @@ function rewardsCard(e) {
 // currency. Each row is [kind, id, amount, price, stock]; stock 0 is unlimited. A currency tab totals what its
 // limited items cost. The tab shown is remembered per event until the page reloads.
 const evShopTab = {};
+// ---------- Mission rewards (from data/missions/event.json) ----------
+// A mission belongs to the event whose stage it asks to clear; one without a stage belongs to the point or hard mode
+// event that starts at the same time (the Events tab missions, the banner's trial stages and level-ups).
+function evMissions(e) {
+  if (!EV_MISSIONS || !evCache) return [];
+  const stageOf = new Map(evCache.list.flatMap(x => (x.stages || []).map(s => [s.id, x.code])));
+  const owner = m => {
+    if ((m.type === 5 || m.type === 9) && stageOf.has(m.param)) return stageOf.get(m.param);
+    const same = evCache.list.filter(x => (x.type === "point" || x.type === "hard") && x.start === m.start);
+    return (same.find(x => x.end === m.end) || same[0])?.code;
+  };
+  return EV_MISSIONS.filter(m => owner(m) === e.code).sort((a, b) => a.order - b.order || a.id - b.id);
+}
+// The card: the event's missions and their rewards; a point event with a hard mode gets a tab for each.
+const evMisTab = {};
+function missionsCard(e) {
+  const hard = evHard(e), tabs = [{ key: "ev", e, list: evMissions(e) }];
+  if (hard) tabs.push({ key: "hard", e: hard, list: evMissions(hard) });
+  const have = tabs.filter(t => t.list.length);
+  if (!have.length) return "";
+  const on = have.find(t => t.key === evMisTab[e.code]) || have[0];
+  const name = m => esc(m.name?.[curLang()] || m.name?.en || "#" + m.id);
+  // when a mission opens later or closes at another time than its event
+  const when = m => [m.start > on.e.start ? tx("ev.mis.from", { when: evWhen(m.start) }) : "", m.end && m.end !== on.e.end ? tx("ev.mis.until", { when: evWhen(m.end) }) : ""].filter(Boolean).join(" · ");
+  return `<section class="evcard evrewards evmissions" data-pane="missions"><h3 class="evh3btn">${tx("ev.h.missions")}<button type="button" class="evmisall" data-evmisall>${tx("mis.all")}</button></h3>
+    ${have.length > 1 ? `<div class="evshoptabs evmistabs" role="tablist">${have.map(t => `<button role="tab" class="evshoptab${t === on ? " on" : ""}" data-evmis="${t.key}" aria-selected="${t === on}">${tx(t.key === "hard" ? "ev.mis.hard" : "ev.mis.event")}</button>`).join("")}</div>` : ""}
+    <div class="evrewscroll"><table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.mission")}</th><th class="l">${tx("ev.th.reward")}</th></tr></thead>
+      <tbody>${on.list.map(m => { const w = when(m);
+        return `<tr><td class="l">${name(m)}${w ? `<div class="muted evmiswhen">${esc(w)}</div>` : ""}</td><td class="l"><span class="evrew">${rewardHtml([0, ...m.reward])}</span></td></tr>`; }).join("")}</tbody></table></div>
+  </section>`;
+}
+
+// The All missions popup: every mission of the game, a tab per list as in the game (data/missions/<tab>.json, each
+// loaded the first time its tab opens). Events: the ones not over. No season pass tab: those missions aren't in the game.
+const MIS_TABS = ["daily", "weekly", "monthly", "personal", "event", "guild"], MIS_FILES = {};
+let misTab = "daily";
+function misList(tab) {
+  if (tab === "event") return (EV_MISSIONS || []).filter(m => !(m.end <= Date.now())).sort((a, b) => a.start - b.start || a.order - b.order || a.id - b.id);
+  const f = MIS_FILES[tab]; if (!f) return null;
+  const l = Object.entries(f).map(([id, x]) => ({ ...x, id: +id }));
+  return l.sort((a, b) => a.order - b.order || a.id - b.id);
+}
+function misDlgHtml() {
+  const l = misList(misTab), name = m => esc(m.name?.[curLang()] || m.name?.en || "#" + m.id);
+  const when = m => misTab === "event" && m.start ? `<div class="muted evmiswhen">${esc(evWhen(m.start))} – ${esc(evWhen(m.end))}</div>` : "";
+  const body = l == null ? `<p class="muted">${tx("mis.loading")}</p>` : !l.length ? `<p class="muted">${tx("mis.none")}</p>`
+    : `<div class="mislist"><table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.mission")}</th><th class="l">${tx("ev.th.reward")}</th></tr></thead>
+      <tbody>${l.map(m => `<tr><td class="l">${name(m)}${when(m)}</td><td class="l"><span class="evrew">${rewardHtml([0, ...m.reward])}</span></td></tr>`).join("")}</tbody></table></div>`;
+  return `<div class="mishead"><h3>${tx("mis.title")}</h3><button type="button" class="evx" data-misclose title="${esc(tx("mis.close"))}" aria-label="${esc(tx("mis.close"))}">×</button></div>
+    <div class="mistabs" role="tablist">${MIS_TABS.map(t => `<button role="tab" class="mistab mis-${t}${t === misTab ? " on" : ""}" data-mistab="${t}" aria-selected="${t === misTab}">${tx("mis.tab." + t)}</button>`).join("")}</div>
+    ${body}`;
+}
+function misShow(tab = misTab) {
+  misTab = tab;
+  let d = $("misDlg");
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "misDlg"; d.className = "misdlg"; document.body.appendChild(d);
+    d.addEventListener("click", e => {
+      if (e.target === d || e.target.closest("[data-misclose]")) return d.close();
+      const b = e.target.closest("[data-mistab]"); if (b) misShow(b.dataset.mistab);
+    });
+  }
+  d.innerHTML = misDlgHtml();
+  if (!d.open) d.showModal();
+  if (tab !== "event" && !MIS_FILES[tab]) gameJson("missions/" + tab).then(f => { MIS_FILES[tab] = f; if (d.open && misTab === tab) d.innerHTML = misDlgHtml(); })
+    .catch(err => { console.warn("Mission data failed:", err); });
+}
+
 function shopCard(e) {
   const inp = evInputs(e);
   const tabs = (e.shop || []).map(t => ({ key: String(t.currency), currency: t.currency,
@@ -415,7 +511,7 @@ const field = (label, input, title = "", icon = "") => `<label class="evf"${titl
 // Phones show one card at a time, picked from a row of tabs above them (one per card the page has);
 // wider screens show every card and hide the tabs (see .evsubtabs in style.css).
 let evPane = "energy";
-const EV_PANES = ["energy", "points", "targets", "rewards", "items", "shop", "mats", "stages", "stars"];
+const EV_PANES = ["energy", "points", "targets", "rewards", "items", "shop", "mats", "missions", "stages", "stars"];
 function evPanes(cards) {
   const have = EV_PANES.filter(k => cards.includes(`data-pane="${k}"`));
   const on = have.includes(evPane) ? evPane : have[0];
@@ -466,7 +562,7 @@ function evRender() {
     <a href="https://tkfmdata.com/${lang}/event/?code=${encodeURIComponent(e.code)}" target="_blank" rel="noopener">TKFM Data Room ↗</a>
     <div class="muted">${esc(info)}</div></div>`;
   // a hard mode: only its star rewards
-  if (e.type === "hard") { box.innerHTML = `${top}${banners}${head}${evPanes(starsCard(e) + stagesCard(e))}`; return; }
+  if (e.type === "hard") { box.innerHTML = `${top}${banners}${head}${evPanes(starsCard(e) + missionsCard(e) + stagesCard(e))}`; return; }
   box.innerHTML = `${top}
   ${banners}
   ${head}
@@ -486,8 +582,9 @@ function evRender() {
           <span class="evpot">${spin(num("inv.medium", inv.medium, `data-slow="10" aria-label="${esc(tx("ev.in.medium"))}"`))}<button type="button" class="evuse" data-evuse="medium" title="${esc(tx("ev.use", { pot: tx("ev.in.medium") }))}"><img src="img/potion_medium.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.medium") }))}"></button></span>
           <span class="evpot">${spin(num("inv.large", inv.large, `data-slow="10" aria-label="${esc(tx("ev.in.large"))}"`))}<button type="button" class="evuse" data-evuse="large" title="${esc(tx("ev.use", { pot: tx("ev.in.large") }))}"><img src="img/potion_large.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.large") }))}"></button></span>
         </fieldset>
-        <label class="evpot evevent" title="${esc(tx("ev.in.potions.title"))}"><span>${tx("ev.in.potions")}</span>${spin(num("potions", inp.potions, 'data-slow="10"'))}<img src="img/potion_large.webp" alt=""></label>
+        <label class="evpot evevent" title="${esc(tx("ev.in.potions.title"))}"><span>${tx("ev.in.potions")}</span>${spin(num("potions", evPotSplit(e, inp).total, 'data-slow="10"'))}<img src="img/potion_large.webp" alt=""></label>
         </div>
+        <p class="muted evnote" id="evPotNote"></p>
         <label class="evchk" title="${esc(tx("ev.auto.title"))}"><input type="checkbox" data-ev="inv.autoUse"${inv.autoUse ? " checked" : ""}> ${tx("ev.auto")}</label>
         ${prev && prev.end > Date.now() ? `<label class="evchk" title="${esc(tx("ev.afterPrev.title", { name: evName(prev), when: evWhen(prev.end) }))}"><input type="checkbox" data-ev="afterPrev"${inp.afterPrev ? " checked" : ""}> ${tx("ev.afterPrev", { name: esc(evName(prev)) })}</label>` : ""}
       </div>
@@ -498,6 +595,7 @@ function evRender() {
       : (e.shop || []).some(t => t.items.some(r => r[4])) ? `<section class="evcard evrewards evitems" data-pane="targets"><h3>${tx("ev.h.targets")}</h3><div id="evPlanOut"></div></section>` : ""}
     ${shopCard(e)}
     ${evRerun(e) ? matsCard(e, inp) : ""}
+    ${missionsCard(e)}
     ${stagesCard(e)}`)}`;
   evResults();
 }
@@ -508,11 +606,15 @@ function evResults() {
   // potions handed out since: show the new counts, except in the box being typed in
   if (evTick()) {
     const o = evOpt(), inp = evInputs(e);
-    for (const [k, v] of [["inv.small", o.inv.small], ["inv.medium", o.inv.medium], ["inv.large", o.inv.large], ["potions", inp.potions]]) {
+    for (const [k, v] of [["inv.small", o.inv.small], ["inv.medium", o.inv.medium], ["inv.large", o.inv.large], ["potions", evPotSplit(e, inp).total]]) {
       const box = document.querySelector(`#evOut [data-ev="${k}"]`); if (box && box !== document.activeElement) box.value = v;
     }
   }
   const r = evCalc(e);
+  // where the event potions still to earn come from
+  const ps = evPotSplit(e, r.inp), pn = $("evPotNote");
+  if (pn) pn.textContent = [ps.rew ? tx("ev.pot.rew", { n: nf(ps.rew), p: nf(ps.goal) }) : ps.goal != null && evPotRewards(e).length ? tx("ev.pot.rew0", { p: nf(ps.goal) }) : "",
+    ps.extra > 0 ? tx("ev.pot.added", { n: nf(ps.extra) }) : ps.extra < 0 ? tx("ev.pot.removed", { n: nf(-ps.extra) }) : ""].filter(Boolean).join(" ");
   $("evEnergy").innerHTML = r.en.rows.filter(([, v]) => v).map(([k, v, pot]) => `<tr><td class="l">${tx(k)}</td><td class="evrw">${pot ? `<img class="evico" src="img/potion_${pot}.webp" alt="">× ${nf(v / POT[pot])}` : ""}</td><td>${v < 0 ? "−" + nf(-v) : nf(v)}</td></tr>`).join("")
     + `<tr class="evtot"><td class="l">${tx(r.en.from > Date.now() ? "ev.src.totalSoon" : "ev.src.total", { time: evLeft(r.en.ms) })}</td><td></td><td>${nf(r.free)}</td></tr>`;
   const typed = r.inp.cur !== "" && r.inp.cur != null && r.inp.curT;
@@ -697,11 +799,17 @@ document.addEventListener("input", e => {
   else if (k === "mile") { const ev = evSel(), m = evInputs(ev).miles.slice(); m[+e.target.dataset.i] = +v || 0; evSave(null, { miles: m }); }
   else if (k === "afterPrev") { evSave(null, { afterPrev: v }); return evRender(); }   // the note above the cards changes too
   else if (k === "cur") evSave(null, { cur: v, curT: Date.now(), bonus: 0 });   // typed points already count the potions used
+  else if (k === "potions") { const ev = evSel(); evSave(null, { potExtra: (+v || 0) - evPotSplit(ev, evInputs(ev)).rew }); }   // the rest of the box is what the player added
   else evSave(null, { [k]: v });
   evResults();
 });
 document.addEventListener("change", e => {
   if (e.target.dataset?.evgoal !== undefined) { evSave(null, { goal: +e.target.dataset.evgoal }); evResults(); }
+  if (e.target.dataset?.evgoalp !== undefined) {   // a new Points target: its reward potions count as still to earn
+    const ev = evSel(); evSave(null, { goalP: +e.target.dataset.evgoalp });
+    const box = document.querySelector('#evOut [data-ev="potions"]'); if (box) box.value = evPotSplit(ev, evInputs(ev)).total;
+    evResults();
+  }
 });
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || !b.closest("#evOut")) return;
@@ -720,6 +828,12 @@ document.addEventListener("click", e => {
     const p = +$("evNewMile").value; if (!(p > 0)) return $("evNewMile").focus();
     const miles = [...inp.miles, p].sort((a, b) => a - b), goalP = inp.miles[inp.goal];
     evSave(null, { miles, goal: goalP === undefined ? miles.indexOf(p) : miles.indexOf(goalP) }); return evRender();
+  }
+  if (b.dataset.evmisall !== undefined) return misShow();   // the All missions popup
+  if (b.dataset.evmis) {   // the Mission rewards card's event or hard mode tab
+    evMisTab[ev.code] = b.dataset.evmis;
+    b.closest(".evmissions").outerHTML = missionsCard(ev);
+    return;
   }
   if (b.dataset.evshop) {   // a shop tab: only the shop card changes
     evShopTab[ev.code] = b.dataset.evshop;
