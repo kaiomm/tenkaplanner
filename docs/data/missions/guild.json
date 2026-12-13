@@ -1,0 +1,10 @@
+{
+"4001":{"end":null,"name":{"en":"Take down 30 enemies","jp":"任意の敵を30体倒す","ko":"아무 적이나 30명 격파","sc":"打倒任意敌人三十个","tc":"打倒任意敵人三十個"},"order":1,"param":0,"param2":0,"prereq":null,"reward":[6,2,30],"start":null,"target":30,"type":2},
+"4002":{"end":null,"name":{"en":"Do any quest 5 times","jp":"任意のステージを5回行う","ko":"아무 스테이지 5회 진행","sc":"进行任意关卡五次","tc":"進行任意關卡五次"},"order":2,"param":0,"param2":0,"prereq":null,"reward":[6,2,30],"start":null,"target":5,"type":1},
+"4003":{"end":null,"name":{"en":"Enhance any character 2 times","jp":"任意のキャラクターを2回強化する","ko":"아무 캐릭터 2회 강화","sc":"强化任意角色两次","tc":"強化任意角色兩次"},"order":3,"param":0,"param2":0,"prereq":64008,"reward":[6,2,30],"start":null,"target":2,"type":104},
+"4004":{"end":null,"name":{"en":"Discipline 3 times","jp":"調教を3回行う","ko":"조련 3회 진행","sc":"进展调教三次","tc":"進行調教三次"},"order":4,"param":0,"param2":0,"prereq":64007,"reward":[6,2,30],"start":null,"target":3,"type":206},
+"4005":{"end":null,"name":{"en":"Use 100 Energy","jp":"体力を100P消費する","ko":"스태미나 100포인트 소모","sc":"消耗体力一百点","tc":"消耗體力一百點"},"order":5,"param":0,"param2":0,"prereq":null,"reward":[6,2,30],"start":null,"target":100,"type":204},
+"4006":{"end":null,"name":{"en":"Dispatch 2 times","jp":"チームを2回派遣する","ko":"팀 2회 파견","sc":"派遣队伍两次","tc":"派遣隊伍兩次"},"order":6,"param":0,"param2":0,"prereq":null,"reward":[6,2,30],"start":null,"target":2,"type":209},
+"64007":{"end":null,"name":{"en":"Do any quest 5 times","jp":"任意のステージを5回行う","ko":"아무 스테이지 5회 진행","sc":"进行任意关卡五次","tc":"進行任意關卡五次"},"order":1,"param":0,"param2":0,"prereq":null,"reward":[6,2,30],"start":null,"target":5,"type":1},
+"64008":{"end":null,"name":{"en":"Use 50 Energy","jp":"体力を50P消費する","ko":"스태미나 50포인트 소모","sc":"消耗体力五十点","tc":"消耗體力五十點"},"order":4,"param":0,"param2":0,"prereq":null,"reward":[6,2,30],"start":null,"target":50,"type":204}
+}

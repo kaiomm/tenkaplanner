@@ -1,0 +1,15 @@
+{
+"1001":{"end":null,"name":{"en":"Complete any quest 3 times","jp":"任意のステージを3回クリアする","ko":"아무 스테이지 3회 완료","sc":"完成任意关卡三次","tc":"完成任意關卡三次"},"order":3,"param":0,"param2":0,"prereq":null,"reward":[1,0,1000],"start":null,"target":3,"type":1},
+"1002":{"end":null,"name":{"en":"Complete any quest 5 times","jp":"任意のステージを5回クリアする","ko":"아무 스테이지 5회 완료","sc":"完成任意关卡五次","tc":"完成任意關卡五次"},"order":4,"param":0,"param2":0,"prereq":null,"reward":[4,22001,300],"start":null,"target":5,"type":1},
+"1004":{"end":null,"name":{"en":"Enhance any character 1 time","jp":"任意のキャラクターを1回強化する","ko":"아무 캐릭터 1회 강화","sc":"强化任意角色一次","tc":"強化任意角色一次"},"order":6,"param":0,"param2":0,"prereq":61012,"reward":[4,20003,1],"start":null,"target":1,"type":104},
+"1005":{"end":null,"name":{"en":"Take down 10 enemies","jp":"任意の敵を10体倒す","ko":"아무 적이나 10명 격파","sc":"打倒任意敌人十个","tc":"打倒任意敵人十個"},"order":7,"param":0,"param2":0,"prereq":null,"reward":[4,28001,1],"start":null,"target":10,"type":2},
+"1006":{"end":null,"name":{"en":"Take down 30 enemies","jp":"任意の敵を30体倒す","ko":"아무 적이나 30명 격파","sc":"打倒任意敌人三十个","tc":"打倒任意敵人三十個"},"order":8,"param":0,"param2":0,"prereq":null,"reward":[4,21002,2],"start":null,"target":30,"type":2},
+"1007":{"end":null,"name":{"en":"Discipline 1 time","jp":"調教を1回行う","ko":"조련 1회 진행","sc":"进行调教一次","tc":"進行調教一次"},"order":9,"param":0,"param2":0,"prereq":61013,"reward":[4,21001,4],"start":null,"target":1,"type":206},
+"1008":{"end":null,"name":{"en":"Use 30 Energy","jp":"体力を30P消費する","ko":"스태미나 30포인트 소모","sc":"消耗体力三十点","tc":"消耗體力三十點"},"order":11,"param":0,"param2":0,"prereq":null,"reward":[4,29001,1],"start":null,"target":30,"type":204},
+"1009":{"end":null,"name":{"en":"Use 50 Energy","jp":"体力を50P消費する","ko":"스태미나 50포인트 소모","sc":"消耗体力五十点","tc":"消耗體力五十點"},"order":12,"param":0,"param2":0,"prereq":null,"reward":[4,29002,1],"start":null,"target":50,"type":204},
+"1010":{"end":null,"name":{"en":"Complete 5 daily missions","jp":"デイリーミッションを5個クリアする","ko":"일일 미션 5개 클리어","sc":"完成每日任务任五个","tc":"完成每日任務任五個"},"order":13,"param":1,"param2":0,"prereq":null,"reward":[2,1,100],"start":null,"target":5,"type":145},
+"1011":{"end":null,"name":{"en":"Collect energy from a friend 1 time","jp":"フレンドから体力を1回獲得","ko":"친구로부터 스테미나 1회 획득","sc":"使用好友体力获取一次","tc":"使用好友體力獲取一次"},"order":1,"param":0,"param2":0,"prereq":null,"reward":[1,0,1000],"start":null,"target":1,"type":213},
+"1014":{"end":null,"name":{"en":"Use 10 Energy","jp":"体力を10P消費する","ko":"스태미나 10포인트 소모","sc":"消耗体力十点","tc":"消耗體力十點"},"order":10,"param":0,"param2":0,"prereq":null,"reward":[4,29003,1],"start":"2021-09-29T05:00+08:00","target":10,"type":204},
+"61012":{"end":null,"name":{"en":"Take down 10 enemies","jp":"任意の敵を10体倒す","ko":"아무 적이나 10명 격파","sc":"打倒任意敌人十个","tc":"打倒任意敵人十個"},"order":6,"param":0,"param2":0,"prereq":null,"reward":[4,20003,1],"start":null,"target":10,"type":2},
+"61013":{"end":null,"name":{"en":"Complete any quest 1 times","jp":"任意のステージを1回クリアする","ko":"아무 스테이지 1회 완료","sc":"完成任意关卡一次","tc":"完成任意關卡一次"},"order":2,"param":0,"param2":0,"prereq":null,"reward":[4,21001,4],"start":null,"target":1,"type":1}
+}
