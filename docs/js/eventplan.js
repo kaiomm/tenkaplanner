@@ -7,17 +7,39 @@ const REFILL_E = 120, REFILL_D = 250;           // demonite refill: 250 demonite
 const POT = { large: 100, medium: 60, small: 10 };
 const EV_RATE = { normal: 10, rerun: 0.8 };      // points per energy
 const FRIENDS = 35, WEEKLY = 200;                // energy from friends each day, from the weekly missions each Monday
-const LOGIN_DAYS = [5, 11, 17, 23];              // days of the month with a login potion (20 energy)
 const POT_REWARD = 25003;                        // the Large Energy Potion among the point rewards
 // The game's day starts at the server reset, 21:00 UTC (05:00 in UTC+8): that's when the login reward, the weekly
 // missions (on Mondays) and the monthly card's potion arrive. A game day's date is its UTC+8 date.
 const RESET_UTC = 21;
 const lastReset = (t = Date.now()) => { const d = new Date(t), r = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), RESET_UTC); return r > t ? r - DAY : r; };
 const resetsIn = (a, b) => { const out = []; for (let r = lastReset(b); r > a; r -= DAY) out.unshift(r); return out; };   // after a, up to b
-// the potions a reset gives: large ones from the weekly missions and the monthly card, small ones on login days
+// Energy potions among the login rewards, by item id (data/logins.json, EV_LOGINS).
+const LOGIN_POT = { 25001: "small", 25003: "large" };
+// The potions a reset's login rewards give, read from the game's tables: the monthly calendar's day of the month, and
+// day n of each special board that runs then (counted from its start, so the player is taken to log in every day).
+// sp: the special boards' large potions, which count as event potions still to earn until they arrive.
+function loginGifts(r) {
+  const g = { small: 0, medium: 0, large: 0, sp: 0 }; if (!EV_LOGINS) return g;
+  const add = (rw, sp) => { const k = rw && rw[0] === 4 && LOGIN_POT[rw[1]]; if (!k) return; if (sp && k === "large") g.sp += rw[2]; else g[k] += rw[2]; };
+  const m = EV_LOGINS.monthly, days = m && (m.days || m);
+  if (days) add(days[new Date(r + 3 * 36e5).getUTCDate() - 1]);
+  for (const [k, b] of Object.entries(EV_LOGINS)) {
+    if (k === "monthly" || !b.start || !b.end) continue;
+    const s = lastReset(Date.parse(b.start)), n = Math.round((r - s) / DAY);
+    if (n >= 0 && n < b.days.length && r < Date.parse(b.end)) add(b.days[n], true);
+  }
+  return g;
+}
+// the potions a reset gives: large ones from the weekly missions and the monthly card, the login rewards' ones
 function dayGifts(r, inv) {
   const d = new Date(r + 3 * 36e5), date = d.toISOString().slice(0, 10);
-  return { weekly: d.getUTCDay() === 1 ? 2 : 0, login: LOGIN_DAYS.includes(d.getUTCDate()) ? 2 : 0, pack: inv.packEnd && date <= inv.packEnd ? 1 : 0 };
+  return { weekly: d.getUTCDay() === 1 ? 2 : 0, pack: inv.packEnd && date <= inv.packEnd ? 1 : 0, ...loginGifts(r) };
+}
+// the special login boards' large potions still to come, from the next reset up to the end of the event (with afterPrev
+// from the end of the previous one; before that, potions go to storage, which a coming event also counts)
+function evLoginPots(e, inp, now = Date.now()) {
+  const after = evAfter(e, inp, now);
+  return resetsIn(after ? after.end : now, e.end - 1).reduce((s, r) => s + loginGifts(r).sp, 0);
 }
 // ---------- Event data from the game files ----------
 // data/events.json, written by the dump script: tkfmdata's event code -> {id (the game's), type ("point", "hard" or
@@ -26,13 +48,15 @@ function dayGifts(r, inv) {
 // data/items.json: item id -> {pic, name}; coins and demonite are k1 and k2. Both load when the planner first opens.
 // data/missions/event.json: the dated missions, id -> {order, type, param, param2, target, reward [kind, id, amount],
 // start, end, name}; loaded after the events, for the Mission rewards card (evMissions).
-let evCache = null, evLoading = null, evErr = false, GAME_ITEMS = {}, EV_MISSIONS = null;
+// data/logins.json (EV_LOGINS): the login boards, for the energy still to come and the Login rewards popup.
+let evCache = null, evLoading = null, evErr = false, GAME_ITEMS = {}, EV_MISSIONS = null, EV_LOGINS = null;
 function evLoad() {
   if (evCache || evLoading) return evLoading;
   evLoading = (async () => {
     try {
-      const [ev, items, meta] = await Promise.all(["events", "items", "meta"].map(gameJson));
-      GAME_ITEMS = items;
+      const [ev, items, meta, logins] = await Promise.all([...["events", "items", "meta"].map(gameJson),
+        gameJson("logins").catch(err => (console.warn("Login data failed:", err), null))]);
+      GAME_ITEMS = items; if (logins) EV_LOGINS = logins;
       evCache = { t: Date.parse(meta.dumped) || 0, list: Object.entries(ev).map(([code, x]) => ({ ...x, code, start: Date.parse(x.start), end: Date.parse(x.end) })) };
       gameJson("missions/event").then(m => { EV_MISSIONS = Object.entries(m).map(([id, x]) => ({ ...x, id: +id, start: Date.parse(x.start), end: Date.parse(x.end) })); evRender(); })
         .catch(err => console.warn("Mission data failed:", err));
@@ -83,7 +107,8 @@ function evPotSplit(e, inp) {
   const g = evGoalP(e, inp), got = inp.got || [];
   const rew = g == null ? 0 : evPotRewards(e).filter(r => r[0] <= g && !got.includes(r[0])).reduce((s, r) => s + r[3], 0);
   const extra = inp.potExtra != null ? +inp.potExtra || 0 : Math.max(0, (+inp.potions || 0) - (inp.seeded ? rew : 0));
-  return { rew, extra, total: Math.max(0, rew + extra), goal: g };
+  const login = evLoginPots(e, inp);
+  return { rew, login, extra, total: Math.max(0, rew + login + extra), goal: g };
 }
 function evSave(patch, evPatch) {
   const o = evOpt();
@@ -118,14 +143,16 @@ const evAfter = (e, inp, now = Date.now()) => { const p = inp.afterPrev ? evPrev
 function evEnergy(e, inv, inp, now = Date.now()) {
   const after = evAfter(e, inp, now);
   const from = Math.max(now, e.start, after ? after.end : 0), ms = Math.max(0, e.end - from), fd = Math.floor(ms / DAY);
-  const g = { weekly: 0, login: 0, pack: 0 };   // the resets still to come before the event ends
+  const g = { weekly: 0, pack: 0, small: 0, medium: 0, large: 0 };   // the resets still to come before the event ends
   for (const r of resetsIn(from, e.end - 1)) { const d = dayGifts(r, inv); for (const k in g) g[k] += d[k]; }
+  const login = POT.small * g.small + POT.medium * g.medium + POT.large * g.large;
   const rows = [
     ["ev.src.now", from > now ? 0 : +inv.energy || 0],
     ["ev.src.regen", Math.floor(ms / 3e5)],
     ["ev.src.friends", FRIENDS * fd],
     ["ev.src.weekly", POT.large * g.weekly, "large"],   // 2 large potions a week
-    ["ev.src.login", POT.small * g.login, "small"],     // 2 small potions each login day
+    // the login rewards' potions (the special boards' large ones are event potions); the icon when they're all one size
+    ["ev.src.login", login, ["small", "medium", "large"].filter(k => g[k]).length === 1 ? ["small", "medium", "large"].find(k => g[k]) : ""],
     ["ev.src.pack", POT.large * g.pack, "large"],       // 1 large potion a day
     ["ev.src.eventPot", 100 * evPotSplit(e, inp).total],
     ["ev.src.storage", after ? 0 : POT.large * (+inv.large || 0) + POT.medium * (+inv.medium || 0) + POT.small * (+inv.small || 0)],
@@ -160,9 +187,10 @@ function evTick(now = Date.now()) {
   // first visit: hand out today's potions too (the energy still to come only counts the resets ahead)
   if (!inv.resetT) { inv.resetT = lastReset(now) - DAY; changed = true; }
   for (const r of resetsIn(inv.resetT, now)) {
-    const g = dayGifts(r, inv), large = g.weekly + g.pack, small = g.login;
-    if (inv.autoUse) { for (const e of act) if (r >= e.start) use(e, large * POT.large + small * POT.small); }
-    else { inv.large = (+inv.large || 0) + large; inv.small = (+inv.small || 0) + small; }
+    // the special login boards' large potions leave the events' "still to earn" by themselves (evLoginPots)
+    const g = dayGifts(r, inv), large = g.weekly + g.pack + g.large + g.sp;
+    if (inv.autoUse) { for (const e of act) if (r >= e.start) use(e, large * POT.large + g.medium * POT.medium + g.small * POT.small); }
+    else { inv.large = (+inv.large || 0) + large; inv.medium = (+inv.medium || 0) + g.medium; inv.small = (+inv.small || 0) + g.small; }
     inv.resetT = r; changed = true;
   }
   // coming events too, so the potions of the rewards they already reached aren't counted as still to earn
@@ -425,6 +453,69 @@ function misShow(tab = misTab) {
     .catch(err => { console.warn("Mission data failed:", err); });
 }
 
+// The Login rewards popup (data/logins.json, loaded when it first opens): the monthly calendar and the special login
+// boards still running, {char, end, days}; a board to pick, then its rewards day by day.
+let loginSel = "monthly";
+function loginBoards() {
+  if (!EV_LOGINS) return [];
+  const now = Date.now(), b = [];
+  // the game's table stops at day 29; days 30 and 31 give 8,000 coins
+  const m = EV_LOGINS.monthly;
+  if (m) b.push({ key: "monthly", ...(Array.isArray(m) ? { days: m } : m), days: [...(m.days || m), [1, 0, 8000], [1, 0, 8000]] });
+  // end null: a board with no end (the newcomer ones)
+  const sp = Object.entries(EV_LOGINS).filter(([k]) => k !== "monthly").map(([key, x]) => ({ key, ...x, end: x.end ? Date.parse(x.end) : Infinity }))
+    .filter(x => x.end > now && !loginNew(x)).sort((a, b) => a.end - b.end);   // the newcomer boards are for new accounts only
+  return [...b, ...sp];
+}
+const loginNew = x => x.end === Infinity || new Date(x.end).getUTCFullYear() > 2900;   // the newcomer boards never end
+// A board's calendar art with its rewards in the slots drawn on it, laid out like the game's UI_LoginSpecial prefab:
+// the art is drawn 1242×840 (its 1024×1024 texture is squashed), and the slots are a grid of 200×200 cells 18 apart,
+// 5 columns, centred across and 100 below the middle, the last row filled from the left. In texture px below.
+const LOGIN_ASPECT = 1242 / 840, LOGIN_PX = 218 * 1024 / 1242, LOGIN_PY = 218 * 1024 / 840, LOGIN_CY = 512 + 100 * 1024 / 840;
+function loginCalHtml(b) {
+  const n = b.days.length, rows = Math.ceil(n / 5), pc = v => (v / 10.24).toFixed(2) + "%";
+  const slot = (r, i) => {
+    const p = rewardParts([0, ...r]), col = i % 5, row = Math.floor(i / 5);
+    const x = 512 + (col - 2) * LOGIN_PX, y = LOGIN_CY + (row - (rows - 1) / 2) * LOGIN_PY;
+    return `<div class="logincell" style="left:${pc(x)};top:${pc(y)}" title="${esc(tx("login.day", { n: i + 1 }) + ": " + p.name)}">
+      <b>${i + 1}</b>${rewardIco(p, true) || ""}<span>${nf(r[2])}</span></div>`;
+  };
+  const src = `img/banners/${esc(b.banner)}_${curLang()}.webp`;
+  return `<div class="logincalart" style="aspect-ratio:${LOGIN_ASPECT};background-image:url('${src}'),url('img/banners/${esc(b.banner)}_en.webp')">${b.days.map(slot).join("")}</div>`;
+}
+function loginDlgHtml() {
+  const boards = loginBoards(), on = boards.find(x => x.key === loginSel) || boards[0];
+  const tile = x => {
+    const label = x.key === "monthly" ? (x.name?.[curLang()] || x.name?.en || tx("login.monthly")) : loginNew(x) ? tx("login.new") : tx("ev.mis.until", { when: evWhen(x.end) });
+    // the board's frame art (per language, English if missing), else its character, else a calendar
+    // the board's picture from the home screen's news carousel (per language, English if missing), else its character
+    const pic = x.news ? `<img class="loginnews" loading="lazy" src="img/banners/${esc(x.news)}_${curLang()}.webp" alt="" onerror="if(!this.dataset.en){this.dataset.en=1;this.src='img/banners/${esc(x.news)}_en.webp'}">`
+      : x.char ? faceImg(x.char, "loginface") : `<span class="logincal" aria-hidden="true">31</span>`;
+    return `<button type="button" role="tab" class="logintab${x === on ? " on" : ""}" data-login="${esc(x.key)}" aria-selected="${x === on}">${pic}<span>${esc(label)}</span></button>`;
+  };
+  const day = (r, i) => { const p = rewardParts([0, ...r]);
+    return `<div class="loginday"><span class="muted">${tx("login.day", { n: i + 1 })}</span>${rewardIco(p, true) || `<span class="evrewico"></span>`}<span>${esc(p.name.replace(/^.* × /, "× "))}</span></div>`; };
+  const body = !EV_LOGINS ? `<p class="muted">${tx("mis.loading")}</p>` : !on ? `<p class="muted">${tx("mis.none")}</p>`
+    : on.banner ? loginCalHtml(on)
+    : `<div class="logindays">${on.days.map(day).join("")}</div>${on.key === "monthly" ? `<p class="muted evnote">${tx("login.monthNote")}</p>` : ""}`;
+  return `<div class="mishead"><h3>${tx("login.title")}</h3><button type="button" class="evx" data-misclose title="${esc(tx("mis.close"))}" aria-label="${esc(tx("mis.close"))}">×</button></div>
+    <div class="logintabs" role="tablist">${boards.map(tile).join("")}</div>${body}`;
+}
+function loginShow() {
+  let d = $("loginDlg");
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "loginDlg"; d.className = "misdlg"; document.body.appendChild(d);
+    d.addEventListener("click", e => {
+      if (e.target === d || e.target.closest("[data-misclose]")) return d.close();
+      const b = e.target.closest("[data-login]"); if (b) { loginSel = b.dataset.login; d.innerHTML = loginDlgHtml(); }
+    });
+  }
+  d.innerHTML = loginDlgHtml();
+  if (!d.open) d.showModal();
+  if (!EV_LOGINS) gameJson("logins").then(l => { EV_LOGINS = l; if (d.open) d.innerHTML = loginDlgHtml(); })
+    .catch(err => console.warn("Login data failed:", err));
+}
+
 function shopCard(e) {
   const inp = evInputs(e);
   const tabs = (e.shop || []).map(t => ({ key: String(t.currency), currency: t.currency,
@@ -523,7 +614,7 @@ function evPanes(cards) {
 function evRender() {
   const box = $("evOut"); if (!box || state.view !== "ev") return;
   const st = evLoading ? tx("ev.loading") : evErr ? tx("ev.loadFail") : evCache ? tx("ev.updated", { when: evWhen(evCache.t) }) : "";
-  const top = `<div class="row"><span class="muted" id="evStatus">${esc(st)}</span></div>`;
+  const top = `<div class="row evtop"><span class="muted" id="evStatus">${esc(st)}</span><button type="button" class="evloginbtn" data-evlogins>${tx("login.btn")}</button></div>`;
   const e = evSel();
   if (!e && !evCache) { box.innerHTML = top; return; }
   if (!e) {
@@ -614,6 +705,7 @@ function evResults() {
   // where the event potions still to earn come from
   const ps = evPotSplit(e, r.inp), pn = $("evPotNote");
   if (pn) pn.textContent = [ps.rew ? tx("ev.pot.rew", { n: nf(ps.rew), p: nf(ps.goal) }) : ps.goal != null && evPotRewards(e).length ? tx("ev.pot.rew0", { p: nf(ps.goal) }) : "",
+    ps.login ? tx("ev.pot.login", { n: nf(ps.login) }) : "",
     ps.extra > 0 ? tx("ev.pot.added", { n: nf(ps.extra) }) : ps.extra < 0 ? tx("ev.pot.removed", { n: nf(-ps.extra) }) : ""].filter(Boolean).join(" ");
   $("evEnergy").innerHTML = r.en.rows.filter(([, v]) => v).map(([k, v, pot]) => `<tr><td class="l">${tx(k)}</td><td class="evrw">${pot ? `<img class="evico" src="img/potion_${pot}.webp" alt="">× ${nf(v / POT[pot])}` : ""}</td><td>${v < 0 ? "−" + nf(-v) : nf(v)}</td></tr>`).join("")
     + `<tr class="evtot"><td class="l">${tx(r.en.from > Date.now() ? "ev.src.totalSoon" : "ev.src.total", { time: evLeft(r.en.ms) })}</td><td></td><td>${nf(r.free)}</td></tr>`;
@@ -652,14 +744,18 @@ function evResults() {
   $("evSum").innerHTML = sum.map(s => `<div>${s}</div>`).join("");
   evFitStages();
 }
-// On wider screens the Event stages card is as tall as the Energy card: its list scrolls within that height.
+// On wider screens the Event stages and Mission rewards cards are as tall as the Energy card: their list scrolls
+// within that height, and a short list keeps the empty room at the card's bottom.
 function evFitStages() {
-  const en = document.querySelector('#evOut [data-pane="energy"]'), st = document.querySelector("#evOut .evstages"), sc = st?.querySelector(".evrewscroll");
-  if (!en || !sc) return;
-  sc.style.maxHeight = "";
-  if (innerWidth <= 700) return;   // phones show one card at a time
-  const rest = st.getBoundingClientRect().height - sc.getBoundingClientRect().height;
-  sc.style.maxHeight = Math.max(150, en.getBoundingClientRect().height - rest) + "px";
+  const en = document.querySelector('#evOut [data-pane="energy"]'); if (!en) return;
+  for (const card of document.querySelectorAll("#evOut :is(.evstages, .evmissions)")) {
+    const sc = card.querySelector(".evrewscroll"); if (!sc) continue;
+    sc.style.maxHeight = sc.style.height = "";
+    if (innerWidth <= 700) continue;   // phones show one card at a time
+    const rest = card.getBoundingClientRect().height - sc.getBoundingClientRect().height;
+    const h = Math.max(150, en.getBoundingClientRect().height - rest) + "px";
+    sc.style.maxHeight = h; if (card.matches(".evmissions")) sc.style.height = h;
+  }
 }
 addEventListener("resize", () => evFitStages());
 // the Items card: the targets and what they cost, the currency still to get, and the runs that get it
@@ -799,7 +895,7 @@ document.addEventListener("input", e => {
   else if (k === "mile") { const ev = evSel(), m = evInputs(ev).miles.slice(); m[+e.target.dataset.i] = +v || 0; evSave(null, { miles: m }); }
   else if (k === "afterPrev") { evSave(null, { afterPrev: v }); return evRender(); }   // the note above the cards changes too
   else if (k === "cur") evSave(null, { cur: v, curT: Date.now(), bonus: 0 });   // typed points already count the potions used
-  else if (k === "potions") { const ev = evSel(); evSave(null, { potExtra: (+v || 0) - evPotSplit(ev, evInputs(ev)).rew }); }   // the rest of the box is what the player added
+  else if (k === "potions") { const ev = evSel(); const ps = evPotSplit(ev, evInputs(ev)); evSave(null, { potExtra: (+v || 0) - ps.rew - ps.login }); }   // the rest of the box is what the player added
   else evSave(null, { [k]: v });
   evResults();
 });
@@ -830,10 +926,11 @@ document.addEventListener("click", e => {
     evSave(null, { miles, goal: goalP === undefined ? miles.indexOf(p) : miles.indexOf(goalP) }); return evRender();
   }
   if (b.dataset.evmisall !== undefined) return misShow();   // the All missions popup
+  if (b.dataset.evlogins !== undefined) return loginShow();   // the Login rewards popup
   if (b.dataset.evmis) {   // the Mission rewards card's event or hard mode tab
     evMisTab[ev.code] = b.dataset.evmis;
     b.closest(".evmissions").outerHTML = missionsCard(ev);
-    return;
+    return evFitStages();
   }
   if (b.dataset.evshop) {   // a shop tab: only the shop card changes
     evShopTab[ev.code] = b.dataset.evshop;

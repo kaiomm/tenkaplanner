@@ -256,7 +256,8 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
   #evplan .evgrid[data-show] > section { display: none; }
   #evplan .evgrid[data-show="energy"] > [data-pane="energy"], #evplan .evgrid[data-show="points"] > [data-pane="points"], #evplan .evgrid[data-show="targets"] > [data-pane="targets"],
   #evplan .evgrid[data-show="rewards"] > [data-pane="rewards"], #evplan .evgrid[data-show="items"] > [data-pane="items"], #evplan .evgrid[data-show="mats"] > [data-pane="mats"],
-  #evplan .evgrid[data-show="shop"] > [data-pane="shop"], #evplan .evgrid[data-show="stars"] > [data-pane="stars"], #evplan .evgrid[data-show="stages"] > [data-pane="stages"] { display: block; }
+  #evplan .evgrid[data-show="shop"] > [data-pane="shop"], #evplan .evgrid[data-show="stars"] > [data-pane="stars"], #evplan .evgrid[data-show="stages"] > [data-pane="stages"],
+  #evplan .evgrid[data-show="missions"] > [data-pane="missions"] { display: block; }
 }
 .evstarbtn.on { color: #57c785; border-color: currentColor; }
 .evstages .evrews { display: flex; flex-direction: column; gap: 2px; }
@@ -538,3 +539,23 @@ html[lang="en"] #resEvo thead th:nth-last-child(-n+2) { white-space: nowrap; }  
 .mis-personal { grid-area: personal; } .mis-event { grid-area: event; } .mis-guild { grid-area: guild; }
 .mislist { max-height: min(60vh, 520px); overflow: auto; }
 .mislist .evtable { width: 100%; }
+
+/* Login rewards popup: a tile per board (the character of its art), then its days */
+.evtop { align-items: center; }
+.evloginbtn { margin-left: auto; padding: 3px 10px; font-size: 12px; }
+.logintabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.logintab { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; width: 120px; font-size: 12px; }
+/* the calendar art, stretched back to its frame's shape; cells are placed by percent of the art */
+.logincalart { position: relative; width: min(100%, 640px); margin: 0 auto; background-size: 100% 100%; background-repeat: no-repeat; container-type: inline-size; }
+.logincell { position: absolute; width: 16.1cqw; height: 16.1cqw; transform: translate(-50%, -50%); display: grid; place-items: center; }   /* a 200-unit cell of the 1242-unit frame */
+.logincell .evrewico { width: 10.5cqw; height: 10.5cqw; margin: 0; filter: drop-shadow(0 1px 2px #000a); }
+.logincell b { position: absolute; left: 4%; top: -2%; font: bold 6.2cqw/1 Georgia, serif; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+.logincell span { position: absolute; right: 6%; bottom: 8%; padding: 0 .35em; border-radius: 2px; background: #000a; font-size: max(10px, 2.6cqw); line-height: 1.35; color: #fff; }
+.logintab.on { border-color: var(--accent); color: var(--accent); }
+.logintab:has(.loginnews) { width: 150px; }
+.logintab .loginnews { width: 100%; height: 66px; object-fit: cover; }
+.logintab .loginface { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; }
+.logincal { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 6px; border: 1px solid currentColor; font-size: 22px; font-weight: bold; }
+.logindays { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; max-height: min(55vh, 480px); overflow: auto; }
+.loginday { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; text-align: center; }
+.loginday .evrewico { width: 36px; height: 36px; margin: 0; }
