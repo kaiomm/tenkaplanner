@@ -633,3 +633,9 @@ html[lang="en"] #resEvo thead th:nth-last-child(-n+2) { white-space: nowrap; }  
 #evplan .evtgtact .evx { width: 28px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }   /* cart and remove, one width */
 #evplan .evtgtact [data-evtarget] { color: #e5534b; font-size: 16px; line-height: 1; height: 20px; }
 #evplan .evtgtact [data-evtarget]:hover { border-color: #e5534b; }
+.hexmode { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.hexmode button { border: 0; border-radius: 0; padding: 2px 10px; font-size: 12px; background: none; color: var(--muted); }
+.hexmode button.on { background: var(--accent); color: #111; }
+.hexonart .hexcell polygon { fill-opacity: .55; }   /* on the map's picture: the art shows through */
+/* a sticky header row over collapsed borders lets a sliver of the rows show above it while scrolling (Chrome) */
+#evplan .evrewscroll .putable { border-collapse: separate; border-spacing: 0; }

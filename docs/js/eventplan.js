@@ -54,15 +54,17 @@ function dayGifts(r, inv) {
 // start, end, name}; loaded after the events, for the Mission rewards card (evMissions).
 // data/logins.json (EV_LOGINS): the login boards, for the energy still to come and the Login rewards popup.
 // data/hexmaps.json (EV_HEX): event code -> its maps -> cells, for the Map popup of the Stages card.
-let evCache = null, evLoading = null, evErr = false, GAME_ITEMS = {}, EV_MISSIONS = null, EV_LOGINS = null, EV_HEX = null;
+// data/hexart.json (EV_HEXART): event code -> per map (as in hexmaps.json) its picture and where the cells sit on it, or null.
+let evCache = null, evLoading = null, evErr = false, GAME_ITEMS = {}, EV_MISSIONS = null, EV_LOGINS = null, EV_HEX = null, EV_HEXART = null;
 function evLoad() {
   if (evCache || evLoading) return evLoading;
   evLoading = (async () => {
     try {
-      const [ev, items, meta, logins, hex] = await Promise.all([...["events", "items", "meta"].map(gameJson),
+      const [ev, items, meta, logins, hex, hexArt] = await Promise.all([...["events", "items", "meta"].map(gameJson),
         gameJson("logins").catch(err => (console.warn("Login data failed:", err), null)),
-        gameJson("hexmaps").catch(err => (console.warn("Map data failed:", err), null))]);
-      GAME_ITEMS = items; if (logins) EV_LOGINS = logins; if (hex) EV_HEX = hex;
+        gameJson("hexmaps").catch(err => (console.warn("Map data failed:", err), null)),
+        gameJson("hexart").catch(err => (console.warn("Map art failed:", err), null))]);
+      GAME_ITEMS = items; if (logins) EV_LOGINS = logins; if (hex) EV_HEX = hex; if (hexArt) EV_HEXART = hexArt;
       evCache = { t: Date.parse(meta.dumped) || 0, list: Object.entries(ev).map(([code, x]) => ({ ...x, code, start: Date.parse(x.start), end: Date.parse(x.end) })) };
       gameJson("missions/event").then(m => { EV_MISSIONS = Object.entries(m).map(([id, x]) => ({ ...x, id: +id, start: Date.parse(x.start), end: Date.parse(x.end) })); evRender(); })
         .catch(err => console.warn("Mission data failed:", err));
@@ -601,6 +603,13 @@ function loginDlgHtml() {
 let hexMap = 0, hexCell = null, hexView = null, hexFull = null;
 const hexLocked = (c, now = Date.now()) => !!c.open && Date.parse(c.open) > now;   // time gated: can't be opened yet
 const HEX_R = 34, hexAt = c => [1.5 * HEX_R * c.x, -Math.sqrt(3) * HEX_R * (c.y + c.x / 2)];   // a cell's centre in the drawing
+// "Show map": the map's picture (hexart.json) with the cells where the game puts them. The simple drawing turned by the
+// grid's tilt, scaled to the picture's hex size and moved to its cell (0, 0); x, y, r in 1/100 px, rot in 1/100 degree.
+let hexArtOn = localStorage.getItem("tkfm-hexart") === "1";
+const hexArtOf = (e, mi) => hexArtOn && EV_HEXART?.[e.code]?.[mi] || null;
+const hexArtXY = (a, c) => { const t = a.rot / 100 * Math.PI / 180, [px, py] = hexAt(c), k = a.r / 100 / HEX_R;
+  return [a.x / 100 + k * (px * Math.cos(t) - py * Math.sin(t)), a.y / 100 + k * (px * Math.sin(t) + py * Math.cos(t))]; };
+const hexXY = (e, mi, c) => { const a = hexArtOf(e, mi); return a ? hexArtXY(a, c) : hexAt(c); };   // a cell's centre in the drawing shown
 // The first cell with potions not claimed yet, the fewest steps from the start (the cost 0 cell), and its map.
 function hexFirstPot(e, inp) {
   const got = inp.mapGot || [];
@@ -621,10 +630,15 @@ const hexStageOf = id => { for (const ev of evCache?.list || []) { const s = (ev
 const hexStageName = id => { const s = hexStageOf(id), n = s && (s.name?.[curLang()] || s.name?.en); return n || ["#" + id, ""]; };
 function hexDlgHtml(e) {
   const maps = EV_HEX?.[e.code] || [], mi = Math.min(hexMap, maps.length - 1), cells = maps[mi] || [], now = Date.now();
-  const R = HEX_R, H = Math.sqrt(3) * R / 2, at = hexAt;
+  const R = HEX_R, H = Math.sqrt(3) * R / 2, art = hexArtOf(e, mi), at = c => hexXY(e, mi, c);
   const xs = cells.map(c => at(c)[0]), ys = cells.map(c => at(c)[1]);
-  const x0 = Math.min(...xs) - R - 4, y0 = Math.min(...ys) - H - 4, vw = Math.max(...xs) - x0 + R + 4, vh = Math.max(...ys) - y0 + H + 4;
+  const pad = art ? art.r / 100 * 1.6 : 0;   // on the picture: the cells and a bit of the art around them
+  const [x0, y0, vw, vh] = art ? [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) - Math.min(...xs) + 2 * pad, Math.max(...ys) - Math.min(...ys) + 2 * pad]
+    : [Math.min(...xs) - R - 4, Math.min(...ys) - H - 4, Math.max(...xs) - (Math.min(...xs) - R - 4) + R + 4, Math.max(...ys) - (Math.min(...ys) - H - 4) + H + 4];
   hexFull = [x0, y0, vw, vh];
+  // on the picture: each cell turned by the grid's tilt and scaled to its hexes; its text and icons kept upright
+  const deg = art ? art.rot / 100 : 0, k = art ? art.r / 100 / R : 1;
+  const place = (x, y) => art ? `translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${deg}) scale(${k.toFixed(4)})` : `translate(${x.toFixed(1)},${y.toFixed(1)})`;
   const corners = [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i; return [(R - 1.5) * Math.cos(a), (R - 1.5) * Math.sin(a)]; });
   const pts = corners.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   const pointsOf = c => c.rewards.filter(r => r[0] === 9).reduce((s, r) => s + r[2], 0);
@@ -637,8 +651,8 @@ function hexDlgHtml(e) {
       : pointsOf(c) ? `<text class="hexlab" y="8">${nf(pointsOf(c))}</text>` : "";
     // a time gate: its day on the cell, the outline dashed until it opens
     const day = gate ? new Date(gate).toLocaleDateString(document.documentElement.lang, { month: "numeric", day: "numeric" }) : "";
-    return `<g class="hexcell ${cls}${gate ? " hexgate" : ""}${locked ? " hexlock" : ""}${got.includes(c.id) ? " hexgot" : ""}${c.id === hexCell ? " on" : ""}" data-hexcell="${c.id}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})">
-      <polygon points="${pts}"/>${c.cost ? `<text class="hexcost" x="-7" y="-13">${c.cost}</text><image href="img/energy.webp" x="${-6 + String(c.cost).length * 4}" y="-27" width="16" height="16"/>` : ""}${mid}${gate ? `<text class="hexdate" y="23">⏱ ${esc(day)}</text>` : ""}${got.includes(c.id) ? `<text class="hexdone" y="14">✓</text>` : ""}</g>`;
+    return `<g class="hexcell ${cls}${gate ? " hexgate" : ""}${locked ? " hexlock" : ""}${got.includes(c.id) ? " hexgot" : ""}${c.id === hexCell ? " on" : ""}" data-hexcell="${c.id}" transform="${place(x, y)}">
+      <polygon points="${pts}"/>${art ? `<g transform="rotate(${-deg})">` : ""}${c.cost ? `<text class="hexcost" x="-7" y="-13">${c.cost}</text><image href="img/energy.webp" x="${-6 + String(c.cost).length * 4}" y="-27" width="16" height="16"/>` : ""}${mid}${gate ? `<text class="hexdate" y="23">⏱ ${esc(day)}</text>` : ""}${got.includes(c.id) ? `<text class="hexdone" y="14">✓</text>` : ""}${art ? "</g>" : ""}</g>`;
   };
   const sel = cells.find(c => c.id === hexCell), got = evInputs(e).mapGot || [];
   const hasPot = c => { const p = cellPots(c); return p.small + p.medium + p.large > 0; };
@@ -654,12 +668,15 @@ function hexDlgHtml(e) {
   const gm = new Map(); for (const c of cells) if (c.open) { const t = Date.parse(c.open); gm.set(t, (gm.get(t) || 0) + 1); }
   const gates = [...gm].sort((a, b) => a[0] - b[0]);
   const left = cells.filter(c => !got.includes(c.id) && !hexLocked(c, now)).length;   // cells "Claim all" would claim
-  return `<div class="mishead"><h3>${tx("hex.title")}</h3><button type="button" class="hexall" data-hexall${left ? "" : " disabled"} title="${esc(tx("hex.all.title"))}">${tx(left ? "hex.all" : "hex.allDone")}</button><button type="button" class="evx" data-misclose title="${esc(tx("mis.close"))}" aria-label="${esc(tx("mis.close"))}">×</button></div>
+  // Simple / Full: the plain drawing, or the cells on the map's picture (maps that have one)
+  const artToggle = EV_HEXART?.[e.code]?.[mi] ? `<span class="hexmode" role="group" title="${esc(tx("hex.art.title"))}">${[["0", "hex.simple"], ["1", "hex.full"]].map(([v, k]) =>
+    `<button type="button" data-hexart="${v}" class="${(v === "1") === hexArtOn ? "on" : ""}" aria-pressed="${(v === "1") === hexArtOn}">${tx(k)}</button>`).join("")}</span>` : "";
+  return `<div class="mishead"><h3>${tx("hex.title")}</h3>${artToggle}<button type="button" class="hexall" data-hexall${left ? "" : " disabled"} title="${esc(tx("hex.all.title"))}">${tx(left ? "hex.all" : "hex.allDone")}</button><button type="button" class="evx" data-misclose title="${esc(tx("mis.close"))}" aria-label="${esc(tx("mis.close"))}">×</button></div>
     ${maps.length > 1 ? `<div class="evmistabs">${maps.map((_, i) => `<button type="button" class="${i === mi ? "on" : ""}" data-hexmap="${i}">${tx("hex.map", { n: i + 1 })}</button>`).join("")}</div>` : ""}
     <p class="muted evnote">${tx("hex.total", { e: nf(total), n: cells.length, p: nf(pts2), unit: esc(evUnit(e)) })}</p>
     ${gates.length ? `<p class="muted evnote">${tx("hex.gates", { list: gates.map(([t, n]) => `<span class="${t > now ? "hexgatetxt" : ""}">${esc(evWhen(t))} (${n})</span>`).join(", ") })}</p>` : ""}
     <div class="hexwrap"><div class="hexzoom"><button type="button" data-hexzoom="in" title="${esc(tx("hex.zoomIn"))}" aria-label="${esc(tx("hex.zoomIn"))}">+</button><button type="button" data-hexzoom="out" title="${esc(tx("hex.zoomOut"))}" aria-label="${esc(tx("hex.zoomOut"))}">−</button><button type="button" data-hexzoom="fit" title="${esc(tx("hex.zoomFit"))}" aria-label="${esc(tx("hex.zoomFit"))}">⤢</button></div>
-    <svg class="hexsvg" viewBox="${(hexView || (hexFull = [x0, y0, vw, vh])).map(v => v.toFixed(1)).join(" ")}">${cells.map(cell).join("")}</svg></div>
+    <svg class="hexsvg${art ? " hexonart" : ""}" viewBox="${(hexView || (hexFull = [x0, y0, vw, vh])).map(v => v.toFixed(1)).join(" ")}">${art ? `<image href="img/maps/${esc(art.pic)}.webp" x="0" y="0" width="${art.w}" height="${art.h}"/>` : ""}${cells.map(cell).join("")}</svg></div>
     <div class="hexdetail">${detail}</div>`;
 }
 // A map cell claimed (mapGot): its potions go to storage. Unclaimed: they come back out of storage and are still to
@@ -771,6 +788,12 @@ function hexShow(e, focusPot = false) {
     d.addEventListener("click", ev => {
       if (dragged) { dragged = false; return; }
       if (ev.target === d || ev.target.closest("[data-misclose]")) return d.close();
+      const tg = ev.target.closest("[data-hexart]");
+      if (tg) {   // Show map: the picture on or off, the view back to the whole map, the picked cell kept
+        if ((tg.dataset.hexart === "1") === hexArtOn) return;
+        hexArtOn = tg.dataset.hexart === "1"; localStorage.setItem("tkfm-hexart", hexArtOn ? "1" : "0");
+        hexView = null; d.innerHTML = hexDlgHtml(evSel()); return;
+      }
       const z = ev.target.closest("[data-hexzoom]");
       if (z) { const k = z.dataset.hexzoom; return k === "fit" ? hexSetView(d, hexFull) : hexZoom(d, k === "in" ? 0.7 : 1 / 0.7); }
       const m = ev.target.closest("[data-hexmap]"), c = ev.target.closest("[data-hexcell]"), all = ev.target.closest("[data-hexall]");
@@ -787,7 +810,7 @@ function hexShow(e, focusPot = false) {
   if (f) { hexMap = f.mi; hexCell = f.c.id; }
   d.innerHTML = hexDlgHtml(e);
   if (!d.open) d.showModal();
-  if (f) { const [x, y] = hexAt(f.c), w = hexFull[2] / 3, h = w * hexFull[3] / hexFull[2]; hexSetView(d, [x - w / 2, y - h / 2, w, h]); }
+  if (f) { const [x, y] = hexXY(e, hexMap, f.c), w = hexFull[2] / 3, h = w * hexFull[3] / hexFull[2]; hexSetView(d, [x - w / 2, y - h / 2, w, h]); }
 }
 
 function loginShow() {
