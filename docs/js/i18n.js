@@ -132,11 +132,11 @@ const I18N = {
   "dlg.cancel": ["Cancel", "취소", "キャンセル", "取消", "取消"],
   "dlg.ok": ["OK", "확인", "OK", "确定", "確定"],
   "footer": [
-    `<strong>TenkaPlanner</strong> is a free planner for TenkafuMa players: track which characters you own and their bond levels in sets, find which character to upgrade or pull next, and optionally sign in to sync your data across your devices.<br>Fan-made tool, not affiliated with the game. Character data, team list and damage simulator from {ta}; names, portraits, icons and event data from the game files; character pages on {tkfm}. Your data and settings stay in this browser unless you sign in to sync them. {privacy}.`,
-    `<strong>TenkaPlanner</strong>는 천하포무 플레이어를 위한 무료 플래너입니다. 보유한 캐릭터와 구속 단계를 세트별로 관리하고, 다음에 육성하거나 뽑을 캐릭터를 찾고, 원하면 로그인해 여러 기기에서 데이터를 동기화할 수 있습니다.<br>팬이 만든 도구이며 게임과는 관계가 없습니다. 캐릭터 데이터, 덱 목록, 데미지 시뮬레이터는 {ta}, 이름, 초상화, 아이콘, 이벤트 데이터는 게임 파일에서 가져오고, 캐릭터 페이지는 {tkfm}에 있습니다. 로그인해 동기화하지 않는 한 데이터와 설정은 이 브라우저에만 저장됩니다. {privacy}.`,
-    `<strong>TenkaPlanner</strong>は天下布魔プレイヤー向けの無料プランナーです。所持キャラと絆レベルをセットごとに管理し、次に育成・ガチャすべきキャラを探せます。ログインすれば複数の端末でデータを同期することもできます。<br>ファンが作ったツールで、ゲームとは関係ありません。キャラデータ、チームリスト、ダメージシミュレーターは{ta}、名前、立ち絵、アイコン、イベントデータはゲームファイルから、キャラページは{tkfm}にあります。ログインして同期しない限り、データと設定はこのブラウザにだけ保存されます。{privacy}。`,
-    `<strong>TenkaPlanner</strong> 是给天下布魔玩家的免费规划工具：按分组记录拥有的角色和羁绊等级，找出下一个该培养或该抽的角色，也可以登录在多台设备间同步数据。<br>玩家自制工具，与游戏官方无关。角色数据、队伍列表和伤害模拟器来自 {ta}；名字、立绘、图标和活动数据来自游戏文件，角色页面在 {tkfm}。除非登录同步，你的数据和设置只保存在此浏览器中。{privacy}。`,
-    `<strong>TenkaPlanner</strong> 是給天下布魔玩家的免費規劃工具：按分組記錄擁有的角色和羈絆等級，找出下一個該培養或該抽的角色，也可以登入在多台裝置間同步資料。<br>玩家自製工具，與遊戲官方無關。角色資料、隊伍列表和傷害模擬器來自 {ta}；名字、立繪、圖示和活動資料來自遊戲檔案，角色頁面在 {tkfm}。除非登入同步，你的資料和設定只保存在此瀏覽器中。{privacy}。`],
+    `<strong>TenkaPlanner</strong>: a free, fan-made planner for TenkafuMa players, not affiliated with the game. Character data, team list and damage simulator from {ta}; names, portraits, icons and event data from the game files; character pages on {tkfm}. {privacy}.`,
+    `<strong>TenkaPlanner</strong>: 천하포무 플레이어를 위해 팬이 만든 무료 플래너이며, 게임과는 관계가 없습니다. 캐릭터 데이터, 덱 목록, 데미지 시뮬레이터는 {ta}, 이름, 초상화, 아이콘, 이벤트 데이터는 게임 파일에서 가져오고, 캐릭터 페이지는 {tkfm}에 있습니다. {privacy}.`,
+    `<strong>TenkaPlanner</strong>: 天下布魔プレイヤー向けにファンが作った無料プランナーで、ゲームとは関係ありません。キャラデータ、チームリスト、ダメージシミュレーターは{ta}、名前、立ち絵、アイコン、イベントデータはゲームファイルから、キャラページは{tkfm}にあります。{privacy}。`,
+    `<strong>TenkaPlanner</strong>：给天下布魔玩家的免费玩家自制规划工具，与游戏官方无关。角色数据、队伍列表和伤害模拟器来自 {ta}；名字、立绘、图标和活动数据来自游戏文件，角色页面在 {tkfm}。{privacy}。`,
+    `<strong>TenkaPlanner</strong>：給天下布魔玩家的免費玩家自製規劃工具，與遊戲官方無關。角色資料、隊伍列表和傷害模擬器來自 {ta}；名字、立繪、圖示和活動資料來自遊戲檔案，角色頁面在 {tkfm}。{privacy}。`],
   "privacy": ["Privacy policy", "개인정보 처리방침", "プライバシーポリシー", "隐私政策", "隱私權政策"],
 
   // ---- planner controls

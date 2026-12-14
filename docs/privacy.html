@@ -19,12 +19,15 @@
   main.doc li { margin: 4px 0; }
   main.doc table { border-collapse: collapse; width: 100%; margin: 8px 0; }
   main.doc th, main.doc td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
-  .doclang { max-width: 760px; margin: 0 auto; padding: 12px 16px 0; display: flex; justify-content: flex-end; }
+  .doclang { max-width: 760px; margin: 0 auto; padding: 12px 16px 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .docback { display: inline-flex; align-items: center; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; color: inherit; text-decoration: none; font-size: 13px; }
+  .docback:hover { border-color: var(--accent); color: var(--accent); }
   .note { border-left: 3px solid var(--line); padding-left: 10px; }
 </style>
 </head>
 <body>
 <div class="doclang">
+  <a class="docback" id="docBack" href="./">← TenkaPlanner</a>
   <select id="docLang" aria-label="Language">
     <option value="en">English</option><option value="ko">한국어</option><option value="jp">日本語</option><option value="sc">简体中文</option><option value="tc">繁體中文</option>
   </select>
@@ -33,11 +36,10 @@
 <!-- ======================================================================= English -->
 <main class="doc" data-doc="en" lang="en">
   <h1>Privacy Policy for TenkaPlanner</h1>
-  <p class="muted">Effective date: December 7, 2026 · Last updated: December 7, 2026</p>
+  <p class="muted">Effective date: December 7, 2026 · Last updated: December 13, 2026</p>
 
   <p>TenkaPlanner (<a href="https://tenkaplanner.com/">https://tenkaplanner.com/</a>, "the app",
-  "we") is a free, fan-made web app for players of the game TenkafuMa. It lets you record which characters you own and
-  their bond levels, organise them into sets, and plan upgrades and pulls. It is not affiliated with the game's publisher.
+  "we") is a free, fan-made web app for players of the game TenkafuMa. It is not affiliated with the game's publisher.
   This Privacy Policy explains what information the app accesses, how it is used, stored, shared and protected, how
   long it is kept, and how you can delete it.</p>
 
@@ -142,8 +144,8 @@
   including the Limited Use requirements.</p>
 
   <h2>8. Other content loaded by the app</h2>
-  <p>Character data and translations are loaded from <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a>,
-  and character names and icons from <a href="https://tkfmdata.com/">TKFM Data Room</a>. No personal data is sent to
+  <p>Character data and the team list are loaded from <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a>,
+  and some event banners from <a href="https://tkfmdata.com/">TKFM Data Room</a>. No personal data is sent to
   them; like any website, they may receive your IP address when your browser loads their files.</p>
 
   <h2>9. Children</h2>
@@ -162,12 +164,11 @@
 <!-- ======================================================================= 한국어 -->
 <main class="doc" data-doc="ko" lang="ko" hidden>
   <h1>TenkaPlanner 개인정보 처리방침</h1>
-  <p class="muted">시행일: 2026년 12월 7일 · 최종 수정일: 2026년 12월 7일</p>
+  <p class="muted">시행일: 2026년 12월 7일 · 최종 수정일: 2026년 12월 13일</p>
   <p class="note muted">이 번역은 편의를 위해 제공됩니다. 영어판과 내용이 다를 경우 영어판이 우선합니다.</p>
 
   <p>TenkaPlanner(<a href="https://tenkaplanner.com/">https://tenkaplanner.com/</a>, 이하 "앱" 또는 "저희")는
-  게임 천하포무 플레이어를 위해 팬이 만든 무료 웹 앱입니다. 보유한 캐릭터와 구속 단계를 기록하고, 세트로 정리하고, 육성과 뽑기를
-  계획할 수 있습니다. 게임 퍼블리셔와는 관계가 없습니다. 이 개인정보 처리방침은 앱이 어떤 정보에 접근하는지, 그 정보를 어떻게
+  게임 천하포무 플레이어를 위해 팬이 만든 무료 웹 앱입니다. 게임 퍼블리셔와는 관계가 없습니다. 이 개인정보 처리방침은 앱이 어떤 정보에 접근하는지, 그 정보를 어떻게
   사용·저장·공유·보호하는지, 얼마나 보관하는지, 어떻게 삭제할 수 있는지 설명합니다.</p>
 
   <h2>1. 요약</h2>
@@ -259,7 +260,7 @@
   <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 서비스 사용자 데이터 정책</a>을 따릅니다.</p>
 
   <h2>8. 앱이 불러오는 다른 콘텐츠</h2>
-  <p>캐릭터 데이터와 번역은 <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a>에서, 캐릭터 이름과 아이콘은
+  <p>캐릭터 데이터와 덱 목록은 <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a>에서, 일부 이벤트 배너는
   <a href="https://tkfmdata.com/">TKFM Data Room</a>에서 불러옵니다. 이들에게 개인정보를 보내지는 않지만, 다른 웹사이트와 마찬가지로
   브라우저가 파일을 불러올 때 IP 주소를 받을 수 있습니다.</p>
 
@@ -278,12 +279,11 @@
 <!-- ======================================================================= 日本語 -->
 <main class="doc" data-doc="jp" lang="ja" hidden>
   <h1>TenkaPlanner プライバシーポリシー</h1>
-  <p class="muted">施行日: 2026年12月7日 · 最終更新日: 2026年12月7日</p>
+  <p class="muted">施行日: 2026年12月7日 · 最終更新日: 2026年12月13日</p>
   <p class="note muted">この翻訳は便宜のために提供しています。英語版と内容が異なる場合は、英語版が優先されます。</p>
 
   <p>TenkaPlanner(<a href="https://tenkaplanner.com/">https://tenkaplanner.com/</a>、以下「本アプリ」または「私たち」)は、
-  ゲーム「天下布魔」のプレイヤー向けにファンが作った無料のウェブアプリです。所持キャラと絆レベルを記録し、セットに整理し、育成やガチャを
-  計画できます。ゲームのパブリッシャーとは関係ありません。本ポリシーでは、本アプリがどの情報にアクセスし、それをどのように利用・保存・
+  ゲーム「天下布魔」のプレイヤー向けにファンが作った無料のウェブアプリです。ゲームのパブリッシャーとは関係ありません。本ポリシーでは、本アプリがどの情報にアクセスし、それをどのように利用・保存・
   共有・保護するか、どのくらい保管するか、どのように削除できるかを説明します。</p>
 
   <h2>1. 概要</h2>
@@ -375,7 +375,7 @@
   <a href="https://developers.google.com/terms/api-services-user-data-policy">Google APIサービスのユーザーデータに関するポリシー</a>に従います。</p>
 
   <h2>8. 本アプリが読み込むその他のコンテンツ</h2>
-  <p>キャラデータと翻訳は<a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a>から、キャラ名とアイコンは
+  <p>キャラデータとチームリストは<a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a>から、一部のイベントバナーは
   <a href="https://tkfmdata.com/">TKFM Data Room</a>から読み込みます。これらに個人データは送信しませんが、他のウェブサイトと同様に、
   ブラウザがファイルを読み込む際にIPアドレスを受け取る可能性があります。</p>
 
@@ -394,11 +394,11 @@
 <!-- ======================================================================= 简体中文 -->
 <main class="doc" data-doc="sc" lang="zh-Hans" hidden>
   <h1>TenkaPlanner 隐私政策</h1>
-  <p class="muted">生效日期：2026年12月7日 · 最后更新：2026年12月7日</p>
+  <p class="muted">生效日期：2026年12月7日 · 最后更新：2026年12月13日</p>
   <p class="note muted">本译文仅为方便阅读而提供。如与英文版有出入，以英文版为准。</p>
 
   <p>TenkaPlanner（<a href="https://tenkaplanner.com/">https://tenkaplanner.com/</a>，以下称“本应用”或“我们”）是为游戏《天下布魔》
-  玩家制作的免费玩家自制网页应用。你可以记录拥有的角色和羁绊等级，把它们整理成分组，并规划培养和抽卡。本应用与游戏发行商无关。
+  玩家制作的免费玩家自制网页应用。本应用与游戏发行商无关。
   本隐私政策说明本应用会访问哪些信息、如何使用、存储、共享和保护这些信息、保存多久，以及你如何删除它们。</p>
 
   <h2>1. 摘要</h2>
@@ -487,7 +487,7 @@
   <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 服务用户数据政策</a>，包括“有限使用”要求。</p>
 
   <h2>8. 本应用加载的其他内容</h2>
-  <p>角色数据和翻译从 <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a> 加载，角色名称和图标从
+  <p>角色数据和队伍列表从 <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a> 加载，部分活动横幅从
   <a href="https://tkfmdata.com/">TKFM Data Room</a> 加载。我们不会向它们发送个人数据；与任何网站一样，在你的浏览器加载其文件时，它们可能会收到你的 IP 地址。</p>
 
   <h2>9. 儿童</h2>
@@ -505,11 +505,11 @@
 <!-- ======================================================================= 繁體中文 -->
 <main class="doc" data-doc="tc" lang="zh-Hant" hidden>
   <h1>TenkaPlanner 隱私權政策</h1>
-  <p class="muted">生效日期：2026年12月7日 · 最後更新：2026年12月7日</p>
+  <p class="muted">生效日期：2026年12月7日 · 最後更新：2026年12月13日</p>
   <p class="note muted">本譯文僅為方便閱讀而提供。如與英文版有出入，以英文版為準。</p>
 
   <p>TenkaPlanner（<a href="https://tenkaplanner.com/">https://tenkaplanner.com/</a>，以下稱「本應用程式」或「我們」）是為遊戲《天下布魔》
-  玩家製作的免費玩家自製網頁應用程式。你可以記錄擁有的角色和羈絆等級，把它們整理成分組，並規劃培養和抽卡。本應用程式與遊戲發行商無關。
+  玩家製作的免費玩家自製網頁應用程式。本應用程式與遊戲發行商無關。
   本隱私權政策說明本應用程式會存取哪些資訊、如何使用、儲存、分享和保護這些資訊、保存多久，以及你如何刪除它們。</p>
 
   <h2>1. 摘要</h2>
@@ -598,7 +598,7 @@
   <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 服務使用者資料政策</a>，包括「有限使用」規定。</p>
 
   <h2>8. 本應用程式載入的其他內容</h2>
-  <p>角色資料和翻譯從 <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a> 載入，角色名稱和圖示從
+  <p>角色資料和隊伍列表從 <a href="https://inittt.github.io/tenkaassist/">TenkaAssist</a> 載入，部分活動橫幅從
   <a href="https://tkfmdata.com/">TKFM Data Room</a> 載入。我們不會向它們傳送個人資料；與任何網站一樣，在你的瀏覽器載入其檔案時，它們可能會收到你的 IP 位址。</p>
 
   <h2>9. 兒童</h2>
@@ -618,6 +618,7 @@
 (() => {
   const STORE = "tkfm-sets-v1", LANGS = ["en", "ko", "jp", "sc", "tc"];
   const TITLES = { en: "Privacy Policy · TenkaPlanner", ko: "개인정보 처리방침 · TenkaPlanner", jp: "プライバシーポリシー · TenkaPlanner", sc: "隐私政策 · TenkaPlanner", tc: "隱私權政策 · TenkaPlanner" };
+  const BACK = { en: "← Back", ko: "← 돌아가기", jp: "← 戻る", sc: "← 返回", tc: "← 返回" };
   const HTML_LANG = { en: "en", ko: "ko", jp: "ja", sc: "zh-Hans", tc: "zh-Hant" };
   const read = () => { try { return JSON.parse(localStorage.getItem(STORE)) || null; } catch { return null; } };
   const show = l => {
@@ -625,6 +626,11 @@
     for (const m of document.querySelectorAll("main[data-doc]")) m.hidden = m.dataset.doc !== l;
     document.getElementById("docLang").value = l;
     document.title = TITLES[l]; document.documentElement.lang = HTML_LANG[l];
+    document.getElementById("docBack").textContent = BACK[l];
+  };
+  // back: to the planner page the player came from (keeping its place), else to the planner
+  document.getElementById("docBack").onclick = e => {
+    if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) { e.preventDefault(); history.back(); }
   };
   show((read() || {}).lang);
   document.getElementById("docLang").onchange = e => {
