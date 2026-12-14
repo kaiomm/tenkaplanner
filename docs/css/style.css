@@ -304,17 +304,17 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evpotrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: end; }
 .evevent { padding-bottom: 7px; }
 .evevent span { margin-right: 6px; font-size: 12px; color: var(--muted); }
-.evpots { flex: 0 0 auto; display: flex; gap: 8px; margin: 0; padding: 0 6px 6px; border: 1px solid var(--line); border-radius: 6px; }
-.evpot { display: flex; align-items: center; gap: 2px; }
+.evpots { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0 6px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.evpot { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .evpot img { width: 32px; height: 32px; flex: none; display: block; }
 .evuse { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; }   /* a tap uses one potion */
 .evuse:hover img { filter: brightness(1.25); } .evuse:active img { transform: scale(.9); }
 .evchk { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
-#evplan .evpot input[type=number] { width: 52px; padding: 3px 4px; }
+#evplan .evpot input[type=number] { width: 52px; min-width: 40px; flex: 0 1 52px; padding: 3px 4px; }
 .evpots legend { padding: 0 4px; font-size: 12px; color: var(--muted); }
 .evin { display: flex; align-items: center; gap: 4px; }
 #evplan input[type=number].short { width: 64px; }
-#evEnergy td.evrw { text-align: left; padding-left: 12px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+#evEnergy td.evrw { text-align: right; padding-left: 12px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 #evEnergy td.evrw img { vertical-align: middle; margin-right: 3px; }
 #evEnergy td:last-child { padding-left: 16px; }
 #evEnergy td:last-child { white-space: nowrap; }
@@ -440,8 +440,11 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 #evplan .evgrid > .evpts { grid-column: auto; justify-self: stretch; width: auto; }
 #evPotNote { grid-column: 1 / -1; margin: 0; }
 #evPotNote:empty { display: none; }
-.evgoalp { white-space: nowrap; cursor: pointer; }
-.evgoalp input { margin: 0 2px 0 0; vertical-align: -2px; }
+#evPotNote > span { display: block; }
+#evPotNote .evico { vertical-align: -4px; margin: 0 2px 0 1px; }
+/* the radio on the left of the cell, the points on the right, so the radios line up whatever the number's width */
+.evpoints td .evgoalp { display: flex; align-items: center; justify-content: space-between; gap: 6px; white-space: nowrap; cursor: pointer; }
+.evgoalp input { margin: 0; }
 .evrewst .evico { width: 14px; height: 14px; vertical-align: -2px; margin-left: 2px; }
 /* as tall as the row (the Energy card beside it): its rewards list fills what's left */
 @media (min-width: 701px) {
@@ -559,3 +562,74 @@ html[lang="en"] #resEvo thead th:nth-last-child(-n+2) { white-space: nowrap; }  
 .logindays { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; max-height: min(55vh, 480px); overflow: auto; }
 .loginday { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; text-align: center; }
 .loginday .evrewico { width: 36px; height: 36px; margin: 0; }
+
+/* Map popup: the event's hex map, a cell per hexagon with its opening cost */
+.hexdlg { width: min(960px, 96vw); }
+.hexwrap { position: relative; overflow: hidden; height: min(62vh, 640px); border: 1px solid var(--line); border-radius: 6px; }
+.hexsvg { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; }
+.hexsvg:active { cursor: grabbing; }
+.hexzoom { position: absolute; right: 6px; top: 6px; display: flex; flex-direction: column; gap: 4px; z-index: 1; }
+.hexzoom button { width: 30px; height: 30px; padding: 0; font-size: 16px; line-height: 1; }
+.hexcell { cursor: pointer; }
+.hexcell polygon { fill: #2b3140; stroke: #11141b; stroke-width: 2; }
+.hexcell.hexc1 polygon { fill: #24414a; }
+.hexcell.hexc2 polygon { fill: #2f3a55; }
+.hexcell.hexc3 polygon { fill: #4a2f52; }
+.hexcell.hexstage polygon { fill: #5a4720; }
+.hexcell.hexstart polygon { fill: #2f5a36; }
+.hexcell.hexgate polygon { stroke: #e0b050; stroke-width: 3; }
+.hexcell.hexlock polygon { stroke-dasharray: 5 4; }
+.hexdate { font: bold 9px sans-serif; fill: #ffd27a !important; }
+.hexgatetxt { color: #e0b050; }
+.hexcell:hover polygon { filter: brightness(1.35); }
+.hexcell.on polygon { stroke: #4cd964; stroke-width: 4; stroke-dasharray: none; }
+.hexcell text { text-anchor: middle; fill: #fff; pointer-events: none; paint-order: stroke; stroke: #000; stroke-width: 2.5px; }
+.hexcost { font: bold 13px sans-serif; }
+.hexlab { font: 10px sans-serif; }
+.hexcell image { pointer-events: none; }
+.hexdetail { min-height: 64px; margin-top: 8px; }
+.hexinfo { display: grid; gap: 4px; }
+.hexcell.hexgot polygon, .hexcell.hexgot text:not(.hexdone), .hexcell.hexgot image { opacity: .4; }
+.hexdone { font: bold 30px sans-serif; fill: #4cd964 !important; stroke-width: 3px !important; }
+.hexclaimtxt { color: #4cd964; }
+.evmisall.on { border-color: var(--accent); color: var(--accent); }
+.evpotn { white-space: nowrap; }
+.evpotn + .evpotn { margin-left: 8px; }
+.evpotlist { grid-column: 1 / -1; display: grid; gap: 4px; font-size: 13px; }
+.evpotlist:empty { display: none; }
+.evpothead { display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 20px; font-size: 12px; color: var(--muted); }
+.evpotsrc { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 2px 0; border-bottom: 1px solid var(--line); }
+.evpotsrc .evsub { display: block; font-size: 11px; }
+.evpotic { white-space: nowrap; color: var(--muted); font-size: 12px; }
+.evpotic img { vertical-align: middle; margin-right: 3px; }
+.evpotsrc[role="button"] { cursor: pointer; }
+.evpotsrc[role="button"]:hover > span:first-child { color: var(--accent); text-decoration: underline; }
+/* a card a link pointed to: lit up briefly */
+@keyframes evflash { 0%, 40% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
+.evflash { animation: evflash 1.6s ease-out; }
+.evpots .evchk { flex-basis: 100%; margin: 0; font-size: 12px; contain: inline-size; }   /* its text wraps instead of widening the box */
+.evlegendhint { opacity: .75; }
+/* a potion used: its picture grows and bursts into sparks (potBurst) */
+.evburst { position: fixed; z-index: 1000; pointer-events: none; object-fit: contain; }
+.evspark { position: fixed; z-index: 1000; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; background: #ffe58a; box-shadow: 0 0 6px 2px #7fd8ff; }
+.evweekday { margin-left: 6px; padding: 1px 2px; font-size: 12px; }
+.evclaimbtn { margin-left: 6px; padding: 0 6px; font-size: 11px; line-height: 18px; }
+.evmisdone td:not(:last-child) { opacity: .5; }
+.hexall { margin-left: auto; margin-right: 8px; padding: 2px 10px; font-size: 12px; }
+.evclaimall { margin: 0; }
+.evweekgot { margin-left: 6px; color: #4cd964; font-weight: bold; }
+.chardlg { width: min(420px, 92vw); }
+.charask { display: flex; align-items: center; gap: 12px; }
+.charask .evrew img { width: 56px; height: 56px; }
+.charbtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.charyes { background: var(--accent); color: #111; border-color: var(--accent); }
+.evtgtcur { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 8px; }
+.evtgtact { white-space: nowrap; }
+.evtgtact > * { vertical-align: middle; }
+#evplan .evtgts td.evtgtact > span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.evtgtdone td { opacity: .45; }   /* all bought: faded, at the bottom */
+.evbuy { display: inline-flex; align-items: center; justify-content: center; }
+.evbuy svg { display: block; }
+#evplan .evtgtact .evx { width: 28px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }   /* cart and remove, one width */
+#evplan .evtgtact [data-evtarget] { color: #e5534b; font-size: 16px; line-height: 1; height: 20px; }
+#evplan .evtgtact [data-evtarget]:hover { border-color: #e5534b; }

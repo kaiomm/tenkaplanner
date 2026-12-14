@@ -13,8 +13,9 @@ const POT_REWARD = 25003;                        // the Large Energy Potion amon
 const RESET_UTC = 21;
 const lastReset = (t = Date.now()) => { const d = new Date(t), r = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), RESET_UTC); return r > t ? r - DAY : r; };
 const resetsIn = (a, b) => { const out = []; for (let r = lastReset(b); r > a; r -= DAY) out.unshift(r); return out; };   // after a, up to b
-// Energy potions among the login rewards, by item id (data/logins.json, EV_LOGINS).
-const LOGIN_POT = { 25001: "small", 25003: "large" };
+// Energy potions among the login rewards, by item id (data/logins.json, EV_LOGINS): the game's Mini, Small and Large,
+// the planner's small, medium and large.
+const LOGIN_POT = { 25001: "small", 25002: "medium", 25003: "large" };
 // The potions a reset's login rewards give, read from the game's tables: the monthly calendar's day of the month, and
 // day n of each special board that runs then (counted from its start, so the player is taken to log in every day).
 // sp: the special boards' large potions, which count as event potions still to earn until they arrive.
@@ -30,16 +31,19 @@ function loginGifts(r) {
   }
   return g;
 }
+// the weekday the player claims the weekly missions' potions (0 Sunday … 6 Saturday; Monday unless set): they count
+// as claimed at that day's reset
+const weekDay = inv => inv.weekDay === "" || inv.weekDay == null ? 1 : +inv.weekDay;
+// The game week a reset belongs to, by its Monday reset; and the reset the player claims that week's weekly potions at.
+// inv.weekGot: the week whose potions "Claim all" took early, so its claim day's reset doesn't give them again.
+const weekOf = r => r - ((new Date(r + 3 * 36e5).getUTCDay() + 6) % 7) * DAY;
+const weekClaimAt = (r, inv) => weekOf(r) + ((weekDay(inv) + 6) % 7) * DAY;
+// this week's weekly potions: still to come (the claim day's reset ahead, not taken early), or already in
+const weekPending = (inv, now = Date.now()) => { const r = lastReset(now); return weekClaimAt(r, inv) > r && inv.weekGot !== weekOf(r); };
 // the potions a reset gives: large ones from the weekly missions and the monthly card, the login rewards' ones
 function dayGifts(r, inv) {
   const d = new Date(r + 3 * 36e5), date = d.toISOString().slice(0, 10);
-  return { weekly: d.getUTCDay() === 1 ? 2 : 0, pack: inv.packEnd && date <= inv.packEnd ? 1 : 0, ...loginGifts(r) };
-}
-// the special login boards' large potions still to come, from the next reset up to the end of the event (with afterPrev
-// from the end of the previous one; before that, potions go to storage, which a coming event also counts)
-function evLoginPots(e, inp, now = Date.now()) {
-  const after = evAfter(e, inp, now);
-  return resetsIn(after ? after.end : now, e.end - 1).reduce((s, r) => s + loginGifts(r).sp, 0);
+  return { weekly: d.getUTCDay() === weekDay(inv) && inv.weekGot !== weekOf(r) ? 2 : 0, pack: inv.packEnd && date <= inv.packEnd ? 1 : 0, ...loginGifts(r) };
 }
 // ---------- Event data from the game files ----------
 // data/events.json, written by the dump script: tkfmdata's event code -> {id (the game's), type ("point", "hard" or
@@ -49,14 +53,16 @@ function evLoginPots(e, inp, now = Date.now()) {
 // data/missions/event.json: the dated missions, id -> {order, type, param, param2, target, reward [kind, id, amount],
 // start, end, name}; loaded after the events, for the Mission rewards card (evMissions).
 // data/logins.json (EV_LOGINS): the login boards, for the energy still to come and the Login rewards popup.
-let evCache = null, evLoading = null, evErr = false, GAME_ITEMS = {}, EV_MISSIONS = null, EV_LOGINS = null;
+// data/hexmaps.json (EV_HEX): event code -> its maps -> cells, for the Map popup of the Stages card.
+let evCache = null, evLoading = null, evErr = false, GAME_ITEMS = {}, EV_MISSIONS = null, EV_LOGINS = null, EV_HEX = null;
 function evLoad() {
   if (evCache || evLoading) return evLoading;
   evLoading = (async () => {
     try {
-      const [ev, items, meta, logins] = await Promise.all([...["events", "items", "meta"].map(gameJson),
-        gameJson("logins").catch(err => (console.warn("Login data failed:", err), null))]);
-      GAME_ITEMS = items; if (logins) EV_LOGINS = logins;
+      const [ev, items, meta, logins, hex] = await Promise.all([...["events", "items", "meta"].map(gameJson),
+        gameJson("logins").catch(err => (console.warn("Login data failed:", err), null)),
+        gameJson("hexmaps").catch(err => (console.warn("Map data failed:", err), null))]);
+      GAME_ITEMS = items; if (logins) EV_LOGINS = logins; if (hex) EV_HEX = hex;
       evCache = { t: Date.parse(meta.dumped) || 0, list: Object.entries(ev).map(([code, x]) => ({ ...x, code, start: Date.parse(x.start), end: Date.parse(x.end) })) };
       gameJson("missions/event").then(m => { EV_MISSIONS = Object.entries(m).map(([id, x]) => ({ ...x, id: +id, start: Date.parse(x.start), end: Date.parse(x.end) })); evRender(); })
         .catch(err => console.warn("Mission data failed:", err));
@@ -75,7 +81,7 @@ function evLoad() {
 // state.evplan = { sel: event code, inv: the player's energy sources, ev: {code: inputs for that event} }
 // autoUse: potions are used as soon as they arrive (their points go to the estimate) instead of going to storage;
 // resetT: the last server reset whose potions were handed out.
-const INV_DEF = { energy: 0, large: 0, medium: 0, small: 0, demonite: 0, packEnd: "", spend: 0, autoUse: false, resetT: 0 };
+const INV_DEF = { energy: 0, large: 0, medium: 0, small: 0, demonite: 0, packEnd: "", spend: 0, autoUse: false, resetT: 0, weekDay: 1 };
 const evOpt = () => { const o = state.evplan || {}; return { sel: o.sel || "", inv: { ...INV_DEF, ...(o.inv || {}) }, ev: o.ev || {} }; };
 const evName = e => e.name[curLang()] || e.name.en || e.code;
 const evRerun = e => !!e.rerun;   // comebacks: a shop paid with the event's currency instead of point rewards
@@ -102,13 +108,61 @@ function evGoalP(e, inp) {
   const ps = evRewards(e).map(r => r[0]);
   return !ps.length ? null : ps.includes(inp.goalP) ? inp.goalP : Math.max(...ps);
 }
-// the event potions still to earn: from the rewards up to the target, and added by the player
+// The energy potions in the event's hex map cells (data/hexmaps.json) the player hasn't marked opened (mapGot, cell
+// ids, in the Map popup), by size; or the ones of a single cell.
+const evMapCells = e => (EV_HEX?.[e.code] || []).flat();
+function cellPots(c) {
+  const g = { small: 0, medium: 0, large: 0 };
+  for (const r of c.rewards) { const k = r[0] === 4 && LOGIN_POT[r[1]]; if (k) g[k] += r[2]; }
+  return g;
+}
+function evMapPots(e, inp) {
+  const got = inp.mapGot || [], g = { small: 0, medium: 0, large: 0 };
+  for (const c of evMapCells(e)) if (!got.includes(c.id)) { const p = cellPots(c); for (const k in g) g[k] += p[k]; }
+  return g;
+}
+// The energy potions of the event's missions (and its hard mode's) not claimed yet (inv.misGot, mission ids, from the
+// Mission rewards card), and not closed by then.
+const misPots = m => { const g = { small: 0, medium: 0, large: 0 }, k = m.reward[0] === 4 && LOGIN_POT[m.reward[1]]; if (k) g[k] += m.reward[2]; return g; };
+// the event's (and its hard mode's) missions with potions still to claim
+function evMisOpen(e, inv, now = Date.now()) {
+  const got = inv.misGot || [], h = evHard(e);
+  return [...evMissions(e), ...(h ? evMissions(h) : [])].filter(m => !got.includes(m.id) && !(m.end <= now) && Object.values(misPots(m)).some(Boolean));
+}
+function evMisPots(e, inv, now = Date.now()) {
+  const g = { small: 0, medium: 0, large: 0 };
+  for (const m of evMisOpen(e, inv, now)) { const p = misPots(m); for (const k in g) g[k] += p[k]; }
+  return g;
+}
+// the point rewards' potions still to earn, up to the target; and what the player added (or took off), potExtra
 function evPotSplit(e, inp) {
   const g = evGoalP(e, inp), got = inp.got || [];
   const rew = g == null ? 0 : evPotRewards(e).filter(r => r[0] <= g && !got.includes(r[0])).reduce((s, r) => s + r[3], 0);
   const extra = inp.potExtra != null ? +inp.potExtra || 0 : Math.max(0, (+inp.potions || 0) - (inp.seeded ? rew : 0));
-  const login = evLoginPots(e, inp);
-  return { rew, login, extra, total: Math.max(0, rew + login + extra), goal: g };
+  return { rew, extra, goal: g };
+}
+// A claim from the map or a mission: its potions go to storage. Taken back: they come out of storage; the ones
+// storage no longer has were used, so their points come off the estimate (bonus).
+// What "Claim all" in the potions still to come takes now: the event missions with potions, and the map cells with
+// potions that aren't time gated, not claimed yet. The other sources arrive by themselves (resets, points).
+// This week's weekly missions' potions too, when their claim day is still ahead.
+function evClaimable(e, now = Date.now()) {
+  const inv = evOpt().inv, got = evInputs(e).mapGot || [];
+  const mis = evMisOpen(e, inv, now), cells = evMapCells(e).filter(c => !got.includes(c.id) && !hexLocked(c, now) && Object.values(cellPots(c)).some(Boolean));
+  const week = weekPending(inv, now);
+  const p = { small: 0, medium: 0, large: week ? 2 : 0 }; for (const q of [...mis.map(misPots), ...cells.map(cellPots)]) for (const k in p) p[k] += q[k];
+  return { mis, cells, week, p, any: mis.length + cells.length > 0 || week };
+}
+function claimPots(e, pots, had, invPatch, evPatch) {
+  const inp = evInputs(e), inv = { ...evOpt().inv, ...invPatch };
+  let used = 0;
+  for (const k in pots) {
+    const have = +inv[k] || 0;
+    if (!had) inv[k] = have + pots[k];
+    else { inv[k] = Math.max(0, have - pots[k]); used += Math.max(0, pots[k] - have) * POT[k]; }
+  }
+  evSave({ inv }, { ...evPatch, ...(used ? { bonus: (+inp.bonus || 0) - used * EV_RATE[evKind(e)] } : {}) });
+  evRender();
 }
 function evSave(patch, evPatch) {
   const o = evOpt();
@@ -143,22 +197,29 @@ const evAfter = (e, inp, now = Date.now()) => { const p = inp.afterPrev ? evPrev
 function evEnergy(e, inv, inp, now = Date.now()) {
   const after = evAfter(e, inp, now);
   const from = Math.max(now, e.start, after ? after.end : 0), ms = Math.max(0, e.end - from), fd = Math.floor(ms / DAY);
-  const g = { weekly: 0, pack: 0, small: 0, medium: 0, large: 0 };   // the resets still to come before the event ends
+  const g = { weekly: 0, pack: 0, small: 0, medium: 0, large: 0, sp: 0 };   // the resets still to come before the event ends
   for (const r of resetsIn(from, e.end - 1)) { const d = dayGifts(r, inv); for (const k in g) g[k] += d[k]; }
-  const login = POT.small * g.small + POT.medium * g.medium + POT.large * g.large;
+  // the potions still to come, a row per source: [key, energy, {small, medium, large}, note]
+  const L = n => ({ small: 0, medium: 0, large: n }), en = p => POT.small * p.small + POT.medium * p.medium + POT.large * p.large;
+  const ps = evPotSplit(e, inp), pots = [
+    ["ev.src.pack", L(g.pack)],                                                         // 1 large potion a day
+    ["ev.src.login", { small: g.small, medium: g.medium, large: g.large + g.sp }],        // the monthly and special boards
+    ["ev.src.weekly", L(g.weekly)],                                                     // 2 large potions a week
+    ["ev.src.missions", evMisPots(e, inv, now)],
+    ["ev.src.map", evMapPots(e, inp)],
+    ["ev.src.points", L(ps.rew), ps.goal != null ? tx("ev.src.points.note", { p: nf(ps.goal) }) : ""],
+    ["ev.src.other", L(ps.extra)],
+  ];
   const rows = [
     ["ev.src.now", from > now ? 0 : +inv.energy || 0],
     ["ev.src.regen", Math.floor(ms / 3e5)],
     ["ev.src.friends", FRIENDS * fd],
-    ["ev.src.weekly", POT.large * g.weekly, "large"],   // 2 large potions a week
-    // the login rewards' potions (the special boards' large ones are event potions); the icon when they're all one size
-    ["ev.src.login", login, ["small", "medium", "large"].filter(k => g[k]).length === 1 ? ["small", "medium", "large"].find(k => g[k]) : ""],
-    ["ev.src.pack", POT.large * g.pack, "large"],       // 1 large potion a day
-    ["ev.src.eventPot", 100 * evPotSplit(e, inp).total],
-    ["ev.src.storage", after ? 0 : POT.large * (+inv.large || 0) + POT.medium * (+inv.medium || 0) + POT.small * (+inv.small || 0)],
+    // all of them in one row, counted per size; listed per source below the storage (evPotList)
+    ["ev.src.toEarn", pots.reduce((t, [, p]) => t + en(p), 0), pots.reduce((t, [, p]) => ({ small: t.small + p.small, medium: t.medium + p.medium, large: t.large + p.large }), L(0))],
+    ...(st => [["ev.src.storage", en(st), st]])(after ? L(0) : { small: +inv.small || 0, medium: +inv.medium || 0, large: +inv.large || 0 }),
     ["ev.src.spend", -(+inv.spend || 0) * fd],
   ];
-  return { rows, total: Math.max(0, rows.reduce((s, r) => s + r[1], 0)), ms, from };
+  return { rows, pots: pots.map(([k, p, note]) => [k, en(p), p, note]), total: Math.max(0, rows.reduce((s, r) => s + r[1], 0)), ms, from };
 }
 
 // Points earned since a moment from the energy regenerated since then. Potions go to storage (see evTick).
@@ -187,7 +248,7 @@ function evTick(now = Date.now()) {
   // first visit: hand out today's potions too (the energy still to come only counts the resets ahead)
   if (!inv.resetT) { inv.resetT = lastReset(now) - DAY; changed = true; }
   for (const r of resetsIn(inv.resetT, now)) {
-    // the special login boards' large potions leave the events' "still to earn" by themselves (evLoginPots)
+    // all of them to storage (or used at once): the potions still to come only count the resets ahead
     const g = dayGifts(r, inv), large = g.weekly + g.pack + g.large + g.sp;
     if (inv.autoUse) { for (const e of act) if (r >= e.start) use(e, large * POT.large + g.medium * POT.medium + g.small * POT.small); }
     else { inv.large = (+inv.large || 0) + large; inv.medium = (+inv.medium || 0) + g.medium; inv.small = (+inv.small || 0) + g.small; }
@@ -406,14 +467,16 @@ function missionsCard(e) {
   const have = tabs.filter(t => t.list.length);
   if (!have.length) return "";
   const on = have.find(t => t.key === evMisTab[e.code]) || have[0];
-  const name = m => esc(m.name?.[curLang()] || m.name?.en || "#" + m.id);
+  const name = m => esc(m.name?.[curLang()] || m.name?.en || "#" + m.id), got = evOpt().inv.misGot || [];
   // when a mission opens later or closes at another time than its event
   const when = m => [m.start > on.e.start ? tx("ev.mis.from", { when: evWhen(m.start) }) : "", m.end && m.end !== on.e.end ? tx("ev.mis.until", { when: evWhen(m.end) }) : ""].filter(Boolean).join(" · ");
   return `<section class="evcard evrewards evmissions" data-pane="missions"><h3 class="evh3btn">${tx("ev.h.missions")}<button type="button" class="evmisall" data-evmisall>${tx("mis.all")}</button></h3>
     ${have.length > 1 ? `<div class="evshoptabs evmistabs" role="tablist">${have.map(t => `<button role="tab" class="evshoptab${t === on ? " on" : ""}" data-evmis="${t.key}" aria-selected="${t === on}">${tx(t.key === "hard" ? "ev.mis.hard" : "ev.mis.event")}</button>`).join("")}</div>` : ""}
     <div class="evrewscroll"><table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.mission")}</th><th class="l">${tx("ev.th.reward")}</th></tr></thead>
       <tbody>${on.list.map(m => { const w = when(m);
-        return `<tr><td class="l">${name(m)}${w ? `<div class="muted evmiswhen">${esc(w)}</div>` : ""}</td><td class="l"><span class="evrew">${rewardHtml([0, ...m.reward])}</span></td></tr>`; }).join("")}</tbody></table></div>
+        const p = misPots(m), done = got.includes(m.id), t = esc(tx(done ? "ev.mis.claimed" : "ev.mis.claim"));
+        const btn = p.small + p.medium + p.large ? `<button class="evx evstarbtn${done ? " on" : ""}" data-evmisgot="${m.id}" title="${t}" aria-label="${t}" aria-pressed="${done}">${done ? "✓" : "+"}</button>` : "";
+        return `<tr><td class="l">${name(m)}${w ? `<div class="muted evmiswhen">${esc(w)}</div>` : ""}</td><td class="l"><span class="evrew">${rewardHtml([0, ...m.reward])}</span>${btn}</td></tr>`; }).join("")}</tbody></table></div>
   </section>`;
 }
 
@@ -427,12 +490,18 @@ function misList(tab) {
   const l = Object.entries(f).map(([id, x]) => ({ ...x, id: +id }));
   return l.sort((a, b) => a.order - b.order || a.id - b.id);
 }
+// an event mission with potions: its claim button (+ to claim into storage, ✓ to take back)
+function misClaimBtn(m) {
+  if (!Object.values(misPots(m)).some(Boolean)) return "";
+  const done = (evOpt().inv.misGot || []).includes(m.id), t = esc(tx(done ? "ev.mis.claimed" : "ev.mis.claim"));
+  return `<button type="button" class="evx evstarbtn${done ? " on" : ""}" data-misclaimone="${m.id}" title="${t}" aria-label="${t}" aria-pressed="${done}">${done ? "✓" : "+"}</button>`;
+}
 function misDlgHtml() {
   const l = misList(misTab), name = m => esc(m.name?.[curLang()] || m.name?.en || "#" + m.id);
   const when = m => misTab === "event" && m.start ? `<div class="muted evmiswhen">${esc(evWhen(m.start))} – ${esc(evWhen(m.end))}</div>` : "";
   const body = l == null ? `<p class="muted">${tx("mis.loading")}</p>` : !l.length ? `<p class="muted">${tx("mis.none")}</p>`
     : `<div class="mislist"><table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.mission")}</th><th class="l">${tx("ev.th.reward")}</th></tr></thead>
-      <tbody>${l.map(m => `<tr><td class="l">${name(m)}${when(m)}</td><td class="l"><span class="evrew">${rewardHtml([0, ...m.reward])}</span></td></tr>`).join("")}</tbody></table></div>`;
+      <tbody>${l.map(m => `<tr><td class="l">${name(m)}${when(m)}</td><td class="l"><span class="evrew">${rewardHtml([0, ...m.reward])}</span>${misTab === "event" ? misClaimBtn(m) : ""}</td></tr>`).join("")}</tbody></table></div>`;
   return `<div class="mishead"><h3>${tx("mis.title")}</h3><button type="button" class="evx" data-misclose title="${esc(tx("mis.close"))}" aria-label="${esc(tx("mis.close"))}">×</button></div>
     <div class="mistabs" role="tablist">${MIS_TABS.map(t => `<button role="tab" class="mistab mis-${t}${t === misTab ? " on" : ""}" data-mistab="${t}" aria-selected="${t === misTab}">${tx("mis.tab." + t)}</button>`).join("")}</div>
     ${body}`;
@@ -445,6 +514,7 @@ function misShow(tab = misTab) {
     d.addEventListener("click", e => {
       if (e.target === d || e.target.closest("[data-misclose]")) return d.close();
       const b = e.target.closest("[data-mistab]"); if (b) misShow(b.dataset.mistab);
+      const c = e.target.closest("[data-misclaimone]"); if (c) { misClaimToggle(c); d.innerHTML = misDlgHtml(); }
     });
   }
   d.innerHTML = misDlgHtml();
@@ -497,10 +567,207 @@ function loginDlgHtml() {
     return `<div class="loginday"><span class="muted">${tx("login.day", { n: i + 1 })}</span>${rewardIco(p, true) || `<span class="evrewico"></span>`}<span>${esc(p.name.replace(/^.* × /, "× "))}</span></div>`; };
   const body = !EV_LOGINS ? `<p class="muted">${tx("mis.loading")}</p>` : !on ? `<p class="muted">${tx("mis.none")}</p>`
     : on.banner ? loginCalHtml(on)
-    : `<div class="logindays">${on.days.map(day).join("")}</div>${on.key === "monthly" ? `<p class="muted evnote">${tx("login.monthNote")}</p>` : ""}`;
+    : `<div class="logindays">${on.days.map(day).join("")}</div>`;
   return `<div class="mishead"><h3>${tx("login.title")}</h3><button type="button" class="evx" data-misclose title="${esc(tx("mis.close"))}" aria-label="${esc(tx("mis.close"))}">×</button></div>
     <div class="logintabs" role="tablist">${boards.map(tile).join("")}</div>${body}`;
 }
+// The Map popup: an event's hex maps (data/hexmaps.json), each cell drawn with the energy it costs to open and what it
+// gives (its main item) or opens (a stage). Cells are axial hex coordinates {x, y}, drawn flat-top with y going up, as
+// in the game (x + 1 is a column right and half a cell down). Picking a cell
+// lists all of it below the map.
+// hexView: the part of the map shown (an SVG viewBox), moved by zooming and dragging; hexFull: the whole map.
+let hexMap = 0, hexCell = null, hexView = null, hexFull = null;
+const hexLocked = (c, now = Date.now()) => !!c.open && Date.parse(c.open) > now;   // time gated: can't be opened yet
+const HEX_R = 34, hexAt = c => [1.5 * HEX_R * c.x, -Math.sqrt(3) * HEX_R * (c.y + c.x / 2)];   // a cell's centre in the drawing
+// The first cell with potions not claimed yet, the fewest steps from the start (the cost 0 cell), and its map.
+function hexFirstPot(e, inp) {
+  const got = inp.mapGot || [];
+  for (const [mi, cells] of (EV_HEX?.[e.code] || []).entries()) {
+    const key = c => c.x + "," + c.y, byKey = new Map(cells.map(c => [key(c), c]));
+    const start = cells.find(c => !c.cost) || cells[0], seen = new Set([key(start)]), queue = [start];
+    while (queue.length) {
+      const c = queue.shift(), p = cellPots(c);
+      if (!got.includes(c.id) && !hexLocked(c) && p.small + p.medium + p.large) return { mi, c };
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]]) {
+        const n = byKey.get((c.x + dx) + "," + (c.y + dy)); if (n && !seen.has(key(n))) { seen.add(key(n)); queue.push(n); }
+      }
+    }
+  }
+  return null;
+}
+const hexStageOf = id => { for (const ev of evCache?.list || []) { const s = (ev.stages || []).find(s => s.id === id); if (s) return s; } return null; };
+const hexStageName = id => { const s = hexStageOf(id), n = s && (s.name?.[curLang()] || s.name?.en); return n || ["#" + id, ""]; };
+function hexDlgHtml(e) {
+  const maps = EV_HEX?.[e.code] || [], mi = Math.min(hexMap, maps.length - 1), cells = maps[mi] || [], now = Date.now();
+  const R = HEX_R, H = Math.sqrt(3) * R / 2, at = hexAt;
+  const xs = cells.map(c => at(c)[0]), ys = cells.map(c => at(c)[1]);
+  const x0 = Math.min(...xs) - R - 4, y0 = Math.min(...ys) - H - 4, vw = Math.max(...xs) - x0 + R + 4, vh = Math.max(...ys) - y0 + H + 4;
+  hexFull = [x0, y0, vw, vh];
+  const corners = [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i; return [(R - 1.5) * Math.cos(a), (R - 1.5) * Math.sin(a)]; });
+  const pts = corners.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const pointsOf = c => c.rewards.filter(r => r[0] === 9).reduce((s, r) => s + r[2], 0);
+  const cell = c => {
+    const [x, y] = at(c), gate = c.open ? Date.parse(c.open) : 0, locked = gate > now;
+    const cls = c.stage ? "hexstage" : !c.cost ? "hexstart" : c.cost <= 10 ? "hexc1" : c.cost <= 20 ? "hexc2" : "hexc3";
+    const main = c.rewards.find(r => r[0] !== 9), p = main && rewardParts([0, ...main]);
+    const mid = c.stage ? `<text class="hexlab" y="8">${esc(hexStageName(c.stage)[0])}</text>`
+      : p?.src ? `<image href="${p.src}" x="-12" y="-6" width="24" height="24"/>`
+      : pointsOf(c) ? `<text class="hexlab" y="8">${nf(pointsOf(c))}</text>` : "";
+    // a time gate: its day on the cell, the outline dashed until it opens
+    const day = gate ? new Date(gate).toLocaleDateString(document.documentElement.lang, { month: "numeric", day: "numeric" }) : "";
+    return `<g class="hexcell ${cls}${gate ? " hexgate" : ""}${locked ? " hexlock" : ""}${got.includes(c.id) ? " hexgot" : ""}${c.id === hexCell ? " on" : ""}" data-hexcell="${c.id}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})">
+      <polygon points="${pts}"/>${c.cost ? `<text class="hexcost" x="-7" y="-13">${c.cost}</text><image href="img/energy.webp" x="${-6 + String(c.cost).length * 4}" y="-27" width="16" height="16"/>` : ""}${mid}${gate ? `<text class="hexdate" y="23">⏱ ${esc(day)}</text>` : ""}${got.includes(c.id) ? `<text class="hexdone" y="14">✓</text>` : ""}</g>`;
+  };
+  const sel = cells.find(c => c.id === hexCell), got = evInputs(e).mapGot || [];
+  const hasPot = c => { const p = cellPots(c); return p.small + p.medium + p.large > 0; };
+  const detail = !sel ? `<p class="muted">${tx("hex.pick")}</p>` : `<div class="hexinfo">
+    <div><b>${sel.cost ? tx("hex.cost", { n: nf(sel.cost) }) : tx("hex.start")}</b></div>
+    ${sel.stage ? `<div>${tx("hex.opens", { s: esc(hexStageName(sel.stage).filter(Boolean).join(" · ")) })}</div>` : ""}
+    ${sel.need ? `<div class="muted">${tx("hex.needs", { s: esc(hexStageName(sel.need)[0]) })}</div>` : ""}
+    ${sel.open ? `<div class="${Date.parse(sel.open) > now ? "hexgatetxt" : "muted"}">${tx(Date.parse(sel.open) > now ? "hex.from" : "hex.opened", { when: evWhen(Date.parse(sel.open)) })}</div>` : ""}
+    ${sel.rewards.length ? `<div class="evrews">${sel.rewards.map(r => `<span class="evrew">${rewardHtml([0, ...r])}</span>`).join("")}</div>` : ""}
+    <div class="${got.includes(sel.id) ? "hexclaimtxt" : hexLocked(sel) ? "hexgatetxt" : "muted"}">${tx(got.includes(sel.id) ? "hex.got" : hexLocked(sel) ? "hex.locked" : hasPot(sel) ? "hex.getPot" : "hex.get")}</div></div>`;
+  const total = cells.reduce((s, c) => s + c.cost, 0), pts2 = cells.reduce((s, c) => s + pointsOf(c), 0);
+  // the time gates: when each opens, and how many cells
+  const gm = new Map(); for (const c of cells) if (c.open) { const t = Date.parse(c.open); gm.set(t, (gm.get(t) || 0) + 1); }
+  const gates = [...gm].sort((a, b) => a[0] - b[0]);
+  const left = cells.filter(c => !got.includes(c.id) && !hexLocked(c, now)).length;   // cells "Claim all" would claim
+  return `<div class="mishead"><h3>${tx("hex.title")}</h3><button type="button" class="hexall" data-hexall${left ? "" : " disabled"} title="${esc(tx("hex.all.title"))}">${tx(left ? "hex.all" : "hex.allDone")}</button><button type="button" class="evx" data-misclose title="${esc(tx("mis.close"))}" aria-label="${esc(tx("mis.close"))}">×</button></div>
+    ${maps.length > 1 ? `<div class="evmistabs">${maps.map((_, i) => `<button type="button" class="${i === mi ? "on" : ""}" data-hexmap="${i}">${tx("hex.map", { n: i + 1 })}</button>`).join("")}</div>` : ""}
+    <p class="muted evnote">${tx("hex.total", { e: nf(total), n: cells.length, p: nf(pts2), unit: esc(evUnit(e)) })}</p>
+    ${gates.length ? `<p class="muted evnote">${tx("hex.gates", { list: gates.map(([t, n]) => `<span class="${t > now ? "hexgatetxt" : ""}">${esc(evWhen(t))} (${n})</span>`).join(", ") })}</p>` : ""}
+    <div class="hexwrap"><div class="hexzoom"><button type="button" data-hexzoom="in" title="${esc(tx("hex.zoomIn"))}" aria-label="${esc(tx("hex.zoomIn"))}">+</button><button type="button" data-hexzoom="out" title="${esc(tx("hex.zoomOut"))}" aria-label="${esc(tx("hex.zoomOut"))}">−</button><button type="button" data-hexzoom="fit" title="${esc(tx("hex.zoomFit"))}" aria-label="${esc(tx("hex.zoomFit"))}">⤢</button></div>
+    <svg class="hexsvg" viewBox="${(hexView || (hexFull = [x0, y0, vw, vh])).map(v => v.toFixed(1)).join(" ")}">${cells.map(cell).join("")}</svg></div>
+    <div class="hexdetail">${detail}</div>`;
+}
+// A map cell claimed (mapGot): its potions go to storage. Unclaimed: they come back out of storage and are still to
+// earn; the ones storage no longer has were used, so their points come off the estimate (bonus).
+function hexClaim(e, id) {
+  const list = evInputs(e).mapGot || [], had = list.includes(id), cell = evMapCells(e).find(x => x.id === id);
+  if (!had && hexLocked(cell)) {   // still time gated: no claim, a shake
+    document.querySelector(`#hexDlg [data-hexcell="${id}"] polygon`)?.animate([{ transform: "translateX(0)" }, { transform: "translateX(-4px)" }, { transform: "translateX(4px)" }, { transform: "translateX(0)" }], { duration: 250 });
+    return false;
+  }
+  claimPots(e, cellPots(evMapCells(e).find(x => x.id === id)), had, null, { mapGot: had ? list.filter(x => x !== id) : [...list, id] });
+}
+// "Claim all": every cell of the map shown that's open (not time gated) and not claimed yet, their potions to storage
+function hexClaimAll(e, b) {
+  const maps = EV_HEX?.[e.code] || [], cells = maps[Math.min(hexMap, maps.length - 1)] || [], list = evInputs(e).mapGot || [];
+  const add = cells.filter(c => !list.includes(c.id) && !hexLocked(c)); if (!add.length) return;
+  const p = { small: 0, medium: 0, large: 0 }; for (const c of add) { const q = cellPots(c); for (const k in p) p[k] += q[k]; }
+  if (p.small + p.medium + p.large) potBurst(b);
+  claimPots(e, p, false, null, { mapGot: [...list, ...add.map(c => c.id)] });
+}
+// Zoom (wheel, pinch, the + − buttons) and pan (drag) the map by moving its viewBox. A drag isn't a click on a cell.
+// A potion used: a copy of its picture grows and fades over it, and sparks fly out.
+function potBurst(b) {
+  const img = b.querySelector("img"); if (!img || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const r = img.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const ghost = img.cloneNode(); ghost.className = "evburst";
+  Object.assign(ghost.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+  document.body.appendChild(ghost);
+  ghost.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(2.2)", opacity: .9, offset: .6 }, { transform: "scale(2.8)", opacity: 0 }], { duration: 450, easing: "ease-out" }).onfinish = () => ghost.remove();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI * 2 * i / 10 + Math.random() * .4, d = 28 + Math.random() * 22, sp = document.createElement("span");
+    sp.className = "evspark"; Object.assign(sp.style, { left: cx + "px", top: cy + "px" });
+    document.body.appendChild(sp);
+    sp.animate([{ transform: "translate(-50%, -50%) scale(1)", opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d}px)) scale(.3)`, opacity: 0 }],
+      { duration: 380, delay: 220, easing: "ease-out", fill: "backwards" }).onfinish = () => sp.remove();
+  }
+}
+// The popup to claim the event missions' potions one by one: the missions with potions not closed yet, claimed or not.
+function misClaimHtml(e) {
+  const got = evOpt().inv.misGot || [], h = evHard(e), now = Date.now();
+  const list = [...evMissions(e), ...(h ? evMissions(h) : [])].filter(m => !(m.end <= now) && Object.values(misPots(m)).some(Boolean));
+  const name = m => esc(m.name?.[curLang()] || m.name?.en || "#" + m.id);
+  return `<div class="mishead"><h3>${tx("ev.mis.claimTitle")}</h3><button type="button" class="evx" data-misclose title="${esc(tx("mis.close"))}" aria-label="${esc(tx("mis.close"))}">×</button></div>
+    <p class="muted evnote">${tx("ev.mis.claimPick")}</p>
+    <div class="mislist"><table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.mission")}</th><th class="l">${tx("ev.th.reward")}</th><th></th></tr></thead>
+    <tbody>${list.map(m => { const done = got.includes(m.id);
+      return `<tr class="${done ? "evmisdone" : ""}"><td class="l">${name(m)}${m.end && m.end !== e.end ? `<div class="muted evmiswhen">${esc(tx("ev.mis.until", { when: evWhen(m.end) }))}</div>` : ""}</td>
+        <td class="l"><span class="evrew">${rewardHtml([0, ...m.reward])}</span></td>
+        <td>${misClaimBtn(m)}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+// a mission's claim button pressed (in a popup): its potions into storage, or back out
+function misClaimToggle(b) {
+  const e = evSel(), id = +b.dataset.misclaimone, list = evOpt().inv.misGot || [], had = list.includes(id), m = EV_MISSIONS.find(x => x.id === id);
+  if (!e || !m) return;
+  if (!had) potBurst(b);
+  claimPots(e, misPots(m), had, { misGot: had ? list.filter(x => x !== id) : [...list, id] });
+}
+function misClaimShow(e) {
+  let d = $("misClaimDlg");
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "misClaimDlg"; d.className = "misdlg"; document.body.appendChild(d);
+    d.addEventListener("click", ev => {
+      if (ev.target === d || ev.target.closest("[data-misclose]")) return d.close();
+      const b = ev.target.closest("[data-misclaimone]"); if (!b) return;
+      misClaimToggle(b); d.innerHTML = misClaimHtml(evSel());
+    });
+  }
+  d.innerHTML = misClaimHtml(e);
+  if (!d.open) d.showModal();
+}
+function hexSetView(d, v) {
+  const [fx, fy, fw, fh] = hexFull, w = Math.min(fw * 1.5, Math.max(fw / 10, v[2])), h = w * fh / fw;
+  const cx = Math.min(fx + fw, Math.max(fx, v[0] + v[2] / 2)), cy = Math.min(fy + fh, Math.max(fy, v[1] + v[3] / 2));   // the centre stays on the map
+  hexView = [cx - w / 2, cy - h / 2, w, h];
+  d.querySelector(".hexsvg")?.setAttribute("viewBox", hexView.map(x => x.toFixed(1)).join(" "));
+}
+function hexZoom(d, f, px, py) {   // by f around a screen point (the middle of the map when none)
+  const svg = d.querySelector(".hexsvg"); if (!svg) return;
+  const v = hexView || hexFull, m = svg.getScreenCTM(), r = svg.getBoundingClientRect();
+  const sx = ((px ?? r.left + r.width / 2) - m.e) / m.a, sy = ((py ?? r.top + r.height / 2) - m.f) / m.d;
+  hexSetView(d, [sx - (sx - v[0]) * f, sy - (sy - v[1]) * f, v[2] * f, v[3] * f]);
+}
+function hexShow(e, focusPot = false) {
+  let d = $("hexDlg");
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "hexDlg"; d.className = "misdlg hexdlg"; document.body.appendChild(d);
+    let dragged = false;
+    const pts = new Map();   // the pointers down on the map: id -> [x, y]
+    d.addEventListener("wheel", ev => { if (!ev.target.closest(".hexsvg")) return; ev.preventDefault(); hexZoom(d, Math.exp(ev.deltaY * 0.0015), ev.clientX, ev.clientY); }, { passive: false });
+    d.addEventListener("pointerdown", ev => { if (ev.target.closest(".hexsvg")) { pts.set(ev.pointerId, [ev.clientX, ev.clientY]); dragged = false; } });
+    d.addEventListener("pointermove", ev => {
+      const p = pts.get(ev.pointerId); if (!p) return;
+      const svg = d.querySelector(".hexsvg"), m = svg.getScreenCTM(), v = hexView || hexFull;
+      if (pts.size === 1) {
+        const dx = ev.clientX - p[0], dy = ev.clientY - p[1];
+        if (!dragged && Math.hypot(dx, dy) < 5) return;   // not yet a drag: still a click
+        if (!dragged) { dragged = true; svg.setPointerCapture(ev.pointerId); }
+        hexSetView(d, [v[0] - dx / m.a, v[1] - dy / m.d, v[2], v[3]]);
+      } else {   // two fingers: zoom by how much they spread, around their middle
+        const [a, b] = [...pts.entries()].map(([id, q]) => id === ev.pointerId ? [ev.clientX, ev.clientY] : q), [c, e2] = [...pts.values()];
+        const d0 = Math.hypot(c[0] - e2[0], c[1] - e2[1]), d1 = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (d0 && d1) hexZoom(d, d0 / d1, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        dragged = true;
+      }
+      pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    });
+    const up = ev => pts.delete(ev.pointerId);
+    d.addEventListener("pointerup", up); d.addEventListener("pointercancel", up);
+    d.addEventListener("click", ev => {
+      if (dragged) { dragged = false; return; }
+      if (ev.target === d || ev.target.closest("[data-misclose]")) return d.close();
+      const z = ev.target.closest("[data-hexzoom]");
+      if (z) { const k = z.dataset.hexzoom; return k === "fit" ? hexSetView(d, hexFull) : hexZoom(d, k === "in" ? 0.7 : 1 / 0.7); }
+      const m = ev.target.closest("[data-hexmap]"), c = ev.target.closest("[data-hexcell]"), all = ev.target.closest("[data-hexall]");
+      if (all) hexClaimAll(evSel(), all);
+      else if (c && +c.dataset.hexcell === hexCell) { if (hexClaim(evSel(), hexCell) === false) return; }   // the picked cell again: claimed, or back
+      else if (m) { hexMap = +m.dataset.hexmap; hexCell = null; hexView = null; }
+      else if (c) hexCell = +c.dataset.hexcell; else return;
+      d.innerHTML = hexDlgHtml(evSel());   // the view (hexView) stays
+    });
+  }
+  hexMap = 0; hexCell = null; hexView = null;
+  // from the Map rewards line: picked and zoomed in on the first potion still to claim
+  const f = focusPot && hexFirstPot(e, evInputs(e));
+  if (f) { hexMap = f.mi; hexCell = f.c.id; }
+  d.innerHTML = hexDlgHtml(e);
+  if (!d.open) d.showModal();
+  if (f) { const [x, y] = hexAt(f.c), w = hexFull[2] / 3, h = w * hexFull[3] / hexFull[2]; hexSetView(d, [x - w / 2, y - h / 2, w, h]); }
+}
+
 function loginShow() {
   let d = $("loginDlg");
   if (!d) {
@@ -526,6 +793,7 @@ function shopCard(e) {
   const cur = id => rewardIco(rewardParts([0, 4, id, 0]), true);
   const curName = id => rewardParts([0, 4, id, 0]).name.replace(/ × \S+$/, "");
   const on = tabs.find(t => t.key === evShopTab[e.code]) || tabs[0];
+  const dw = Math.max(1, ...on.items.map(r => String(r[4]).length));   // every stock box as wide as the widest
   // a row's stock: what the player says is left, else the game's
   const left = r => { const v = inp.stock[r[5] + ":" + r[6]]; return v === undefined || v === "" ? r[4] : Math.min(+v, r[4]); };
   return `<section class="evcard evrewards evshop" data-pane="shop"><h3>${tx("ev.h.shop")}</h3>
@@ -536,7 +804,7 @@ function shopCard(e) {
       <tbody>${on.items.map(r => { const [kind, id, amount, price, stock, c, i] = r;
         const key = c + ":" + i, tg = on.currency ? tgtBtn(key, inp.targets.includes(key)) : "";
         return `<tr><td class="l"><span class="evrew">${tg}${rewardHtml([0, kind, id, amount])}</span></td>
-        <td><span class="evprice">${nf(price)}${cur(c)}</span></td>${on.currency ? `<td>${spin(num("stock", left(r), `data-evstock="${c}:${i}" max="${stock}" class="evstock" style="--d:${String(stock).length}" title="${esc(tx("ev.shop.stock", { n: nf(stock) }))}"`))}</td>` : ""}</tr>`; }).join("")}</tbody></table></div>
+        <td><span class="evprice">${nf(price)}${cur(c)}</span></td>${on.currency ? `<td>${spin(num("stock", left(r), `data-evstock="${c}:${i}" max="${stock}" class="evstock" style="--d:${dw}" title="${esc(tx("ev.shop.stock", { n: nf(stock) }))}"`))}</td>` : ""}</tr>`; }).join("")}</tbody></table></div>
     ${on.currency ? `<p class="muted evnote" id="evShopTot">${shopTotal(e, on)}</p>` : ""}
   </section>`;
 }
@@ -582,7 +850,8 @@ function stagesCard(e) {
     return `<tr class="evch"><th class="l" colspan="4">${esc(c.name)}</th></tr>${rows.map(row).join("")}${done.length
       ? `<tr class="evdone"><td class="l" colspan="2"><b>${tx("ev.st.done")}</b></td><td class="l" colspan="2"><div class="evrews">${list(sumRewards(done.flatMap(s => s.first)))}</div></td></tr>` : ""}`;
   }).join("");
-  return `<section class="evcard evrewards evstages" data-pane="stages"><h3>${tx("ev.h.stages")}</h3>
+  const mapBtn = EV_HEX?.[e.code]?.length ? `<button type="button" class="evmisall" data-evhex>${tx("hex.btn")}</button>` : "";
+  return `<section class="evcard evrewards evstages" data-pane="stages"><h3 class="evh3btn">${tx("ev.h.stages")}${mapBtn}</h3>
     <div class="evrewscroll"><table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.stage")}</th><th>${tx("ev.th.cost")}</th><th class="l">${tx("ev.th.first")}</th><th class="l">${tx("ev.th.run")}</th></tr></thead>
       <tbody>${body}</tbody></table></div>
   </section>`;
@@ -668,22 +937,24 @@ function evRender() {
         ${field(tx("ev.in.energy"), iconAfter(spin(num("inv.energy", inv.energy, 'class="short"')), "energy"))}
         ${field(tx("ev.in.demonite"), iconAfter(spin(num("inv.demonite", inv.demonite, 'step="50" class="wide"')), "demonite"))}
         <div class="evpotrow">
-        <fieldset class="evpots"><legend>${tx("ev.h.storage")}</legend>
+        <fieldset class="evpots"><legend>${tx("ev.h.storage")} <span class="evlegendhint">${tx("ev.h.storage.hint")}</span></legend>
           <span class="evpot">${spin(num("inv.small", inv.small, `data-slow="10" aria-label="${esc(tx("ev.in.small"))}"`))}<button type="button" class="evuse" data-evuse="small" title="${esc(tx("ev.use", { pot: tx("ev.in.small") }))}"><img src="img/potion_small.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.small") }))}"></button></span>
           <span class="evpot">${spin(num("inv.medium", inv.medium, `data-slow="10" aria-label="${esc(tx("ev.in.medium"))}"`))}<button type="button" class="evuse" data-evuse="medium" title="${esc(tx("ev.use", { pot: tx("ev.in.medium") }))}"><img src="img/potion_medium.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.medium") }))}"></button></span>
           <span class="evpot">${spin(num("inv.large", inv.large, `data-slow="10" aria-label="${esc(tx("ev.in.large"))}"`))}<button type="button" class="evuse" data-evuse="large" title="${esc(tx("ev.use", { pot: tx("ev.in.large") }))}"><img src="img/potion_large.webp" alt="${esc(tx("ev.use", { pot: tx("ev.in.large") }))}"></button></span>
+          <label class="evchk" title="${esc(tx("ev.auto.title"))}"><input type="checkbox" data-ev="inv.autoUse"${inv.autoUse ? " checked" : ""}> ${tx("ev.auto")}</label>
         </fieldset>
-        <label class="evpot evevent" title="${esc(tx("ev.in.potions.title"))}"><span>${tx("ev.in.potions")}</span>${spin(num("potions", evPotSplit(e, inp).total, 'data-slow="10"'))}<img src="img/potion_large.webp" alt=""></label>
         </div>
-        <p class="muted evnote" id="evPotNote"></p>
-        <label class="evchk" title="${esc(tx("ev.auto.title"))}"><input type="checkbox" data-ev="inv.autoUse"${inv.autoUse ? " checked" : ""}> ${tx("ev.auto")}</label>
+        <div class="evpotlist" id="evPotList"></div>
+        <div class="evpotrow">
+        <label class="evpot evevent" title="${esc(tx("ev.in.other.title"))}"><span>${tx("ev.in.other")}</span>${spin(num("potExtra", evPotSplit(e, inp).extra, 'data-slow="10"'))}<img src="img/potion_large.webp" alt=""></label>
+        </div>
         ${prev && prev.end > Date.now() ? `<label class="evchk" title="${esc(tx("ev.afterPrev.title", { name: evName(prev), when: evWhen(prev.end) }))}"><input type="checkbox" data-ev="afterPrev"${inp.afterPrev ? " checked" : ""}> ${tx("ev.afterPrev", { name: esc(evName(prev)) })}</label>` : ""}
       </div>
       <table class="putable evtable" id="evEnergy"></table>
     </section>
     ${pointsCard}
     ${!evRerun(e) ? (e.shop?.length ? `<section class="evcard evrewards evitems" data-pane="items"><h3>${tx("ev.h.items")}</h3><div id="evPlanOut"></div></section>` : "")
-      : (e.shop || []).some(t => t.items.some(r => r[4])) ? `<section class="evcard evrewards evitems" data-pane="targets"><h3>${tx("ev.h.targets")}</h3><div id="evPlanOut"></div></section>` : ""}
+      : (e.shop || []).some(t => t.items.some(r => r[4])) ? `<section class="evcard evrewards evitems" data-pane="targets"><h3>${tx("ev.h.targets")}</h3>${tgtWallets(e)}<div id="evPlanOut"></div></section>` : ""}
     ${shopCard(e)}
     ${evRerun(e) ? matsCard(e, inp) : ""}
     ${missionsCard(e)}
@@ -692,22 +963,83 @@ function evRender() {
 }
 
 // Only the computed parts, so typing in a box keeps its focus.
+// A character reward: reached on the Points card, or bought in a comeback's shop (its stock lowered). A popup offers
+// to add them to Obtained, or to raise their bond when they're owned (none at bond V). inp.charAsk: the rewards already
+// asked about ("points:id", "shop:currency:row"); the first time, the points rewards reached by then count as asked,
+// so an old event doesn't ask about them all at once.
+const charQueue = [];
+function evCharAsk(e, cur) {
+  const inp = evInputs(e), rows = evRewards(e).filter(r => r[1] === 3), key = r => r[0] + ":" + r[2];
+  if (!rows.length) return;
+  if (inp.charAsk == null) return evSave(null, { charAsk: rows.filter(r => r[0] <= cur).map(key) });
+  const add = rows.filter(r => r[0] <= cur && !inp.charAsk.includes(key(r))); if (!add.length) return;
+  evSave(null, { charAsk: [...inp.charAsk, ...add.map(key)] });
+  for (const r of add) charQueue.push({ id: r[2], n: r[3], from: tx("ev.char.fromPoints", { p: nf(r[0]) }) });
+  charNext();
+}
+// a comeback's shop row bought (its stock went down): ask once per row
+function evCharShop(e, c, i, was, now) {
+  const r = (e.shop || []).find(t => t.currency === c)?.items[i], k = `shop:${c}:${i}`, inp = evInputs(e);
+  if (!r || r[0] !== 3 || !(now < was) || (inp.charAsk || []).includes(k)) return;
+  evSave(null, { charAsk: [...(inp.charAsk || []), k] });
+  charQueue.push({ id: r[1], n: (was - now) * (r[2] || 1), from: tx("ev.char.fromShop") });
+  charNext();
+}
+// the next character in the queue, if no popup is open; one already at bond V is skipped
+function charNext() {
+  let d = $("charDlg"); if (d?.open) return;
+  let q, c, owned, b;
+  for (;;) {
+    q = charQueue.shift(); if (!q) return;
+    c = byId.get(q.id); owned = state.sets.some(s => s.ids.includes(q.id)); b = bondOf(q.id);
+    if (c && !(owned && b >= 5)) break;
+  }
+  const n = Math.max(1, q.n || 1), to = Math.min(5, owned ? b + n : n), steps = owned ? to - b : to;
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "charDlg"; d.className = "misdlg chardlg"; document.body.appendChild(d);
+    d.addEventListener("click", ev => {
+      if (ev.target === d || ev.target.closest("[data-misclose]")) return d.close();
+      const y = ev.target.closest("[data-charyes]"); if (!y) return;
+      for (let i = 0; i < +y.dataset.steps; i++) changeBond(+y.dataset.charyes, 1);   // the first adds to Obtained when not owned
+      d.close();
+    });
+    d.addEventListener("close", () => setTimeout(charNext));
+  }
+  const name = esc(nameOf(c));
+  d.innerHTML = `<div class="mishead"><h3>${tx("ev.char.title")}</h3><button type="button" class="evx" data-misclose title="${esc(tx("mis.close"))}" aria-label="${esc(tx("mis.close"))}">×</button></div>
+    <div class="charask"><span class="evrew">${rewardHtml([0, 3, q.id, 1])}</span>
+    <p>${tx("ev.char.got", { name, from: q.from })} ${tx(owned ? "ev.char.bond" : "ev.char.add", { from: roman(b), to: roman(to) })}</p></div>
+    <div class="charbtns"><button type="button" class="charyes" data-charyes="${q.id}" data-steps="${steps}">${tx(owned ? "ev.char.bondYes" : "ev.char.addYes", { to: roman(to) })}</button><button type="button" data-misclose>${tx("ev.char.no")}</button></div>`;
+  d.showModal();
+}
 function evResults() {
   const e = evSel(); if (!e || !$("evSum")) return;
   // potions handed out since: show the new counts, except in the box being typed in
   if (evTick()) {
     const o = evOpt(), inp = evInputs(e);
-    for (const [k, v] of [["inv.small", o.inv.small], ["inv.medium", o.inv.medium], ["inv.large", o.inv.large], ["potions", evPotSplit(e, inp).total]]) {
+    for (const [k, v] of [["inv.small", o.inv.small], ["inv.medium", o.inv.medium], ["inv.large", o.inv.large]]) {
       const box = document.querySelector(`#evOut [data-ev="${k}"]`); if (box && box !== document.activeElement) box.value = v;
     }
   }
   const r = evCalc(e);
-  // where the event potions still to earn come from
-  const ps = evPotSplit(e, r.inp), pn = $("evPotNote");
-  if (pn) pn.textContent = [ps.rew ? tx("ev.pot.rew", { n: nf(ps.rew), p: nf(ps.goal) }) : ps.goal != null && evPotRewards(e).length ? tx("ev.pot.rew0", { p: nf(ps.goal) }) : "",
-    ps.login ? tx("ev.pot.login", { n: nf(ps.login) }) : "",
-    ps.extra > 0 ? tx("ev.pot.added", { n: nf(ps.extra) }) : ps.extra < 0 ? tx("ev.pot.removed", { n: nf(-ps.extra) }) : ""].filter(Boolean).join(" ");
-  $("evEnergy").innerHTML = r.en.rows.filter(([, v]) => v).map(([k, v, pot]) => `<tr><td class="l">${tx(k)}</td><td class="evrw">${pot ? `<img class="evico" src="img/potion_${pot}.webp" alt="">× ${nf(v / POT[pot])}` : ""}</td><td>${v < 0 ? "−" + nf(-v) : nf(v)}</td></tr>`).join("")
+  setTimeout(() => evCharAsk(e, r.cur));   // a character reward just reached: add them, or raise their bond
+  // a potion source: its count per size, each with its icon
+  const potsHtml = p => ["small", "medium", "large"].filter(k => p[k]).map(k => `<span class="evpotn"><img class="evico" src="img/potion_${k}.webp" alt="${esc(tx("ev.in." + k))}" title="${esc(tx("ev.in." + k))}">× ${p[k] < 0 ? "−" + nf(-p[k]) : nf(p[k])}</span>`).join("");
+  const potRows = r.en.pots.filter(([, v]) => v);
+  // the lines that open a popup: the login boards, the All missions popup on its weekly or event tab
+  const POT_LINKS = { "ev.src.login": `data-evlogins title="${esc(tx("login.title"))}"`, "ev.src.weekly": `data-evmisall="weekly" title="${esc(tx("mis.title"))}"`,
+    "ev.src.missions": `data-evmisall="event" title="${esc(tx("mis.title"))}"`, "ev.src.map": `data-evhex="pot" title="${esc(tx("hex.title"))}"`,
+    "ev.src.points": `data-evgo="points" title="${esc(tx("ev.tab.points"))}"` };
+  // the weekly missions' line: the day the player claims them
+  const wd = weekDay(evOpt().inv), dayName = i => new Date(Date.UTC(2024, 0, 7 + i)).toLocaleDateString(document.documentElement.lang, { weekday: "short", timeZone: "UTC" });
+  const weekSel = `<select class="evweekday" data-ev="inv.weekDay" title="${esc(tx("ev.in.weekDay"))}" aria-label="${esc(tx("ev.in.weekDay"))}">${[1, 2, 3, 4, 5, 6, 0].map(i => `<option value="${i}"${i === wd ? " selected" : ""}>${esc(dayName(i))}</option>`).join("")}</select>`;
+  // ✓ once this week's are in (the claim day's reset passed, or taken early by "Claim all")
+  const weekMark = weekPending(evOpt().inv) ? "" : `<span class="evweekgot" title="${esc(tx("ev.weekGot"))}" aria-label="${esc(tx("ev.weekGot"))}">✓</span>`;
+  // the potions still to come, a line per source with its potions (no energy: the table below has the total)
+  const canClaim = evClaimable(e);
+  $("evPotList").innerHTML = potRows.length ? `<div class="evpothead"><span>${tx("ev.src.coming")}</span>${canClaim.any ? `<button type="button" class="evclaimbtn evclaimall" data-evclaimall title="${esc(tx("ev.claimAll.title"))}">${tx("ev.claimAll")}</button>` : ""}</div>${potRows.map(([k, , p, note]) =>
+    `<div class="evpotsrc"${POT_LINKS[k] ? ` role="button" tabindex="0" ${POT_LINKS[k]}` : ""}><span>${tx(k)}${POT_LINKS[k] ? " ↗" : ""}${k === "ev.src.weekly" ? weekSel + weekMark : k === "ev.src.missions" ? `<button type="button" class="evclaimbtn" data-evmisclaim title="${esc(tx("ev.mis.claimAll.title"))}">${tx("ev.mis.claimAll")}</button>` : ""}${note ? `<span class="muted evsub">${esc(note)}</span>` : ""}</span><span class="evpotic">${potsHtml(p)}</span></div>`).join("")}` : "";
+  $("evEnergy").innerHTML = r.en.rows.filter(([, v]) => v).map(([k, v, p, note]) => `<tr><td class="l">${tx(k)}${note ? `<div class="muted evsub">${esc(note)}</div>` : ""}</td><td class="evrw">${p ? potsHtml(p) : ""}</td><td>${v < 0 ? "−" + nf(-v) : nf(v)}</td></tr>`).join("")
     + `<tr class="evtot"><td class="l">${tx(r.en.from > Date.now() ? "ev.src.totalSoon" : "ev.src.total", { time: evLeft(r.en.ms) })}</td><td></td><td>${nf(r.free)}</td></tr>`;
   const typed = r.inp.cur !== "" && r.inp.cur != null && r.inp.curT;
   // still the estimate: keep the box up to date, unless the player is typing in it
@@ -789,6 +1121,12 @@ function runsHtml(plan, energy, free) {
 }
 // The Targets card: the shop items the player picked, most wanted first. Each one's status counts it together with
 // every target above it, so with too little energy the ones on top are the ones reached.
+// The Targets card's top: the currency the player has, a box per limited shop's currency (the same as the shop's)
+function tgtWallets(e) {
+  const inp = evInputs(e), ico = id => rewardIco(rewardParts([0, 4, id, 0]), true);
+  const cs = (e.shop || []).filter(t => t.items.some(r => r[4])).map(t => t.currency);
+  return `<div class="evtgtcur">${cs.map(c => `<label class="evf evwallet"><span>${tx("ev.shop.have")}</span><span class="evin">${spin(num("wallet", inp.wallet[c] ?? "", `data-evwallet="${c}" class="wide"`))}${ico(c)}</span></label>`).join("")}</div>`;
+}
 function targetsHtml(e, r) {
   const { targets } = r.items;
   if (!targets.length) return `<p class="muted evnote">${tx("ev.tgt.noneT")}</p>`;
@@ -802,11 +1140,11 @@ function targetsHtml(e, r) {
     const st = own ? `<span class="evwarn">${tx("ev.tgt.noFarm")}</span>`
       : !p.energy && (p.curs[t.c]?.get || 0) === 0 ? `<span class="gain">${tx("ev.tgt.paid")}</span>`
       : !n ? `<span class="gain">${tx("ev.ms.free")}</span>` : tx("ev.ms.refills", { n: nf(n), d: nf(n * REFILL_D), dico: demoIco() });
-    return `<tr><td class="evmvs">${btn(`data-evmove="${t.key}|-1"`, "ev.tgt.up", "▲", j === 0)}${btn(`data-evmove="${t.key}|1"`, "ev.tgt.down", "▼", j === last)}</td>
+    return `<tr${t.left ? "" : ` class="evtgtdone"`}><td class="evmvs">${btn(`data-evmove="${t.key}|-1"`, "ev.tgt.up", "▲", j === 0)}${btn(`data-evmove="${t.key}|1"`, "ev.tgt.down", "▼", j === last)}</td>
       <td class="l"><span class="evrew">${rewardHtml([0, t.r[0], t.r[1], t.r[2]])}</span><div class="muted evsub">${tx("ev.th.stock")} ${nf(t.left)} · <span class="evprice">${nf(t.r[3] * t.left)}${ico(t.c)}</span></div></td>
-      <td class="l">${st}</td><td>${btn(`data-evtarget="${t.key}"`, "ev.remove", "×")}</td></tr>`;
+      <td class="l">${st}</td><td class="evtgtact"><span><button type="button" class="evx evbuy" data-evbuy="${t.key}" title="${esc(tx("ev.tgt.buy.title"))}" aria-label="${esc(tx("ev.tgt.buy"))}"${t.left ? "" : " disabled"}><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H6.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/></svg></button>${btn(`data-evtarget="${t.key}"`, "ev.remove", "×")}</span></td></tr>`;
   });
-  const out = [`<table class="putable evtable evtgts"><thead><tr><th></th><th class="l">${tx("ev.th.item")}</th><th class="l">${tx("ev.th.status")}</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table>`,
+  const out = [`<table class="putable evtable evtgts"><thead><tr><th></th><th class="l">${tx("ev.th.item")}</th><th class="l">${tx("ev.th.status")}</th><th></th></tr></thead><tbody>${[...rows.filter((_, j) => targets[j].left), ...rows.filter((_, j) => !targets[j].left)].join("")}</tbody></table>`,
     `<p class="muted evnote">${tx("ev.tgt.order")}</p>`];
   return out.join("");
 }
@@ -883,8 +1221,16 @@ document.addEventListener("input", e => {
   if (k === "newMile") return;
   if (k === "stock" || k === "wallet") {   // the shop: stock left, currency owned; only its total note changes
     const ev = evSel(), inp = evInputs(ev), d = e.target.dataset;
-    if (k === "stock") evSave(null, { stock: { ...inp.stock, [d.evstock]: v } });
-    else evSave(null, { wallet: { ...inp.wallet, [d.evwallet]: v } });
+    if (k === "stock") {
+      const [c, i] = d.evstock.split(":").map(Number), row = (ev.shop || []).find(t => t.currency === c)?.items[i];
+      const was = row ? shopLeft(inp, c, i, [...row, c, i]) : 0;
+      evSave(null, { stock: { ...inp.stock, [d.evstock]: v } });
+      if (v !== "") evCharShop(ev, c, i, was, +v);   // a character bought: add them, or raise their bond
+    }
+    else {
+      evSave(null, { wallet: { ...inp.wallet, [d.evwallet]: v } });
+      for (const x of document.querySelectorAll(`#evOut [data-evwallet="${d.evwallet}"]`)) if (x !== e.target) x.value = v;   // the shop's and the Targets card's
+    }
     const c = +(d.evstock || d.evwallet).split(":")[0], t = (ev.shop || []).find(x => x.currency === c);
     const tot = $("evShopTot"); if (t && tot) tot.textContent = shopTotal(ev, { currency: c, items: t.items.map((r, i) => [...r, c, i]).filter(r => r[4]) });
     return evResults();   // the Items card's plan
@@ -895,7 +1241,7 @@ document.addEventListener("input", e => {
   else if (k === "mile") { const ev = evSel(), m = evInputs(ev).miles.slice(); m[+e.target.dataset.i] = +v || 0; evSave(null, { miles: m }); }
   else if (k === "afterPrev") { evSave(null, { afterPrev: v }); return evRender(); }   // the note above the cards changes too
   else if (k === "cur") evSave(null, { cur: v, curT: Date.now(), bonus: 0 });   // typed points already count the potions used
-  else if (k === "potions") { const ev = evSel(); const ps = evPotSplit(ev, evInputs(ev)); evSave(null, { potExtra: (+v || 0) - ps.rew - ps.login }); }   // the rest of the box is what the player added
+  else if (k === "potExtra") evSave(null, { potExtra: +v || 0 });   // potions the player adds (or takes off) by hand   // the rest of the box is what the player added
   else evSave(null, { [k]: v });
   evResults();
 });
@@ -903,18 +1249,26 @@ document.addEventListener("change", e => {
   if (e.target.dataset?.evgoal !== undefined) { evSave(null, { goal: +e.target.dataset.evgoal }); evResults(); }
   if (e.target.dataset?.evgoalp !== undefined) {   // a new Points target: its reward potions count as still to earn
     const ev = evSel(); evSave(null, { goalP: +e.target.dataset.evgoalp });
-    const box = document.querySelector('#evOut [data-ev="potions"]'); if (box) box.value = evPotSplit(ev, evInputs(ev)).total;
     evResults();
   }
 });
 document.addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b || !b.closest("#evOut")) return;
+  if (e.target.closest("#evOut select")) return;   // a dropdown inside a line that's a link
+  const b = e.target.closest('button, [role="button"]'); if (!b || !b.closest("#evOut")) return;
   const ev = evSel();
   if (b.dataset.evpane) {   // a section tab (phones): show that card only
     evPane = b.dataset.evpane;
     const grid = document.querySelector("#evOut .evgrid"); grid.dataset.show = evPane;
     for (const t of b.parentNode.children) { t.classList.toggle("on", t === b); t.setAttribute("aria-selected", t === b); }
     if (b.parentNode.getBoundingClientRect().top < 0) b.parentNode.scrollIntoView({ block: "start" });
+    return;
+  }
+  if (b.dataset.evgo) {   // a link to a card: its tab on phones; on wider screens, scrolled to and lit up briefly
+    const tab = document.querySelector(`#evOut .evsubtabs [data-evpane="${b.dataset.evgo}"]`);
+    if (tab && getComputedStyle(tab.parentNode).display !== "none") return tab.click();
+    const card = document.querySelector(`#evOut [data-pane="${b.dataset.evgo}"]`); if (!card) return;
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    card.classList.remove("evflash"); void card.offsetWidth; card.classList.add("evflash");
     return;
   }
   if (b.dataset.evsel) { evSave({ sel: b.dataset.evsel }); return evRender(); }
@@ -925,8 +1279,9 @@ document.addEventListener("click", e => {
     const miles = [...inp.miles, p].sort((a, b) => a - b), goalP = inp.miles[inp.goal];
     evSave(null, { miles, goal: goalP === undefined ? miles.indexOf(p) : miles.indexOf(goalP) }); return evRender();
   }
-  if (b.dataset.evmisall !== undefined) return misShow();   // the All missions popup
+  if (b.dataset.evmisall !== undefined) return misShow(b.dataset.evmisall || undefined);   // the All missions popup (on a tab)
   if (b.dataset.evlogins !== undefined) return loginShow();   // the Login rewards popup
+  if (b.dataset.evhex !== undefined) return hexShow(evSel(), b.dataset.evhex === "pot");   // the Map popup (from the potions: on the first one)
   if (b.dataset.evmis) {   // the Mission rewards card's event or hard mode tab
     evMisTab[ev.code] = b.dataset.evmis;
     b.closest(".evmissions").outerHTML = missionsCard(ev);
@@ -936,6 +1291,23 @@ document.addEventListener("click", e => {
     evShopTab[ev.code] = b.dataset.evshop;
     b.closest(".evshop").outerHTML = shopCard(ev);
     return;
+  }
+  if (b.dataset.evclaimall !== undefined) {   // the event missions and open map cells with potions, all claimed into storage
+    const c = evClaimable(ev); if (!c.any) return;
+    potBurst(b);
+    return claimPots(ev, c.p, false, { ...(c.mis.length ? { misGot: [...(evOpt().inv.misGot || []), ...c.mis.map(m => m.id)] } : {}), ...(c.week ? { weekGot: weekOf(lastReset()) } : {}) },
+      c.cells.length ? { mapGot: [...(evInputs(ev).mapGot || []), ...c.cells.map(x => x.id)] } : null);
+  }
+  if (b.dataset.evmisclaim !== undefined) {   // the event missions' potions claimed into storage: one at once, several picked in a popup
+    const inv = evOpt().inv, open = evMisOpen(ev, inv); if (!open.length) return;
+    if (open.length > 1) return misClaimShow(ev);
+    const p = { small: 0, medium: 0, large: 0 }; for (const m of open) { const q = misPots(m); for (const k in p) p[k] += q[k]; }
+    potBurst(b);
+    return claimPots(ev, p, false, { misGot: [...(inv.misGot || []), ...open.map(m => m.id)] });
+  }
+  if (b.dataset.evmisgot) {   // a mission's potions claimed into storage, or taken back
+    const id = +b.dataset.evmisgot, list = evOpt().inv.misGot || [], had = list.includes(id), m = EV_MISSIONS.find(x => x.id === id);
+    return claimPots(ev, misPots(m), had, { misGot: had ? list.filter(x => x !== id) : [...list, id] });
   }
   if (b.dataset.evstar !== undefined) {   // a hard mode's potion reward, into storage or back out
     const s = +b.dataset.evstar, claimed = inp.claimed || [], had = claimed.includes(s);
@@ -952,6 +1324,19 @@ document.addEventListener("click", e => {
     const again = document.querySelector(`#evOut [data-evmove="${b.dataset.evmove}"]`);
     return (again && !again.disabled ? again : document.querySelector(`#evOut [data-evmove="${key}|${-d}"]`))?.focus();
   }
+  if (b.dataset.evbuy) {   // a target bought once: one less in stock, its price off the currency the player has
+    const key = b.dataset.evbuy, [c, i] = key.split(":").map(Number), row = (ev.shop || []).find(t => t.currency === c)?.items[i];
+    if (!row) return;
+    const was = shopLeft(inp, c, i, row); if (!was) return;
+    const w = inp.wallet[c], wallet = w === "" || w == null ? w : Math.max(0, +w - row[3]);
+    evSave(null, { stock: { ...inp.stock, [key]: was - 1 }, wallet: { ...inp.wallet, [c]: wallet } });
+    for (const x of document.querySelectorAll(`#evOut [data-evstock="${key}"]`)) x.value = was - 1;
+    for (const x of document.querySelectorAll(`#evOut [data-evwallet="${c}"]`)) x.value = wallet ?? "";
+    const t = (ev.shop || []).find(x => x.currency === c), tot = $("evShopTot");
+    if (t && tot && document.querySelector(`#evOut [data-evstock^="${c}:"]`)) tot.textContent = shopTotal(ev, { currency: c, items: t.items.map((r, i) => [...r, c, i]).filter(r => r[4]) });
+    evCharShop(ev, c, i, was, was - 1);   // a character: add them, or raise their bond
+    return evResults();
+  }
   if (b.dataset.evtarget) {   // make a shop item a target, or stop (from the shop or the Targets card)
     const key = b.dataset.evtarget, had = inp.targets.includes(key);
     evSave(null, { targets: had ? inp.targets.filter(x => x !== key) : [...inp.targets, key] });
@@ -960,7 +1345,8 @@ document.addEventListener("click", e => {
   }
   if (b.dataset.evuse) {   // use one potion from storage: its energy goes into this event's points
     const k = b.dataset.evuse, inv = evOpt().inv, have = +inv[k] || 0;
-    if (!have) return;
+    if (!have) return b.querySelector("img")?.animate([{ transform: "translateX(0)" }, { transform: "translateX(-3px)" }, { transform: "translateX(3px)" }, { transform: "translateX(0)" }], { duration: 250 });   // none left: a shake
+    potBurst(b);
     evSave({ inv: { ...inv, [k]: have - 1 } }, { bonus: (+inp.bonus || 0) + POT[k] * EV_RATE[evKind(ev)] });
     const box = document.querySelector(`#evOut [data-ev="inv.${k}"]`); if (box) box.value = have - 1;
     return evResults();
@@ -1011,3 +1397,7 @@ document.addEventListener("focusout", e => { if (e.target.id === "evCur") setTim
   document.addEventListener("pointerup", end);
   document.addEventListener("pointercancel", end);
 })();
+// a line that acts as a button (the Login reward line of the potions still to come): Enter or Space presses it
+document.addEventListener("keydown", e => {
+  const b = e.target.closest?.('#evOut [role="button"]'); if (b && b === e.target && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); b.click(); }
+});
