@@ -240,6 +240,28 @@ function evEstimate(e, inp = evInputs(e)) {
 // They go to storage, or with autoUse they are used at once and their points added to the estimate (which can reach
 // more rewards).
 // Events that ended are left out: what was pending for them no longer matters.
+// Sync: two devices' event planner merged value by value (sync.js merge3) add up both sides' potions in storage. The
+// ones both handed out by themselves (the same resets' gifts, the same point rewards) would then count twice: take one
+// copy off. b, l, r: the last synced, this device's and the cloud's settings; out: the merge, changed here.
+function evMergeFix(b, l, r, out) {
+  const bi = b?.evplan?.inv || {}, li = l?.evplan?.inv || {}, ri = r?.evplan?.inv || {}, oi = out?.evplan?.inv;
+  if (!oi) return;
+  const both = k => typeof li[k] === "number" && typeof ri[k] === "number" && li[k] !== bi[k] && ri[k] !== bi[k];
+  if (!["small", "medium", "large"].some(both)) return;   // storage merged by adding only where both changed it
+  const twice = { small: 0, medium: 0, large: 0 }, inv = { ...INV_DEF, ...oi };
+  // the resets both handed out: after the last synced one, up to the earlier of the two
+  if ((+li.resetT || 0) > (+bi.resetT || 0) && (+ri.resetT || 0) > (+bi.resetT || 0))
+    for (const t of resetsIn(+bi.resetT || 0, Math.min(li.resetT, ri.resetT))) {
+      const g = dayGifts(t, inv); twice.large += g.weekly + g.pack + g.large + g.sp; twice.medium += g.medium; twice.small += g.small;
+    }
+  // the point rewards both handed out
+  for (const [code, o] of Object.entries(out.evplan.ev || {})) {
+    const e = evCache?.list.find(x => x.code === code); if (!e) continue;
+    const bg = b?.evplan?.ev?.[code]?.got || [], lg = l?.evplan?.ev?.[code]?.got || [], rg = r?.evplan?.ev?.[code]?.got || [];
+    for (const row of evPotRewards(e)) if (lg.includes(row[0]) && rg.includes(row[0]) && !bg.includes(row[0])) twice.large += row[3];
+  }
+  for (const k in twice) if (both(k)) oi[k] = Math.max(0, (+oi[k] || 0) - twice[k]);
+}
 function evTick(now = Date.now()) {
   const o = evOpt(), inv = o.inv, act = evActive();
   let changed = false;

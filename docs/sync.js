@@ -8,7 +8,8 @@
 // Each browser remembers the rev and state it last synced (localStorage "tkfm-sync-v1"). When the cloud copy is newer:
 //  - nothing changed here since the last sync          -> take the cloud copy
 //  - something changed here too: bonds + sets and settings are compared separately with the last synced copy;
-//    whichever side changed a part wins it. Settings changed on both sides: this device wins (no question).
+//    whichever side changed a part wins it. Settings changed on both sides: merged value by value (merge3), so the
+//    event planner's claims, choices and storage changed on one device aren't lost to another's.
 //    Bonds + sets changed on both sides: ask (cloud / this device / merge).
 // Uploads only go through if nobody uploaded since our last sync (rev check), so devices never silently overwrite each other.
 import { firebaseConfig, accountApi } from "./sync-config.js";
@@ -130,7 +131,8 @@ async function reconcile(remote) {
     dataOut = c === "cloud" ? R.dataObj : c === "local" ? L.dataObj : merge(R.dataObj, L.dataObj);
     if (!B) settings = c === "cloud" ? "cloud" : "local";   // first sync on this device: settings follow the choice
   }
-  const settingsOut = settings === "cloud" || settings === "same" ? R.settingsObj : L.settingsObj;   // both changed: this device
+  const settingsOut = settings === "cloud" || settings === "same" ? R.settingsObj : settings === "local" || !B ? L.settingsObj
+    : mergeSettings(B.settingsObj, L.settingsObj, R.settingsObj);   // both changed: value by value
   const out = canon(JSON.stringify({ ...settingsOut, ...dataOut }));
   if (out !== local()) page.apply(out);
   remember(remote.rev, R.all);        // based on the cloud copy now, so an upload goes through
@@ -504,6 +506,44 @@ function merge(a, b) {
     else for (const id of s.ids) if (!t.ids.includes(id)) t.ids.push(id);
   }
   return { bonds, sets };
+}
+
+// Three-way merge of settings (b: the last synced copy, l: this device, r: the cloud): a value only one side changed
+// takes that side's; one both changed: objects merge key by key; lists of plain values keep what's in all three plus
+// what each side added (so a claim on one device and another claim elsewhere both stay, and an undo stays undone);
+// potions in storage and points from used potions add up both sides' changes; the last reset handed out is the later
+// one; anything else: this device's.
+function merge3(b, l, r, path = "") {
+  const same = (x, y) => (x === undefined || y === undefined) ? x === y : canon(JSON.stringify(x)) === canon(JSON.stringify(y));
+  if (same(l, r)) return l;
+  if (same(l, b)) return r;
+  if (same(r, b)) return l;
+  const obj = v => v && typeof v === "object" && !Array.isArray(v);
+  if (obj(l) && obj(r)) {
+    const out = {};
+    for (const k of new Set([...Object.keys(l), ...Object.keys(r)])) {
+      const v = merge3(obj(b) ? b[k] : undefined, l[k], r[k], path + "." + k);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  const plain = a => Array.isArray(a) && a.every(x => x === null || typeof x !== "object");
+  if (plain(l) && plain(r)) {
+    const B = plain(b) ? b : [];
+    return [...new Set([...B.filter(x => l.includes(x) && r.includes(x)), ...l.filter(x => !B.includes(x)), ...r.filter(x => !B.includes(x))])];
+  }
+  if (typeof l === "number" && typeof r === "number") {
+    const base = typeof b === "number" ? b : 0;
+    if (/\.evplan\.inv\.(small|medium|large)$|\.evplan\.ev\.[^.]+\.bonus$/.test(path)) return Math.max(0, l + r - base);
+    if (/\.evplan\.inv\.resetT$/.test(path)) return Math.max(l, r);
+  }
+  return l;
+}
+
+function mergeSettings(b, l, r) {
+  const out = merge3(b, l, r);
+  try { window.evMergeFix?.(b, l, r, out); } catch (e) { console.warn("evMergeFix:", e); }   // potions both devices handed out: once
+  return out;
 }
 
 // the page language, for recovery emails
