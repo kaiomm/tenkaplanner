@@ -664,6 +664,9 @@ function hexDlgHtml(e) {
     ${sel.rewards.length ? `<div class="evrews">${sel.rewards.map(r => `<span class="evrew">${rewardHtml([0, ...r])}</span>`).join("")}</div>` : ""}
     <div class="${got.includes(sel.id) ? "hexclaimtxt" : hexLocked(sel) ? "hexgatetxt" : "muted"}">${tx(got.includes(sel.id) ? "hex.got" : hexLocked(sel) ? "hex.locked" : hasPot(sel) ? "hex.getPot" : "hex.get")}</div></div>`;
   const total = cells.reduce((s, c) => s + c.cost, 0), pts2 = cells.reduce((s, c) => s + pointsOf(c), 0);
+  // the map's stages played once each: their energy, turned into points at the event's rate
+  const stIds = [...new Set(cells.filter(c => c.stage).map(c => c.stage))];
+  const stE = stIds.reduce((s, id) => s + (+hexStageOf(id)?.energy || 0), 0), stP = Math.round(stE * EV_RATE[evKind(e)]);
   // the time gates: when each opens, and how many cells
   const gm = new Map(); for (const c of cells) if (c.open) { const t = Date.parse(c.open); gm.set(t, (gm.get(t) || 0) + 1); }
   const gates = [...gm].sort((a, b) => a[0] - b[0]);
@@ -673,7 +676,7 @@ function hexDlgHtml(e) {
     `<button type="button" data-hexart="${v}" class="${(v === "1") === hexArtOn ? "on" : ""}" aria-pressed="${(v === "1") === hexArtOn}">${tx(k)}</button>`).join("")}</span>` : "";
   return `<div class="mishead"><h3>${tx("hex.title")}</h3>${artToggle}<button type="button" class="hexall" data-hexall${left ? "" : " disabled"} title="${esc(tx("hex.all.title"))}">${tx(left ? "hex.all" : "hex.allDone")}</button><button type="button" class="evx" data-misclose title="${esc(tx("mis.close"))}" aria-label="${esc(tx("mis.close"))}">×</button></div>
     ${maps.length > 1 ? `<div class="evmistabs">${maps.map((_, i) => `<button type="button" class="${i === mi ? "on" : ""}" data-hexmap="${i}">${tx("hex.map", { n: i + 1 })}</button>`).join("")}</div>` : ""}
-    <p class="muted evnote">${tx("hex.total", { e: nf(total), n: cells.length, p: nf(pts2), unit: esc(evUnit(e)) })}</p>
+    <p class="muted evnote">${tx("hex.total", { e: nf(total), n: cells.length, p: nf(pts2), unit: esc(evUnit(e)) })}${stE ? ` ${tx("hex.stages", { s: stIds.length, e: nf(stE), p: nf(stP), unit: esc(evUnit(e)) })} <b>${tx("hex.sum", { e: nf(total + stE), p: nf(pts2 + stP), unit: esc(evUnit(e)) })}</b>` : ""}</p>
     ${gates.length ? `<p class="muted evnote">${tx("hex.gates", { list: gates.map(([t, n]) => `<span class="${t > now ? "hexgatetxt" : ""}">${esc(evWhen(t))} (${n})</span>`).join(", ") })}</p>` : ""}
     <div class="hexwrap"><div class="hexzoom"><button type="button" data-hexzoom="in" title="${esc(tx("hex.zoomIn"))}" aria-label="${esc(tx("hex.zoomIn"))}">+</button><button type="button" data-hexzoom="out" title="${esc(tx("hex.zoomOut"))}" aria-label="${esc(tx("hex.zoomOut"))}">−</button><button type="button" data-hexzoom="fit" title="${esc(tx("hex.zoomFit"))}" aria-label="${esc(tx("hex.zoomFit"))}">⤢</button></div>
     <svg class="hexsvg${art ? " hexonart" : ""}" viewBox="${(hexView || (hexFull = [x0, y0, vw, vh])).map(v => v.toFixed(1)).join(" ")}">${art ? `<image href="img/maps/${esc(art.pic)}.webp" x="0" y="0" width="${art.w}" height="${art.h}"/>` : ""}${cells.map(cell).join("")}</svg></div>
