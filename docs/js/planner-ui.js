@@ -39,6 +39,17 @@ for (const id of ["plPool", "plTarget", "plHp", "plDecks"]) $(id).onchange = () 
   if (id === "plPool") { ranked = null; txSet($("plStatus"), "pl.pressRun"); }
   plRefresh();
 };
+// boss element: a different one needs a new ranking too
+$("plEl").onclick = e => {
+  e.stopPropagation();   // the picker redraws itself, so the click-outside check below couldn't tell it was inside
+  const o = e.target.closest("[data-el]");
+  if (!o) return plElUI($("plEl").querySelector(".elpickmenu").hidden);
+  const v = +o.dataset.el;
+  if (v !== simEl()) { state.planner = { ...state.planner, el: v }; save(); ranked = null; txSet($("plStatus"), "pl.pressRun"); plRefresh(); }
+  plElUI();
+};
+document.addEventListener("click", e => { if (!e.target.closest("#plEl") && !$("plEl").querySelector(".elpickmenu")?.hidden) plElUI(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("plEl").querySelector(".elpickmenu")?.hidden) plElUI(); });
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-pldone]"); if (!b) return;
   const ti = setIdx(state.planner.target); if (ti < 0) return;

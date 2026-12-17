@@ -3,7 +3,7 @@
 // Plain script, loaded in order by index.html; all files share one global scope.
 
 const DAY = 864e5;
-const REFILL_E = 120, REFILL_D = 250;           // demonite refill: 250 demonite for 120 energy
+const REFILL_E = 120, REFILL_D = 300;           // demonite refill: 300 demonite for 120 energy
 const POT = { large: 100, medium: 60, small: 10 };
 const EV_RATE = { normal: 10, rerun: 0.8 };      // points per energy
 const FRIENDS = 35, WEEKLY = 200;                // energy from friends each day, from the weekly missions each Monday
@@ -182,9 +182,13 @@ const evActive = () => (evCache?.list || []).filter(e => e.type === "point" && e
 const evBannered = e => e.type === "point" || e.type === "hard";
 const evRunning = () => (evCache?.list || []).filter(e => evBannered(e) && e.start <= Date.now() && Date.now() < e.end).sort((a, b) => b.start - a.start);
 const evUpcoming = () => (evCache?.list || []).filter(e => evBannered(e) && e.start > Date.now()).sort((a, b) => a.start - b.start);
+// ended but not closed yet (its rewards can still be claimed in the game): shown in red after the coming ones; gone at close
+const evClose = e => Date.parse(e.close) || e.end;
+const evEnded = () => (evCache?.list || []).filter(e => evBannered(e) && e.end <= Date.now() && Date.now() < evClose(e)).sort((a, b) => b.end - a.end);
 const evSoon = e => e.start > Date.now();
+const evOver = e => e.end <= Date.now();
 const evSel = () => {
-  const all = [...evRunning(), ...evUpcoming()];
+  const all = [...evRunning(), ...evUpcoming(), ...evEnded()];
   return all.find(e => e.code === evOpt().sel) || evActive()[0] || all[0] || null;
 };
 const evHard = e => e.hard ? (evCache?.list || []).find(c => c.code === e.hard) || null : null;
@@ -511,8 +515,12 @@ let misTab = "daily";
 function misList(tab) {
   if (tab === "event") return (EV_MISSIONS || []).filter(m => !(m.end <= Date.now())).sort((a, b) => a.start - b.start || a.order - b.order || a.id - b.id);
   const f = MIS_FILES[tab]; if (!f) return null;
-  const l = Object.entries(f).map(([id, x]) => ({ ...x, id: +id }));
-  return l.sort((a, b) => a.order - b.order || a.id - b.id);
+  const l = Object.entries(f).map(([id, x]) => ({ ...x, id: +id })), by = new Map(l.map(m => [m.id, m]));
+  // a chain of missions (each needing the one before, prereq) stays together in its steps' order, even where the game
+  // added later steps with higher ids (log in for 1150 days after the player rank ones): by the chain's first mission
+  const head = m => { let h = m, n = 0; while (h.prereq && by.has(h.prereq) && n++ < 999) h = by.get(h.prereq); return [h.id, n]; };
+  for (const m of l) [m.root, m.step] = head(m);
+  return l.sort((a, b) => a.order - b.order || a.root - b.root || a.step - b.step || a.id - b.id);
 }
 // an event mission with potions: its claim button (+ to claim into storage, ✓ to take back)
 function misClaimBtn(m) {
@@ -943,16 +951,16 @@ function evRender() {
   const o = evOpt(), inv = o.inv, inp = evInputs(e), act = evActive(), hard = evHard(e);
   const lang = curLang() === "ko" ? "kr" : curLang();
   // one banner per running point event (usually up to 3), then the coming ones greyed out; a banner opens that event
-  const banners = `<div class="evbanners" role="tablist">${[...evRunning(), ...evUpcoming()].map(x => {
-    const on = x.code === e.code, name = esc(evName(x)), soon = evSoon(x);
+  const banners = `<div class="evbanners" role="tablist">${[...evRunning(), ...evUpcoming(), ...evEnded()].map(x => {
+    const on = x.code === e.code, name = esc(evName(x)), soon = evSoon(x), over = evOver(x);
     // the game's banner in the page's language, then in English; until the dump has banners, tkfmdata's
     const img = x.banner
       ? `<img src="img/banners/${esc(x.banner)}_${curLang()}.webp" alt="${name}" onerror="if(this.dataset.en)this.replaceWith(this.alt);else{this.dataset.en=1;this.src='img/banners/${esc(x.banner)}_en.webp'}">`
       : `<img src="https://cdn.tkfmdata.com/event/banner/ln3${esc(x.code)}_${lang}.png" alt="${name}" onerror="this.replaceWith(this.alt)">`;
-    const tip = soon ? `${name} · ${esc(tx("ev.starts", { when: evWhen(x.start) }))}` : name;
-    return `<button role="tab" class="evbanner${on ? " on" : ""}${soon ? " soon" : ""}" data-evsel="${esc(x.code)}" aria-selected="${on}" title="${tip}">${img}</button>`;
+    const tip = soon ? `${name} · ${esc(tx("ev.starts", { when: evWhen(x.start) }))}` : over ? `${name} · ${esc(tx("ev.closes", { when: evWhen(evClose(x)) }))}` : name;
+    return `<button role="tab" class="evbanner${on ? " on" : ""}${soon ? " soon" : ""}${over ? " over" : ""}" data-evsel="${esc(x.code)}" aria-selected="${on}" title="${tip}">${img}</button>`;
   }).join("")}</div>`;
-  const info = [e.type === "hard" ? "" : tx("ev.kind." + evKind(e)), evSoon(e) ? tx("ev.starts", { when: evWhen(e.start) }) : "", tx("ev.ends", { when: evWhen(e.end) }), hard ? tx(hard.start > Date.now() ? "ev.hardFrom" : "ev.hardOn", { when: evWhen(hard.start) }) : ""].filter(Boolean).join(" · ");
+  const info = [e.type === "hard" ? "" : tx("ev.kind." + evKind(e)), evSoon(e) ? tx("ev.starts", { when: evWhen(e.start) }) : "", tx(evOver(e) ? "ev.ended" : "ev.ends", { when: evWhen(e.end) }), evOver(e) ? tx("ev.closes", { when: evWhen(evClose(e)) }) : "", hard ? tx(hard.start > Date.now() ? "ev.hardFrom" : "ev.hardOn", { when: evWhen(hard.start) }) : ""].filter(Boolean).join(" · ");
   const prev = evPrev(e);   // a comeback's overlapping point event, for the afterPrev toggle
   if (prev && evSoon(e) && inp.afterPrev == null) { evSave(null, { afterPrev: true }); inp.afterPrev = true; }
   const hasRew = evRewards(e).length > 0;   // with point rewards, their table replaces the targets one

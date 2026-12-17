@@ -5,7 +5,8 @@
 // Does what you'd do by hand on TenkaAssist: rank every registered team you can build from the "pool" set by its
 // 13-turn damage with your bonds, then scroll down the ranking and list, in order of first appearance, the characters
 // that are not yet in the "target" set. Uses TenkaAssist's own team data and damage simulator, with its default
-// search settings (no boss element, hit-all on, no ELV, no extra options; leader HP filter selectable).
+// search settings (hit-all on, no ELV, no extra options; leader HP filter and boss element selectable).
+// Boss element: TenkaAssist's numbers, the order of ELEMENTS (fire 0, water 1, wind 2, light 3, dark 4), -1 for none.
 const TEAM_DATA = "https://raw.githubusercontent.com/inittt/tenkaassist_data/main/data/data.json";
 const SIM_SCRIPTS = [`${BASE}/js/characterJson.js`, `${BASE}/simulator/calculator.v3.js`, `${BASE}/make/autocalc.v3.js`, `${BASE}/js/header.js`];
 const SIM_STORE = "tkfm-sim-v1";         // cached damage per "teamId|updatedAt|bonds"
@@ -26,7 +27,8 @@ const plSetsDefault = () => {
   return { pool: find("obtained") || state.sets[0].name, target: find("max lvl") || (state.sets[1] || state.sets[0]).name, hp: 30 };
 };
 // includes the team list version, so results from an older list count as out of date
-const poolKey = pool => teamVer + "#" + sortedIds(pool.ids).map(id => id + ":" + bondOf(id)).join(",");
+const simEl = () => { const v = state.planner?.el; return v == null || v === "" ? -1 : +v; };
+const poolKey = pool => teamVer + "#" + simEl() + "#" + sortedIds(pool.ids).map(id => id + ":" + bondOf(id)).join(",");
 
 function plUI() {
   state.planner = { ...plSetsDefault(), ...(state.planner || {}) };
@@ -35,7 +37,17 @@ function plUI() {
   $("plPool").innerHTML = opts(state.planner.pool);
   $("plTarget").innerHTML = opts(state.planner.target);
   $("plHp").value = String(state.planner.hp);
+  plElUI();
   $("plDecks").value = String(state.planner.decks || 1);
+}
+
+// Boss element picker: a dropdown with the element icons (a <select> can't show pictures); neutral is el5
+function plElUI(open = false) {
+  const cur = simEl(), opt = i => ({ ico: elIcon(i === -1 ? 5 : i), name: tx(i === -1 ? "pl.el.none" : "el." + ELEMENTS[i]) });
+  const c = opt(cur);
+  $("plEl").innerHTML = `<button type="button" class="elpickbtn" aria-haspopup="listbox" aria-expanded="${open}"><img src="${c.ico}" alt="">${esc(c.name)}<span class="elpickarr">▾</span></button>
+    <div class="elpickmenu" role="listbox"${open ? "" : " hidden"}>${[-1, 0, 1, 2, 3, 4].map(i => { const o = opt(i);
+      return `<button type="button" role="option" data-el="${i}" aria-selected="${i === cur}"${i === cur ? ' class="on"' : ""}><img src="${o.ico}" alt="">${esc(o.name)}</button>`; }).join("")}</div>`;
 }
 
 // The team list is saved in the browser between visits. TenkaAssist publishes a new one at 0, 6, 12 and 18h Korean
@@ -108,7 +120,7 @@ const WORKER_SRC = `
     try {
       if (m.type === "init") { importScripts(...m.scripts); hitAll = true; postMessage({ type: "ready" }); return; }
       const out = [];
-      for (const [k, ids, desc, bonds] of m.batch) out.push([k, autoCalc(ids, desc, bonds, -1)]);
+      for (const [k, ids, desc, bonds, el] of m.batch) out.push([k, autoCalc(ids, desc, bonds, el)]);
       postMessage({ type: "done", out });
     } catch (err) { postMessage({ type: "error", message: String(err && err.stack || err) }); }
   };`;
@@ -143,6 +155,7 @@ function simulateInWorkers(jobs, onProgress) {
 }
 
 // Fallback when workers can't start: load the same scripts into this page and simulate in small chunks.
+let simBossEl;
 async function simulateHere(jobs, onProgress) {
   if (typeof autoCalc === "undefined") {
     for (const src of SIM_SCRIPTS.slice(1)) await new Promise((ok, bad) => {
@@ -150,11 +163,13 @@ async function simulateHere(jobs, onProgress) {
       document.head.appendChild(s);
     });
     hitAll = true;
+    simBossEl = boss.element;   // the boss's own element: autoCalc keeps the last one set unless told another
   }
   const results = new Map();
   for (let i = 0; i < jobs.length; i++) {
-    const [k, ids, desc, bonds] = jobs[i];
-    results.set(k, autoCalc(ids, desc, bonds, -1));
+    const [k, ids, desc, bonds, el] = jobs[i];
+    if (el === -1) boss.element = simBossEl;
+    results.set(k, autoCalc(ids, desc, bonds, el));
     if (i % 25 === 24) { onProgress(i + 1); await new Promise(r => setTimeout(r)); }
   }
   return results;
@@ -196,14 +211,15 @@ function saveSimCache(cache, used) {
 
 // Score one registered team with the given bonds, using TenkaAssist's rule (all-5 / all-1 teams use stored damage).
 // Returns the team; if it needs simulating, t.key is set and t.dmg is left for the caller to fill in.
+// With a boss element, every team is simulated: the stored damage (dmg5, dmg1) is for no element.
 function scoreTeam(d, bondFn, cache, used) {
-  const bonds = d.ids.map(bondFn);
-  const t = { d, ids: d.ids, bonds, dmg: 0 };
-  if (bonds.every(b => b === 5) && d.dmg5 > 0) t.dmg = d.dmg5;
-  else if (bonds.every(b => b === 1) && d.dmg1 > 0) t.dmg = d.dmg1;
+  const bonds = d.ids.map(bondFn), el = simEl();
+  const t = { d, ids: d.ids, bonds, dmg: 0, el };
+  if (el === -1 && bonds.every(b => b === 5) && d.dmg5 > 0) t.dmg = d.dmg5;
+  else if (el === -1 && bonds.every(b => b === 1) && d.dmg1 > 0) t.dmg = d.dmg1;
   else if (!d.description || d.description.length < 10) t.dmg = 0;
   else {
-    t.key = `${d.id}|${d.update_at}|${bonds.join("")}`;
+    t.key = `${d.id}|${d.update_at}|${bonds.join("")}${el === -1 ? "" : "|e" + el}`;
     if (t.key in cache) { t.dmg = cache[t.key]; used[t.key] = t.dmg; t.key = null; }
   }
   return t;
@@ -215,7 +231,7 @@ async function simulateTeams(teams, used, status, progress, msgKey) {
   for (const t of teams) if (t.key) (byKey.get(t.key) || byKey.set(t.key, []).get(t.key)).push(t);
   const keys = [...byKey.keys()];
   if (!keys.length) return 0;
-  const jobs = keys.map((k, i) => { const t = byKey.get(k)[0]; return [i, t.ids, t.d.description, t.bonds]; });
+  const jobs = keys.map((k, i) => { const t = byKey.get(k)[0]; return [i, t.ids, t.d.description, t.bonds, t.el ?? -1]; });
   status(msgKey, { n: jobs.length.toLocaleString() });
   const onProgress = done => progress(done / jobs.length);
   let res;

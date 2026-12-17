@@ -7,8 +7,122 @@
 // (TenkaAssist's rules) are compared with the current ones.
 let pullRes = null;
 
-// Current pickup banners straight from TenkaAssist's character data (names -> ids)
+// ---------- Summon banners (data/summons.json, from the game files) ----------
+// summons.json: banner id -> {type, start, end, pic, featured, rates, pool (its SSRs, [[id, ppm]]), up, pity, max, cost, wish}.
+// Banners still open or coming, with dates as ms: the running ones (latest first), then the coming ones (soonest first).
+let SUMMONS = null, sumLoading = null;
+function sumLoad() {
+  if (SUMMONS || sumLoading) return sumLoading;
+  return sumLoading = gameJson("summons").then(d => {
+    SUMMONS = Object.entries(d || {}).map(([id, b]) => ({ ...b, id, start: Date.parse(b.start), end: Date.parse(b.end) }));
+    if (state.planner.mode === "pull") { puPickRender(); puRender(); }
+  }).catch(e => { console.warn("Couldn't load the summon banners:", e); sumLoading = null; });
+}
+const sumOpen = () => {
+  const now = Date.now(), l = (SUMMONS || []).filter(b => b.end > now);
+  return [...l.filter(b => b.start <= now).sort((a, b) => b.start - a.start), ...l.filter(b => b.start > now).sort((a, b) => a.start - b.start)];
+};
+const sumKnown = b => b.featured.filter(id => byId.has(id));   // featured characters the planner knows (TenkaAssist's)
+const SUM_CUR = { demonite: "img/items/IP00009.webp", souls: "img/items/IP00004.webp" };
+const sumCurIco = c => `<img class="pucur" src="${SUM_CUR[c] || ""}" alt="${esc(tx("pu.cur." + c))}" title="${esc(tx("pu.cur." + c))}">`;
+const sumType = b => tx({ 9: "pu.type.limited", 5: "pu.type.soulStep", 15: "pu.type.demStep", 18: "pu.type.annivStep", 19: "pu.type.choice", 20: "pu.type.soulSure", 22: "pu.type.soulSure" }[b.type] || "pu.type.other");
+const sumDays = b => `${new Date(b.start).toLocaleDateString(document.documentElement.lang, { month: "short", day: "numeric" })} – ${new Date(b.end).toLocaleDateString(document.documentElement.lang, { month: "short", day: "numeric" })}`;
+// one line per banner: kind, dates, cost of 10, pity, wish, limit
+function sumInfo(b) {
+  const c = b.cost, w = b.wish;
+  return [sumType(b), sumDays(b), tx("pu.cost10", { n: nf(c.ten), cur: tx("pu.cur." + c.currency) }),
+    b.pity ? tx("pu.pity", { n: b.pity.pulls }) : "", w?.kind === 1 ? tx("pu.wishE", { n: w.energy }) : w?.kind ? tx("pu.pickUp") : "",
+    b.max ? tx("pu.max", { n: b.max }) : ""].filter(Boolean).join(" · ");
+}
+
+// What one copy of a character costs on a banner. The character's own rate (ppm) from the pool; on banners where
+// the player picks the rate-ups (wish kind 3) a pickable character gets a featured share. Pity forces an SSR, drawn by
+// the SSR rates; with a Wish (kind 1) each summon adds 1 energy (assumed: the game only says "through summons"), a
+// full bar makes the next SSR the wished one, and getting the wished character in any way empties the bar.
+function sumRate(b, id) {
+  const own = (b.pool || []).find(([c]) => c === id)?.[1] || 0;
+  if (b.wish?.kind && b.wish.kind !== 1 && b.wish.chars?.includes(id) && !b.featured.includes(id)) return Math.max(own, b.up / Math.max(1, b.featured.length));
+  return own;
+}
+const sumOffers = id => sumOpen().filter(b => b.featured.includes(id) || b.wish?.chars?.includes(id)).filter(b => sumRate(b, id) > 0 || (b.wish?.kind === 1 && b.wish.chars.includes(id)));
+// Monte Carlo with a fixed seed (same numbers every time): average cost and the cost to be 90% sure of n copies, or,
+// on banners with a summon limit, the chance of getting them within it.
+const sumMemo = new Map();
+function sumSim(b, id, n) {
+  const key = [b.id, id, n].join("|");
+  if (sumMemo.has(key)) return sumMemo.get(key);
+  let seed = 12345;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const pS = b.rates.ssr / 1e6, pT = sumRate(b, id) / 1e6, q = pS ? pT / pS : 0;
+  const P = b.pity?.pulls || Infinity, E = b.wish?.kind === 1 && b.wish.chars.includes(id) ? b.wish.energy : Infinity;
+  const step = b.cost.one > 0 ? 1 : 10, cap = b.max || 3000, trials = 4000, pulls = [];
+  let ok = 0;
+  for (let t = 0; t < trials; t++) {
+    let k = 0, e = 0, got = 0, i = 0;
+    while (got < n && i < cap) {
+      i++; k++; e++;
+      if (k >= P || rnd() < pS) {   // an SSR
+        k = 0;
+        if (e >= E || rnd() < q) { got++; e = 0; }   // the wished character resets the bar, however it came
+      }
+    }
+    if (got >= n) { ok++; pulls.push(Math.ceil(i / step) * step); }
+  }
+  pulls.sort((a, b) => a - b);
+  const price = p => step === 1 ? p * b.cost.one : p / 10 * b.cost.ten;
+  const r = b.max ? { chance: ok / trials, pulls: b.max, cost: price(Math.ceil(b.max / step) * step) }
+    : { avg: price(pulls.reduce((s, p) => s + p, 0) / Math.max(1, pulls.length)), p90: price(pulls[Math.floor(pulls.length * .9)] || 0) };
+  sumMemo.set(key, r);
+  return r;
+}
+// The banner cell: per currency, the banner where n copies come cheapest (or most likely, on limited ones)
+function sumCell(id, n) {
+  const best = new Map();
+  for (const b of sumOffers(id)) {
+    const r = sumSim(b, id, n), cur = b.cost.currency, o = best.get(cur);
+    const score = r => r.chance != null ? 1e12 * (1 - r.chance) + r.cost : r.avg;
+    if (!o || score(r) < score(o.r)) best.set(cur, { b, r });
+  }
+  if (!best.size) return null;
+  return [...best.values()].map(({ b, r }) => {
+    const what = r.chance != null
+      ? tx("pu.chance", { p: (r.chance * 100).toFixed(r.chance > .995 && r.chance < 1 ? 1 : 0), n: nf(r.pulls), c: nf(r.cost) })
+      : tx("pu.avgCost", { a: nf(r.avg), b: nf(r.p90) });
+    const cp = tx(n === 1 ? "pu.copy1" : "pu.copyN", { n });
+    const tip = `${sumInfo(b)}\n${r.chance != null ? tx("pu.chance.title", { p: (r.chance * 100).toFixed(1), cp, k: nf(r.pulls) }) : tx("pu.avgCost.title", { a: nf(r.avg), b: nf(r.p90), cp, cur: tx("pu.cur." + b.cost.currency) })}`;
+    return `<div class="pucost" title="${esc(tip)}">${sumArt(b)}${sumCurIco(b.cost.currency)}<span>${what}</span></div>`;
+  }).join("");
+}
+// the banner's SSR rate, e.g. 1.2%
+const sumSsr = b => `<span class="pussr" title="${esc(tx("pu.ssrRate"))}"><img src="img/rarity_ssr.webp" alt="SSR">${(b.rates.ssr / 1e4).toLocaleString(document.documentElement.lang, { maximumFractionDigits: 2 })}%</span>`;
+// a small copy of the banner's art, in front of a cost
+const sumArt = b => b.pic ? `<img class="puart" src="img/banners/${esc(b.pic)}_${curLang()}.webp" alt="">` : "";
+// Banners the player turned off (all start on). Each banner keeps its own state, so two banners sharing a character
+// don't switch each other: turning one off only takes out characters no other selected banner features.
+const sumOff = () => new Set((state.pulls && state.pulls.off) || []);
+// Banner art row above the pullable list: clicking one adds or takes out its featured characters
+function sumStrip() {
+  const open = sumOpen();
+  if (!open.length) return "";
+  const off = sumOff(), lang = curLang(), now = Date.now();
+  return `<div class="pubanners">${open.map(b => {
+    const k = sumKnown(b), on = k.length && !off.has(b.id), soon = b.start > now;
+    const names = b.featured.map(id => byId.has(id) ? nameOf(byId.get(id)) : (gameNamesOf(id)?.[lang] || gameNamesOf(id)?.en || [])[1] || "#" + id).join(", ");
+    const tip = `${names}\n${sumInfo(b)}${soon ? "\n" + tx("ev.starts", { when: evWhen(b.start) }) : ""}`;
+    const art = b.pic ? `<img src="img/banners/${esc(b.pic)}_${lang}.webp" alt="${esc(names)}" loading="lazy">` : `<span class="pubanner-txt">${esc(names)}</span>`;
+    return `<button type="button" class="pubanner${on ? " on" : ""}${soon ? " soon" : ""}" data-pubanner="${esc(b.id)}" aria-pressed="${!!on}" title="${esc(tip)}"${k.length ? "" : " disabled"}>${art}
+      <span class="pubanner-cap"><span>${sumCurIco(b.cost.currency)}${nf(b.cost.ten)}</span>${sumSsr(b)}<span class="muted pubanner-days">${esc(sumDays(b))}</span></span></button>`;
+  }).join("")}</div>`;
+}
+
+// Pickup banners: from the game's summon data once it is loaded, otherwise from TenkaAssist's character data
 function bannerPulls() {
+  if (SUMMONS) {
+    const out = [];
+    const off = sumOff();
+    for (const b of sumOpen()) if (!off.has(b.id)) for (const id of sumKnown(b)) if (!out.some(x => x.id === id)) out.push({ id, banner: b });   // coming ones too
+    return out;
+  }
   if (typeof pickUpBanners === "undefined") return [];
   const byName = new Map(chJSON.data.filter(c => c.ok).map(c => [c.name, c.id]));
   const out = [];
@@ -20,6 +134,7 @@ function bannerPulls() {
 }
 // Banner label in the chosen language, e.g. "Souls · Wish 3 · 12/02 - 01/06"; hover lists the banner's characters
 function bannerOf(id) {
+  if (SUMMONS) { const l = sumOffers(id); return l.length ? { label: sumType(l[0]), members: l.map(sumInfo).join("\n") } : null; }
   const x = bannerPulls().find(x => x.id === id);
   if (!x) return null;
   const tr = k => { const e = typeof translate !== "undefined" && translate[k]; return state.lang === "ko" || !e ? k : (e[state.lang] || e.en); };
@@ -33,17 +148,18 @@ const pullN = () => (state.pulls && state.pulls.n) || 1;
 const pullIds = () => (state.pulls && state.pulls.ids) || bannerPulls().map(x => x.id);
 
 function puPickRender() {
+  sumLoad();
   $("puN").value = String(pullN());
   const ids = pullIds(), custom = !!(state.pulls && state.pulls.ids);
   const opts = chars.filter(c => !ids.includes(c.id)).map(c => `<option value="${esc(nameOf(c))}">${esc(fullNameOf(c))}</option>`).join("");
-  $("puPick").innerHTML = `
+  $("puPick").innerHTML = `${sumStrip()}
     <div class="puchips">
       <span class="muted">${tx("pu.pullable", { n: ids.length, how: tx(custom ? "pu.edited" : "pu.current") })}</span>
       ${ids.map(id => `<span class="puchip">${faceImg(id, "e" + byId.get(id)?.element)}${esc(nameOf(byId.get(id)))}
         <span class="muted">${inPool(id) ? roman(bondOf(id)) : tx("pu.new")}</span><button data-purm="${id}" title="${tx("pu.remove")}">✕</button></span>`).join("")}
       <input type="text" id="puAdd" list="puAddList" placeholder="${tx("pu.add")}" style="width:150px"><datalist id="puAddList">${opts}</datalist>
       ${ids.length ? `<button class="chip" id="puClear">${tx("pu.clear")}</button>` : ""}
-      ${custom ? `<button class="chip" id="puReset">${tx("pu.useBanners")}</button>` : ""}
+      ${custom || sumOff().size ? `<button class="chip" id="puReset">${tx("pu.useBanners")}</button>` : ""}
     </div>`;
   $("puAdd").onchange = e => {
     // accept the short name or any full name (English, Japanese, Chinese, Korean)
@@ -53,8 +169,8 @@ function puPickRender() {
     if (!c) return;
     state.pulls = { ...(state.pulls || {}), ids: [...ids, c.id] }; save(); puPickRender();
   };
-  if ($("puClear")) $("puClear").onclick = () => { state.pulls = { ...(state.pulls || {}), ids: [] }; save(); puPickRender(); };
-  if ($("puReset")) $("puReset").onclick = () => { state.pulls = { ...(state.pulls || {}), ids: null }; save(); puPickRender(); };
+  if ($("puClear")) $("puClear").onclick = () => { state.pulls = { ...(state.pulls || {}), ids: [], off: sumOpen().map(b => b.id) }; save(); puPickRender(); };
+  if ($("puReset")) $("puReset").onclick = () => { state.pulls = { ...(state.pulls || {}), ids: null, off: [] }; save(); puPickRender(); };
 }
 const inPool = id => { const s = state.sets[setIdx(state.planner.pool)]; return !!s && s.ids.includes(id); };
 
@@ -210,7 +326,8 @@ function puRender() {
           ${combine ? `<td class="l pa"><button class="puadd" data-puapply="${s.id}" ${!s.isNew && s.from >= 5 ? "disabled" : ""} title="${tx("pu.combine.title")}" aria-label="${tx("pu.combine")}">+</button></td>` : ""}
           <td class="l"><span class="who" style="display:flex;gap:8px;align-items:center">${plMini(s.id)}<b>${esc(nameOf(byId.get(s.id)))}</b></span></td>
           <td class="l">${bondTxt(s)}</td>
-          ${(b => b ? `<td class="l muted" title="${esc(b.members)}">${esc(b.label)}</td>` : `<td class="l muted">—</td>`)(bannerOf(s.id))}
+          ${SUMMONS ? `<td class="l">${sumCell(s.id, pullRes.n) || `<span class="muted">—</span>`}</td>`
+            : (b => b ? `<td class="l muted" title="${esc(b.members)}">${esc(b.label)}</td>` : `<td class="l muted">—</td>`)(bannerOf(s.id))}
           ${[1, 2, 3, 4].map(k => `<td>${cell(s, k)}</td>`).join("")}
         </tr>
         <tr data-pudetail="${s.id}" hidden><td colspan="${combine ? 8 : 7}" class="l"><div class="pusets">${[1, 2, 3, 4].map(k => configOf(s.best[k - 1], B[k - 1], k, id => id === s.id)).join("")}</div></td></tr>`).join("")}
@@ -220,6 +337,23 @@ function puRender() {
 }
 
 document.addEventListener("click", e => {
+  const sb = e.target.closest("[data-pubanner]");
+  if (sb) {
+    const b = (SUMMONS || []).find(x => x.id === sb.dataset.pubanner); if (!b) return;
+    const off = sumOff(), turnOn = off.has(b.id), custom = state.pulls?.ids;
+    turnOn ? off.delete(b.id) : off.add(b.id);
+    let ids = custom || null;   // a hand-edited list changes by this banner's characters; the default one follows the banners
+    if (custom) {
+      const k = sumKnown(b);
+      if (turnOn) ids = [...custom, ...k.filter(id => !custom.includes(id))];
+      else {
+        const kept = new Set(sumOpen().filter(x => x.id !== b.id && !off.has(x.id)).flatMap(sumKnown));
+        ids = custom.filter(id => !k.includes(id) || kept.has(id));
+      }
+    }
+    state.pulls = { ...(state.pulls || {}), off: [...off], ids };
+    save(); puPickRender(); return;
+  }
   const rm = e.target.closest("[data-purm]");
   if (rm) { state.pulls = { ...(state.pulls || {}), ids: pullIds().filter(x => x !== +rm.dataset.purm) }; save(); puPickRender(); return; }
   const th = e.target.closest("[data-pusort]");

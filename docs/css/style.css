@@ -287,6 +287,10 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evbanner.soon img { filter: grayscale(1) brightness(.7); }   /* not started yet */
 .evbanner.soon.on img, .evbanner.soon:hover img { filter: grayscale(.6) brightness(.85); }
 .evbanner img { display: block; width: 100%; height: auto; }
+.evbanner.over { border-color: #b84a4a; }   /* ended, not closed yet */
+.evbanner.over img { filter: sepia(1) saturate(4) hue-rotate(-50deg) brightness(.6); }
+.evbanner.over.on { border-color: #e5534b; }
+.evbanner.over.on img, .evbanner.over:hover img { filter: sepia(.8) saturate(3) hue-rotate(-50deg) brightness(.8); }
 #evplan input[type=number], #evplan input[type=date] { width: 72px; padding: 3px 6px; font-variant-numeric: tabular-nums; }
 #evplan input[type=number].wide { width: 100px; }
 #evplan input[type=date] { width: auto; }
@@ -559,7 +563,7 @@ html[lang="en"] #resEvo thead th:nth-last-child(-n+2) { white-space: nowrap; }  
 .logintab .loginnews { width: 100%; height: 66px; object-fit: cover; }
 .logintab .loginface { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; }
 .logincal { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 6px; border: 1px solid currentColor; font-size: 22px; font-weight: bold; }
-.logindays { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; max-height: min(55vh, 480px); overflow: auto; }
+.logindays { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; max-height: min(55vh, 480px); overflow: auto; }
 .loginday { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; text-align: center; }
 .loginday .evrewico { width: 36px; height: 36px; margin: 0; }
 
@@ -639,3 +643,37 @@ html[lang="en"] #resEvo thead th:nth-last-child(-n+2) { white-space: nowrap; }  
 .hexonart .hexcell polygon { fill-opacity: .55; }   /* on the map's picture: the art shows through */
 /* a sticky header row over collapsed borders lets a sliver of the rows show above it while scrolling (Chrome) */
 #evplan .evrewscroll .putable { border-collapse: separate; border-spacing: 0; }
+/* six days a row on phones too: smaller text and icons */
+@media (max-width: 600px) {
+  .logindays { gap: 3px; }
+  .loginday { padding: 4px 1px; font-size: 10px; gap: 2px; overflow-wrap: anywhere; }
+  .loginday .evrewico { width: 28px; height: 28px; }
+}
+/* boss element picker: a dropdown with the element icons */
+.elpick { position: relative; display: inline-block; }
+.elpickbtn { display: inline-flex; align-items: center; gap: 5px; }
+.elpick img { width: 18px; height: 18px; }
+.elpickarr { font-size: 10px; opacity: .7; margin-left: 2px; }
+.elpickmenu { position: absolute; z-index: 20; top: calc(100% + 3px); left: 0; min-width: 100%; display: flex; flex-direction: column;
+  padding: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+.elpickmenu[hidden] { display: none; }
+.elpickmenu button { display: flex; align-items: center; gap: 6px; border: 0; background: none; text-align: left; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+.elpickmenu button:hover, .elpickmenu button.on { background: var(--panel2); }
+.elpickmenu button.on { color: var(--accent); }
+/* pull planner: summon banner art row (click to add or remove its characters) and the cost cells */
+.pubanners { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pubanner { flex: 0 1 170px; display: flex; flex-direction: column; padding: 0; border: 2px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel2); opacity: .55; cursor: pointer; }
+.pubanner:hover { opacity: .85; }
+.pubanner.on { opacity: 1; border-color: var(--accent); }
+.pubanner:disabled { cursor: default; opacity: .35; }
+.pubanner > img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; }
+.pubanner.soon img { filter: grayscale(1) brightness(.7); }
+.pubanner-txt { aspect-ratio: 2 / 1; display: grid; place-items: center; padding: 6px; font-size: 12px; }
+.pubanner-cap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1px 6px; padding: 3px 6px; font-size: 11px; white-space: nowrap; }
+.pubanner-days { flex-basis: 100%; }   /* dates on their own line */
+.pucur { width: 16px; height: 16px; vertical-align: -3px; margin-right: 3px; }
+.pucost { white-space: nowrap; display: flex; align-items: center; }
+.puart { width: 48px; height: 24px; object-fit: cover; border-radius: 4px; margin-right: 6px; flex: none; }
+.pussr { display: inline-flex; align-items: center; gap: 2px; }
+.pussr img { height: 13px; width: auto; }
+.pucost + .pucost { margin-top: 2px; }
