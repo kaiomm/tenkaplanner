@@ -162,8 +162,18 @@ let cardOpen = null;
 // the game's bond gauge (a star of 5 shards, one lit per bond level) under the rarity badge, for characters in a set
 const bigBondHtml = c => state.sets.some((_, i) => inSet(i, c.id))
   ? `<img src="img/bond${bondOf(c.id)}.webp" alt="${roman(bondOf(c.id))}" title="${roman(bondOf(c.id))}">` : "";
+// The portrait opens the character in TenkaPlayer when the player has its model (the player's own list of models, read once),
+// otherwise its tkfmdata page. The arrow after the name always opens the tkfmdata page.
+const PLAYER = "https://player.tenkaplanner.com/";
+let playerIds = null, playerLoad = null;
+const loadPlayerIds = () => playerLoad || (playerLoad = fetch("https://assets.tenkaplanner.com/models/index.json")
+  .then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { playerIds = new Set(Object.keys(j)); })
+  .catch(() => { playerLoad = null; }));   // offline or failed: tkfmdata links for now, try again next time
+const portraitLink = c => playerIds?.has(String(c.id))
+  ? { href: `${PLAYER}?id=${c.id}&lang=${curLang()}`, title: tx("card.player") }
+  : tkfmUrl(c.id) ? { href: tkfmUrl(c.id), title: "TKFM Data Room" } : null;
 function bigCardHtml(c) {
-  const small = faceFallback(c.id), url = tkfmUrl(c.id);   // the portrait opens its tkfmdata page
+  const small = faceFallback(c.id), link = portraitLink(c);
   const el = c.element >= 0 && c.element < 5 ? c.element : 5;   // bg5 is the game's neutral background
   const portrait = `
         <img class="bg" src="img/card/bg${el}.webp" alt="">
@@ -174,15 +184,19 @@ function bigCardHtml(c) {
   return `
     <div class="card big">
       <div class="bigpic">
-        ${url ? `<a class="tkfm" href="${url}" target="_blank" rel="noopener" title="TKFM Data Room">${portrait}</a>` : portrait}
+        ${link ? `<a class="tkfm" href="${esc(link.href)}" target="_blank" rel="noopener" title="${esc(link.title)}">${portrait}</a>` : portrait}
       </div>
       ${RARITY[c.rarity] ? `<img class="rar" src="${rarIcon(RARITY[c.rarity])}" alt="${RARITY[c.rarity].toUpperCase()}">` : ""}
       <span class="bond" id="bigBond">${bigBondHtml(c)}</span>
-      <div class="bignm">${esc(fullNameOf(c) || nameOf(c))}</div>
+      <div class="bignm">${esc(fullNameOf(c) || nameOf(c))}${tkfmUrl(c.id) ? ` <a class="dr" href="${esc(tkfmUrl(c.id))}" target="_blank" rel="noopener" title="TKFM Data Room">↗</a>` : ""}</div>
       <div id="bigCtl">${cardCtl(c)}</div>
     </div>`;
 }
-function openCard(c) { cardOpen = c; $("cardBody").innerHTML = bigCardHtml(c); $("cardDlg").showModal(); }
+function openCard(c) {
+  cardOpen = c; $("cardBody").innerHTML = bigCardHtml(c); $("cardDlg").showModal();
+  // the first time, the player's list arrives after the card is open: redraw it then if it gains the player link
+  if (!playerIds) loadPlayerIds().then(() => { if (playerIds && cardOpen === c && $("cardDlg").open) $("cardBody").innerHTML = bigCardHtml(c); });
+}
 $("grid").addEventListener("click", e => {
   // condensed cards open from anywhere on them; regular cards from the portrait (their buttons work in place)
   const card = e.target.closest(".card");

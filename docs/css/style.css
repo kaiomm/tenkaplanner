@@ -141,6 +141,7 @@ img.face { object-fit: cover; object-position: 50% 10%; }
 .card.big .rar { position: absolute; left: 6px; top: 4px; width: 52px; height: 52px; filter: drop-shadow(0 0 3px #000); }   /* rarity badge in the popup corner, beside the card art */
 .card.big .bond img { position: absolute; left: 6px; top: 60px; width: 52px; height: auto; filter: drop-shadow(0 0 3px #000); }   /* bond gauge under it */
 .bignm { font-size: 15px; font-weight: 700; text-align: center; line-height: 1.25; }
+.bignm .dr { color: var(--accent); text-decoration: none; font-weight: 400; }
 #bigCtl { display: flex; flex-direction: column; gap: 10px; }   /* space between the bond row and the set tags */
 #bigCtl .bond { justify-content: center; gap: 14px; }   /* − and + sit next to the bond level, not at the edges */
 #bigCtl .mark { font-size: 20px; }   /* bigger set tags in the popup */
