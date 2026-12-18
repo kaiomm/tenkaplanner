@@ -163,7 +163,7 @@ let cardOpen = null;
 const bigBondHtml = c => state.sets.some((_, i) => inSet(i, c.id))
   ? `<img src="img/bond${bondOf(c.id)}.webp" alt="${roman(bondOf(c.id))}" title="${roman(bondOf(c.id))}">` : "";
 // The portrait opens the character in TenkaPlayer when the player has its model (the player's own list of models, read once),
-// otherwise its tkfmdata page. The arrow after the name always opens the tkfmdata page.
+// otherwise its tkfmdata page. The arrow after the name always opens the tkfmdata page. The player opens inside the page (openPlayer).
 const PLAYER = "https://player.tenkaplanner.com/";
 let playerIds = null, playerLoad = null;
 const loadPlayerIds = () => playerLoad || (playerLoad = fetch("https://assets.tenkaplanner.com/models/index.json")
@@ -205,6 +205,34 @@ $("grid").addEventListener("click", e => {
   if (c) openCard(c);
 });
 $("cardDlg").addEventListener("click", e => { if (e.target === $("cardDlg")) $("cardDlg").close(); });
+
+// TenkaPlayer opens inside the page, on a full-screen layer over the card. Back (its button, Escape or the phone's back
+// gesture, through a history entry) closes it and returns to the card. Ctrl/middle-click on the portrait still opens a new tab.
+// A fresh frame each time: changing the address of one already in the page would add browser history entries of its own.
+function openPlayer(href) {
+  const f = Object.assign(document.createElement("iframe"), { id: "playerFrame", title: "TenkaPlayer", src: href });
+  f.allow = "autoplay; fullscreen";
+  $("playerDlg").prepend(f);
+  document.documentElement.classList.add("playeropen");   // the page's own scroll bar would show over the layer
+  $("playerDlg").showModal();
+  history.pushState({ player: true }, "");
+}
+function closePlayer() {
+  if (!$("playerDlg").open) return;
+  $("playerDlg").close();
+  document.documentElement.classList.remove("playeropen");
+  $("playerFrame")?.remove();   // stops its voice lines and frees the WebGL context
+}
+$("cardBody").addEventListener("click", e => {
+  const a = e.target.closest("a.tkfm");
+  if (!a || !a.href.startsWith(PLAYER) || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  openPlayer(a.href);
+});
+const playerBack = () => history.state?.player ? history.back() : closePlayer();
+$("playerBack").onclick = playerBack;
+$("playerDlg").addEventListener("cancel", e => { e.preventDefault(); playerBack(); });   // Escape
+addEventListener("popstate", closePlayer);
 
 function renderFooter() {
   const a = (href, text, blank = true) => `<a href="${href}"${blank ? ' target="_blank"' : ""} style="color:var(--accent)">${text}</a>`;
