@@ -267,24 +267,61 @@ function plMini(id, opts = {}) {
 // It only combines teams scoring at least a threshold (starting at the best team's damage rounded down to a whole
 // billion, lowered 1B at a time until combinations exist), lists every set of k teams with no shared character,
 // and sorts them by total damage. Its "−1B" button lowers the threshold once more and recomputes.
-const COMBO_CAP = 2000000;   // safety limit on combinations kept in memory
+// TenkaAssist keeps every set (millions at times); here only the best COMBO_KEEP are kept, found strongest teams first
+// and skipping any branch that can't beat them, and all sets are counted in a separate quick pass (up to COUNT_CAP).
+const COMBO_KEEP = 200000;    // best sets kept for the list
+const COUNT_CAP = 20000000;   // counting stops here (a second or two); shown as "20,000,000+"
 const hpOk = t => (byId.get(t.ids[0])?.hpUp || 0) >= state.planner.hp;
 
+// Each team's characters as a bit mask over the characters in the list, so "no shared character" is a few ANDs.
+function teamMasks(list) {
+  const bit = new Map();
+  for (const t of list) for (const id of t.ids) if (!bit.has(id)) bit.set(id, bit.size);
+  const W = Math.max(1, Math.ceil(bit.size / 32));
+  const masks = list.map(t => { const m = new Int32Array(W); for (const id of t.ids) { const b = bit.get(id); m[b >> 5] |= 1 << (b & 31); } return m; });
+  return { masks, W };
+}
+
 function enumerateCombos(list, k) {
-  const out = [], used = new Set(), sel = [];
-  let overflow = false;
-  (function rec(start) {
-    if (sel.length === k) { out.push({ teams: sel.slice(), sum: sel.reduce((s, t) => s + t.dmg, 0) }); overflow = out.length >= COMBO_CAP; return; }
-    for (let i = start; i < list.length && !overflow; i++) {
-      const t = list[i];
-      if (t.ids.some(id => used.has(id))) continue;
-      t.ids.forEach(id => used.add(id)); sel.push(t);
-      rec(i + 1);
-      sel.pop(); t.ids.forEach(id => used.delete(id));
+  const L = list.slice().sort((a, b) => b.dmg - a.dmg);   // strongest first (stable: ties keep TenkaAssist's order)
+  const { masks, W } = teamMasks(L), used = new Int32Array(W), sel = [];
+  const clash = m => { for (let w = 0; w < W; w++) if (used[w] & m[w]) return true; return false; };
+  const take = (m, on) => { for (let w = 0; w < W; w++) used[w] = on ? used[w] | m[w] : used[w] & ~m[w]; };
+
+  // best sets: a min-heap on the total, so the weakest kept set is heap[0]
+  const heap = [];
+  const up = i => { while (i) { const p = (i - 1) >> 1; if (heap[p].sum <= heap[i].sum) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const down = i => { for (;;) { const l = 2 * i + 1, r = l + 1; let m = i;
+    if (l < heap.length && heap[l].sum < heap[m].sum) m = l; if (r < heap.length && heap[r].sum < heap[m].sum) m = r;
+    if (m === i) return; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } };
+  const offer = sum => {
+    if (heap.length < COMBO_KEEP) { heap.push({ teams: sel.slice(), sum }); up(heap.length - 1); }
+    else if (sum > heap[0].sum) { heap[0] = { teams: sel.slice(), sum }; down(0); }
+  };
+  (function best(start, sum) {
+    if (sel.length === k) return offer(sum);
+    const left = k - sel.length;
+    for (let i = start; i <= L.length - left; i++) {
+      // the rest of the list is no stronger than L[i]: nothing from here on can enter a full heap
+      if (heap.length === COMBO_KEEP && sum + L[i].dmg * left <= heap[0].sum) return;
+      if (clash(masks[i])) continue;
+      take(masks[i], true); sel.push(L[i]);
+      best(i + 1, sum + L[i].dmg);
+      sel.pop(); take(masks[i], false);
     }
-  })(0);
-  out.sort((a, b) => b.sum - a.sum);
-  return { combos: out, overflow };
+  })(0, 0);
+  heap.sort((a, b) => b.sum - a.sum);
+
+  // how many sets there are in all
+  let total = 0;
+  (function count(start, depth) {
+    if (depth === k) { total++; return; }
+    for (let i = start; i < L.length && total < COUNT_CAP; i++) {
+      if (clash(masks[i])) continue;
+      take(masks[i], true); count(i + 1, depth + 1); take(masks[i], false);
+    }
+  })(0, 0);
+  return { combos: heap, total, capped: total >= COUNT_CAP };
 }
 
 // One step of TenkaAssist's makeBlock(): lower the threshold until there is at least one combination (or none can exist).
@@ -295,7 +332,7 @@ function deckStep(ds) {
     ds.upTo = ds.curCalc; ds.curCalc--;
     if (list.length < ds.k) continue;
     const r = enumerateCombos(list, ds.k);
-    ds.combos = r.combos; ds.overflow = r.overflow;
+    ds.combos = r.combos; ds.total = r.total; ds.capped = r.capped;
     if (r.combos.length || ds.curCalc <= 0) return;
   }
   ds.combos = ds.combos || [];
@@ -307,7 +344,7 @@ function getDecks(lowerMore) {
     const best = rankedRaw.filter(hpOk).reduce((m, t) => Math.max(m, t.dmg), 0);
     deckState = { key, k: P.decks, curCalc: Math.floor(best / 1e9), combos: null, upTo: null, autoLowered: 0 };
     deckStep(deckState);
-  } else if (lowerMore && deckState.curCalc >= 0 && !deckState.overflow) deckStep(deckState);
+  } else if (lowerMore && deckState.curCalc >= 0) deckStep(deckState);
   return deckState;
 }
 
@@ -338,8 +375,8 @@ function plRender() {
   } else {
     ds = getDecks(false);
     rows = collectCandidates(ds.combos, target);
-    // nothing new in this list: keep lowering, as you'd keep pressing −1B
-    while (!rows.length && ds.curCalc >= 0 && !ds.overflow) { getDecks(true); ds.autoLowered++; rows = collectCandidates(ds.combos, target); }
+    // nothing new in this list: keep lowering, as you'd keep pressing −1B (only once every set at this level was looked at)
+    while (!rows.length && ds.curCalc >= 0 && ds.combos.length >= ds.total) { getDecks(true); ds.autoLowered++; rows = collectCandidates(ds.combos, target); }
     groups = ds.combos;   // teams inside a set are sorted by damage only when drawn (there can be millions of sets)
   }
 
@@ -348,10 +385,10 @@ function plRender() {
   const groupHtml = g => `<div class="grp">${g.teams.slice().sort((a, b) => b.dmg - a.dmg).map(teamHtml).join("")}${k > 1 ? `<div class="sum">${tx("up.total", { d: fmtDmg(g.sum) })}</div>` : ""}</div>`;
   const one = k === 1, poolL = esc(nameLabel(P.pool)), targetL = esc(nameLabel(P.target));
   const deckInfo = ds ? `<p class="muted" style="margin:4px 0">
-      ${tx("up.sets", { n: ds.combos.length.toLocaleString(), k, b: ds.upTo })}
+      ${tx("up.sets", { n: (ds.total || 0).toLocaleString() + (ds.capped ? "+" : ""), k, b: ds.upTo })}
       ${ds.autoLowered ? tx("up.lowered", { n: ds.autoLowered }) : ""}
-      ${ds.overflow ? tx("up.stopped", { n: COMBO_CAP.toLocaleString() }) : ""}
-      ${ds.curCalc >= 0 && !ds.overflow ? ` <button id="plLower" style="font-size:11px;padding:1px 8px">−1B</button>` : ""}</p>` : "";
+      ${ds.combos.length < ds.total ? tx("up.kept", { n: ds.combos.length.toLocaleString() }) : ""}
+      ${ds.curCalc >= 0 ? ` <button id="plLower" style="font-size:11px;padding:1px 8px">−1B</button>` : ""}</p>` : "";
   const best = groups[0];
   out.innerHTML = `
     ${stale ? `<p style="color:var(--accent)">${tx("up.stale", { pool: poolL })}</p>` : ""}

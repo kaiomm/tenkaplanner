@@ -183,7 +183,7 @@ const I18N = {
   "up.total": ["Total {d}", "합계 {d}", "合計 {d}", "合计 {d}", "合計 {d}"],
   "up.sets": ["{n} sets of {k} teams using teams of at least {b}B", "{b}B 이상인 덱으로 만든 {k}덱 조합 {n}개", "{b}B以上のチームによる{k}チームの組み合わせ {n}件", "用至少 {b}B 的队伍组成的 {k} 队组合共 {n} 个", "用至少 {b}B 的隊伍組成的 {k} 隊組合共 {n} 個"],
   "up.lowered": [" (lowered {n}B automatically to find someone new)", " (새 캐릭터를 찾기 위해 자동으로 {n}B 낮춤)", " (新しいキャラを見つけるため自動で{n}B下げました)", "（为找到新角色自动降低了 {n}B）", "（為找到新角色自動降低了 {n}B）"],
-  "up.stopped": [" · stopped at {n} combinations", " · 조합 {n}개에서 멈춤", " · {n}通りで打ち切り", " · 在 {n} 个组合处停止", " · 在 {n} 個組合處停止"],
+  "up.kept": [" · showing the best {n}", " · 상위 {n}개 표시", " · 上位{n}件を表示", " · 显示前 {n} 个", " · 顯示前 {n} 個"],
   "up.stale": ["Bonds or members of “{pool}” changed since this ranking. Press Run to update it.", "이 순위를 계산한 뒤 “{pool}”의 구속이나 캐릭터가 바뀌었습니다. 실행을 눌러 갱신하세요.", "この順位の計算後に「{pool}」の絆やメンバーが変わりました。実行を押して更新してください。", "排名计算后“{pool}”的羁绊或成员有变动，请按运行更新。", "排名計算後「{pool}」的羈絆或成員有變動，請按執行更新。"],
   "up.info": ["{n} teams from “{pool}” (leader HP ≥ {hp}). Characters not in “{target}” are outlined.", "“{pool}”로 만들 수 있는 덱 {n}개 (리더 HP ≥ {hp}). “{target}”에 없는 캐릭터는 테두리로 표시됩니다.", "「{pool}」で組めるチーム{n}件 (リーダーHP ≥ {hp})。「{target}」にいないキャラは枠で強調されます。", "可用“{pool}”组成的队伍 {n} 个（队长 HP ≥ {hp}）。不在“{target}”中的角色会加框显示。", "可用「{pool}」組成的隊伍 {n} 個（隊長 HP ≥ {hp}）。不在「{target}」中的角色會加框顯示。"],
   "up.best1": ["Best team", "최고의 덱", "最強チーム", "最强队伍", "最強隊伍"],
