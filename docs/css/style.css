@@ -679,7 +679,11 @@ html[lang="en"] #resEvo thead th:nth-last-child(-n+2) { white-space: nowrap; }  
 .pubanner.soon img { filter: grayscale(1) brightness(.7); }
 .pubanner-txt { aspect-ratio: 2 / 1; display: grid; place-items: center; padding: 6px; font-size: 12px; }
 .pubanner-cap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1px 6px; padding: 3px 6px; font-size: 11px; white-space: nowrap; }
-.pubanner-days { flex-basis: 100%; }   /* dates on their own line */
+.pubanner-days { flex-basis: 100%; display: flex; justify-content: space-between; gap: 6px; }   /* pity and dates on their own line */
+.pubanner-days > :last-child { margin-left: auto; }
+.pucontract { display: inline-flex; align-items: center; gap: 2px; }
+.pucontract img { width: 26px; height: 26px; }
+.pucontract input { width: 64px; padding: 3px 22px 3px 6px; font-variant-numeric: tabular-nums; }
 .pucur { width: 16px; height: 16px; vertical-align: -3px; margin-right: 3px; }
 .pucost { white-space: nowrap; display: flex; align-items: center; }
 .puart { width: 48px; height: 24px; object-fit: cover; border-radius: 4px; margin-right: 6px; flex: none; }

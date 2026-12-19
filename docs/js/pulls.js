@@ -8,7 +8,9 @@
 let pullRes = null;
 
 // ---------- Summon banners (data/summons.json, from the game files) ----------
-// summons.json: banner id -> {type, start, end, pic, featured, rates, pool (its SSRs, [[id, ppm]]), up, pity, max, cost, wish}.
+// summons.json: banner id -> {type, start, end, pic, featured, rates, pool (its SSRs, [[id, ppm]]), up, pity, max, cost, wish,
+// generic (takes the generic summon contracts), tickets and contracts (STEP rewards: [[summons, [ids to pick from]]] and
+// [[summons, item, amount]])}.
 // Banners still open or coming, with dates as ms: the running ones (latest first), then the coming ones (soonest first).
 let SUMMONS = null, sumLoading = null;
 function sumLoad() {
@@ -27,18 +29,19 @@ const SUM_CUR = { demonite: "img/items/IP00009.webp", souls: "img/items/IP00004.
 const sumCurIco = c => `<img class="pucur" src="${SUM_CUR[c] || ""}" alt="${esc(tx("pu.cur." + c))}" title="${esc(tx("pu.cur." + c))}">`;
 const sumType = b => tx({ 9: "pu.type.limited", 5: "pu.type.soulStep", 15: "pu.type.demStep", 18: "pu.type.annivStep", 19: "pu.type.choice", 20: "pu.type.soulSure", 22: "pu.type.soulSure" }[b.type] || "pu.type.other");
 const sumDays = b => `${new Date(b.start).toLocaleDateString(document.documentElement.lang, { month: "short", day: "numeric" })} – ${new Date(b.end).toLocaleDateString(document.documentElement.lang, { month: "short", day: "numeric" })}`;
-// one line per banner: kind, dates, cost of 10, pity, wish, limit
+// one line per banner: kind, dates, cost of 10, pity, wish, limit, select tickets
 function sumInfo(b) {
   const c = b.cost, w = b.wish;
   return [sumType(b), sumDays(b), tx("pu.cost10", { n: nf(c.ten), cur: tx("pu.cur." + c.currency) }),
     b.pity ? tx("pu.pity", { n: b.pity.pulls }) : "", w?.kind === 1 ? tx("pu.wishE", { n: w.energy }) : w?.kind ? tx("pu.pickUp") : "",
-    b.max ? tx("pu.max", { n: b.max }) : ""].filter(Boolean).join(" · ");
+    b.max ? tx("pu.max", { n: b.max }) : "", b.tickets?.length ? tx("pu.ticket", { n: b.tickets.map(([at]) => at).join(" / ") }) : ""].filter(Boolean).join(" · ");
 }
 
 // What one copy of a character costs on a banner. The character's own rate (ppm) from the pool; on banners where
 // the player picks the rate-ups (wish kind 3) a pickable character gets a featured share. Pity forces an SSR, drawn by
 // the SSR rates; with a Wish (kind 1) each summon adds 1 energy (assumed: the game only says "through summons"), a
-// full bar makes the next SSR the wished one, and getting the wished character in any way empties the bar.
+// full bar makes the next SSR the wished one, and getting the wished character in any way empties the bar. On STEP
+// banners the select tickets give the character outright once that many summons are made (each ticket once).
 function sumRate(b, id) {
   const own = (b.pool || []).find(([c]) => c === id)?.[1] || 0;
   if (b.wish?.kind && b.wish.kind !== 1 && b.wish.chars?.includes(id) && !b.featured.includes(id)) return Math.max(own, b.up / Math.max(1, b.featured.length));
@@ -48,13 +51,14 @@ const sumOffers = id => sumOpen().filter(b => b.featured.includes(id) || b.wish?
 // Monte Carlo with a fixed seed (same numbers every time): average cost and the cost to be 90% sure of n copies, or,
 // on banners with a summon limit, the chance of getting them within it.
 const sumMemo = new Map();
-function sumSim(b, id, n) {
+function sumPulls(b, id, n) {
   const key = [b.id, id, n].join("|");
   if (sumMemo.has(key)) return sumMemo.get(key);
   let seed = 12345;
   const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const pS = b.rates.ssr / 1e6, pT = sumRate(b, id) / 1e6, q = pS ? pT / pS : 0;
   const P = b.pity?.pulls || Infinity, E = b.wish?.kind === 1 && b.wish.chars.includes(id) ? b.wish.energy : Infinity;
+  const picks = new Set(sumPicks(b, id));
   const step = b.cost.one > 0 ? 1 : 10, cap = b.max || 3000, trials = 4000, pulls = [];
   let ok = 0;
   for (let t = 0; t < trials; t++) {
@@ -65,15 +69,45 @@ function sumSim(b, id, n) {
         k = 0;
         if (e >= E || rnd() < q) { got++; e = 0; }   // the wished character resets the bar, however it came
       }
+      if (picks.has(i)) got++;   // a select ticket
     }
     if (got >= n) { ok++; pulls.push(Math.ceil(i / step) * step); }
   }
   pulls.sort((a, b) => a - b);
-  const price = p => step === 1 ? p * b.cost.one : p / 10 * b.cost.ten;
-  const r = b.max ? { chance: ok / trials, pulls: b.max, cost: price(Math.ceil(b.max / step) * step) }
-    : { avg: price(pulls.reduce((s, p) => s + p, 0) / Math.max(1, pulls.length)), p90: price(pulls[Math.floor(pulls.length * .9)] || 0) };
+  const r = { chance: ok / trials, pulls };
   sumMemo.set(key, r);
   return r;
+}
+const sumPicks = (b, id) => (b.tickets || []).filter(([, ids]) => ids.includes(id)).map(([at]) => at).sort((x, y) => x - y);
+// The generic contracts the player has: one summon each, and ten at once
+const CONTRACT = 20001, CONTRACT10 = 20002;
+const pullStock = () => ({ one: (state.pulls && state.pulls.c1) || 0, ten: (state.pulls && state.pulls.c10) || 0 });
+// How many of the first i summons are paid for, i = 0, 1, 2...: contracts go first, the player's and those the banner's
+// STEP rewards give along the way (the generic ones only where the banner takes them)
+function sumPaid(b, upTo) {
+  const s = b.generic ? pullStock() : { one: 0, ten: 0 }, paid = [0];
+  let left = 0;   // summons left in an opened 10-summon contract
+  for (let i = 1; i <= upTo; i++) {
+    let free = true;
+    if (left) left--;
+    else if (s.one) s.one--;
+    else if (s.ten) { s.ten--; left = 9; }
+    else free = false;
+    paid.push(paid[i - 1] + (free ? 0 : 1));
+    for (const [at, item, amount] of b.contracts || []) if (at === i) {
+      if (item === CONTRACT10) { if (b.generic) s.ten += amount; }
+      else if (item === CONTRACT ? b.generic : item === b.cost.ticket) s.one += amount;
+    }
+  }
+  return paid;
+}
+function sumSim(b, id, n) {
+  const { chance, pulls } = sumPulls(b, id, n), one = b.cost.one > 0 ? b.cost.one : b.cost.ten / 10;
+  const last = b.max ? Math.ceil(b.max / 10) * 10 : pulls[pulls.length - 1] || 0, paid = sumPaid(b, last), price = p => paid[p] * one;
+  if (b.max) return { chance, pulls: b.max, cost: price(last), free: last - paid[last] };
+  const mean = f => pulls.reduce((s, p) => s + f(p), 0) / Math.max(1, pulls.length), p90 = pulls[Math.floor(pulls.length * .9)] || 0;
+  // the 90% number is certain when it's the summon whose select ticket gives the last copy
+  return { avg: mean(price), p90: price(p90), sure: p90 > 0 && p90 >= (sumPicks(b, id)[n - 1] || Infinity), free: mean(p => p - paid[p]) };
 }
 // The banner cell: per currency, the banner where n copies come cheapest (or most likely, on limited ones)
 function sumCell(id, n) {
@@ -87,9 +121,9 @@ function sumCell(id, n) {
   return [...best.values()].map(({ b, r }) => {
     const what = r.chance != null
       ? tx("pu.chance", { p: (r.chance * 100).toFixed(r.chance > .995 && r.chance < 1 ? 1 : 0), n: nf(r.pulls), c: nf(r.cost) })
-      : tx("pu.avgCost", { a: nf(r.avg), b: nf(r.p90) });
+      : tx("pu.avgCost", { a: nf(r.avg), b: nf(r.p90), q: r.sure ? 100 : 90 });
     const cp = tx(n === 1 ? "pu.copy1" : "pu.copyN", { n });
-    const tip = `${sumInfo(b)}\n${r.chance != null ? tx("pu.chance.title", { p: (r.chance * 100).toFixed(1), cp, k: nf(r.pulls) }) : tx("pu.avgCost.title", { a: nf(r.avg), b: nf(r.p90), cp, cur: tx("pu.cur." + b.cost.currency) })}`;
+    const tip = `${sumInfo(b)}\n${r.chance != null ? tx("pu.chance.title", { p: (r.chance * 100).toFixed(1), cp, k: nf(r.pulls) }) : tx(r.sure ? "pu.sureCost.title" : "pu.avgCost.title", { a: nf(r.avg), b: nf(r.p90), cp, cur: tx("pu.cur." + b.cost.currency) })}${r.free >= .5 ? "\n" + tx("pu.free", { n: nf(r.free) }) : ""}`;
     return `<div class="pucost" title="${esc(tip)}">${sumArt(b)}${sumCurIco(b.cost.currency)}<span>${what}</span></div>`;
   }).join("");
 }
@@ -111,7 +145,7 @@ function sumStrip() {
     const tip = `${names}\n${sumInfo(b)}${soon ? "\n" + tx("ev.starts", { when: evWhen(b.start) }) : ""}`;
     const art = b.pic ? `<img src="img/banners/${esc(b.pic)}_${lang}.webp" alt="${esc(names)}" loading="lazy">` : `<span class="pubanner-txt">${esc(names)}</span>`;
     return `<button type="button" class="pubanner${on ? " on" : ""}${soon ? " soon" : ""}" data-pubanner="${esc(b.id)}" aria-pressed="${!!on}" title="${esc(tip)}"${k.length ? "" : " disabled"}>${art}
-      <span class="pubanner-cap"><span>${sumCurIco(b.cost.currency)}${nf(b.cost.ten)}</span>${sumSsr(b)}<span class="muted pubanner-days">${esc(sumDays(b))}</span></span></button>`;
+      <span class="pubanner-cap"><span>${sumCurIco(b.cost.currency)}${nf(b.cost.ten)} <span class="muted">(x10)</span></span>${sumSsr(b)}<span class="muted pubanner-days">${b.pity ? `<span>${esc(tx("pu.pityShort", { n: b.pity.pulls }))}</span>` : ""}<span>${esc(sumDays(b))}</span></span></span></button>`;
   }).join("")}</div>`;
 }
 
@@ -150,6 +184,7 @@ const pullIds = () => (state.pulls && state.pulls.ids) || bannerPulls().map(x =>
 function puPickRender() {
   sumLoad();
   $("puN").value = String(pullN());
+  const stock = pullStock(); $("puC1").value = stock.one || ""; $("puC10").value = stock.ten || "";
   const ids = pullIds(), custom = !!(state.pulls && state.pulls.ids);
   const opts = chars.filter(c => !ids.includes(c.id)).map(c => `<option value="${esc(nameOf(c))}">${esc(fullNameOf(c))}</option>`).join("");
   $("puPick").innerHTML = `${sumStrip()}

@@ -1433,7 +1433,7 @@ document.addEventListener("focusout", e => { if (e.target.id === "evCur") setTim
     e.preventDefault();   // no keyboard, no focus change
     const box = b.closest(".evspin").querySelector("input"), d = +b.dataset.spin * (+box.step || 1);
     stop();
-    // data-slow: boxes with small counts repeat and slide that many times slower (potions 10, materials 5)
+    // data-slow: boxes with small counts repeat and slide that many times slower (potions and summon contracts 10, materials 5)
     sp = { box, d, slow: +box.dataset.slow || 1, id: e.pointerId, y: e.clientY, v: +box.value || 0, moved: false, stepped: false };
     try { b.setPointerCapture(e.pointerId); } catch {}
     sp.hold = setTimeout(() => { sp.stepped = true; sp.rep = setInterval(() => set((+sp.box.value || 0) + sp.d), 80 * sp.slow); }, 400);

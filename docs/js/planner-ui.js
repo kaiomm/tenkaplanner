@@ -31,6 +31,10 @@ function setView(v) {
 }
 $("tabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b) setView(b.dataset.view); };
 $("puN").onchange = e => { state.pulls = { ...(state.pulls || {}), n: +e.target.value }; save(); puRender(); };
+// generic contracts in storage: only the cost estimates depend on them
+for (const [id, key] of [["puC1", "c1"], ["puC10", "c10"]]) $(id).oninput = e => {
+  state.pulls = { ...(state.pulls || {}), [key]: Math.min(9999, Math.max(0, Math.floor(+e.target.value) || 0)) }; save(); puRender();
+};
 $("plRun").onclick = () => (state.planner.mode === "pull" ? puRun() : plRun());
 for (const id of ["plPool", "plTarget", "plHp", "plDecks"]) $(id).onchange = () => {
   state.planner = { ...state.planner, pool: $("plPool").value, target: $("plTarget").value, hp: +$("plHp").value, decks: +$("plDecks").value };
