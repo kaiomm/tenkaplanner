@@ -16,20 +16,99 @@ const resetsIn = (a, b) => { const out = []; for (let r = lastReset(b); r > a; r
 // Energy potions among the login rewards, by item id (data/logins.json, EV_LOGINS): the game's Mini, Small and Large,
 // the planner's small, medium and large.
 const LOGIN_POT = { 25001: "small", 25002: "medium", 25003: "large" };
-// The potions a reset's login rewards give, read from the game's tables: the monthly calendar's day of the month, and
-// day n of each special board that runs then (counted from its start, so the player is taken to log in every day).
-// sp: the special boards' large potions, which count as event potions still to earn until they arrive.
-function loginGifts(r) {
-  const g = { small: 0, medium: 0, large: 0, sp: 0 }; if (!EV_LOGINS) return g;
-  const add = (rw, sp) => { const k = rw && rw[0] === 4 && LOGIN_POT[rw[1]]; if (!k) return; if (sp && k === "large") g.sp += rw[2]; else g[k] += rw[2]; };
-  const m = EV_LOGINS.monthly, days = m && (m.days || m);
-  if (days) add(days[new Date(r + 3 * 36e5).getUTCDate() - 1]);
-  for (const [k, b] of Object.entries(EV_LOGINS)) {
-    if (k === "monthly" || !b.start || !b.end) continue;
-    const s = lastReset(Date.parse(b.start)), n = Math.round((r - s) / DAY);
-    if (n >= 0 && n < b.days.length && r < Date.parse(b.end)) add(b.days[n], true);
+// The generic summon contracts among them, by the pull planner's field (state.pulls) they go to.
+const LOGIN_TICKET = { 20001: "c1", 20002: "c10" };
+// The login boards running at a reset, read from the game's tables: {key, id, days (its rewards), n (the day it's on,
+// counted from its start, or the day of the month), left (the resets still to come before it ends), sp}. A board's nth
+// login gives its nth reward. id: the monthly calendar is a new board every month. The table stops at day 29; days 30
+// and 31 give 8,000 coins.
+// A board that starts in the middle of a game day only activates at the next reset.
+function loginAt(r) {
+  if (!EV_LOGINS) return [];
+  const out = [], m = EV_LOGINS.monthly, days = m && (m.days || m), d = new Date(r + 3 * 36e5), n = d.getUTCDate();
+  if (days) out.push({ key: "monthly", id: "monthly:" + d.toISOString().slice(0, 7), days: [...days, [1, 0, 8000], [1, 0, 8000]], n,
+    left: new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate() - n, sp: false });
+  for (const [key, b] of Object.entries(EV_LOGINS)) {
+    if (key === "monthly" || !b.start || !b.end) continue;
+    const start = Date.parse(b.start), first = lastReset(start + DAY - 1), day = Math.round((r - first) / DAY) + 1, end = Date.parse(b.end);
+    if (day >= 1 && r < end) out.push({ key, id: key, days: b.days, n: day, left: Math.ceil((end - r) / DAY) - 1, sp: true });
+  }
+  return out;
+}
+const loginNow = (now = Date.now()) => loginAt(lastReset(now));   // the boards running now, each on its own day
+// What the player did on each board: inv.login, id -> {m: the days missed and not made up for, p and t: the first days
+// whose potions and contracts the planner never handed out (they came before it was used), o: what unchecking days
+// couldn't take back, see loginToggle}. The player is taken to log in every day, so the days claimed are always the
+// first ones, up to today less the ones missed; the rest come one per reset, and those past the board's end never do.
+const loginCount = (b, inv) => Math.max(0, Math.min(b.days.length, b.n - (+inv.login?.[b.id]?.m || 0)));
+// the potions and contracts in a board's days, after day a up to day z
+function loginItems(b, a, z) {
+  const g = { small: 0, medium: 0, large: 0, c1: 0, c10: 0 };
+  for (const rw of b.days.slice(a, Math.max(a, z))) { const k = rw[0] === 4 && (LOGIN_POT[rw[1]] || LOGIN_TICKET[rw[1]]); if (k) g[k] += rw[2]; }
+  return g;
+}
+// The potions and contracts a reset's login rewards give. sp: the special boards' large potions, which count as event
+// potions still to earn until they arrive.
+function loginGifts(r, inv) {
+  const g = { small: 0, medium: 0, large: 0, sp: 0, c1: 0, c10: 0 };
+  for (const b of loginAt(r)) {
+    const day = b.n - (+inv.login?.[b.id]?.m || 0); if (day < 1) continue;
+    const q = loginItems(b, day - 1, day); for (const k in q) g[b.sp && k === "large" ? "sp" : k] += q[k];
   }
   return g;
+}
+const ticketsAdd = g => {
+  if (!g.c1 && !g.c10) return;
+  const s = state.pulls || {}, add = k => Math.max(0, Math.min(9999, (+s[k] || 0) + g[k]));
+  state.pulls = { ...s, c1: add("c1"), c10: add("c10") };
+};
+// A day checked or unchecked in the Login rewards popup. Unchecked: that day and the ones after it were missed.
+// Checked: the days up to it were made up for. Each board is on its own: the others don't change.
+function loginToggle(key, day) {
+  if (!evCache) return;
+  evTick();
+  const b = loginNow().find(x => x.key === key); if (!b || !(day >= 1) || day > Math.min(b.n, b.days.length)) return;
+  const o = evOpt(), to = day > loginCount(b, o.inv) ? day : day - 1;   // the days claimed from now on
+  loginMove(o, b, to === Math.min(b.n, b.days.length) ? 0 : b.n - to);
+  state.evplan = o; save();
+  evRender();
+}
+// Sets the days missed on a board (m), in the settings o. Days no longer claimed give back what they gave: the contracts
+// out of the pull planner, the potions out of storage (the ones storage no longer has were used, so their points come off the estimate). Days claimed again give it once more.
+// What couldn't be taken back (o: already spent, or never handed out) isn't given again by checking the day back, so a
+// slip changes nothing; from the next reset on, checking it is making up for a missed day, and gives everything.
+function loginMove(o, b, m) {
+  const inv = o.inv, rec = { m: 0, p: 0, t: 0, ...(inv.login?.[b.id] || {}) }, owed = { ...(rec.o || {}) };
+  const c = loginCount(b, inv), to = Math.max(0, Math.min(b.days.length, b.n - m)), rate = e => EV_RATE[evKind(e)];
+  const energy = q => q.small * POT.small + q.medium * POT.medium + q.large * POT.large;
+  const bonusOf = e => +(o.ev[e.code]?.bonus) || 0, setBonus = (e, v) => { o.ev[e.code] = { ...evDef(e), ...(o.ev[e.code] || {}), bonus: v }; };
+  const all = loginItems(b, Math.min(c, to), Math.max(c, to));
+  if (to < c) {
+    const owe = (k, n) => { if (n > 0) owed[k] = (owed[k] || 0) + n; };
+    const tk = loginItems(b, Math.max(to, +rec.t || 0), c), s = state.pulls || {}, took = {};
+    for (const k of ["c1", "c10"]) { took[k] = -Math.min(tk[k], +s[k] || 0); owe(k, all[k] + took[k]); }
+    ticketsAdd(took);
+    if (inv.autoUse) for (const e of evActive()) {   // used on every event running when they arrived, so off their points
+      const before = b.n - rec.m - resetsIn(e.start - 1, lastReset()).length;   // the days that came before it
+      const n = Math.min(Math.max(0, bonusOf(e)), energy(loginItems(b, Math.max(to, +rec.p || 0, before), c)) * rate(e));
+      setBonus(e, bonusOf(e) - n); owe("b:" + e.code, energy(all) * rate(e) - n);
+    } else {
+      const q = loginItems(b, Math.max(to, +rec.p || 0), c), e = evSel();
+      for (const k of ["small", "medium", "large"]) {
+        const got = Math.min(q[k], +inv[k] || 0), each = e ? POT[k] * rate(e) : 0;
+        const used = each ? Math.min(q[k] - got, Math.max(0, Math.floor(bonusOf(e) / each))) : 0;
+        inv[k] = (+inv[k] || 0) - got; if (used) setBonus(e, bonusOf(e) - used * each);
+        owe(k, all[k] - got - used);
+      }
+    }
+    rec.p = Math.min(+rec.p || 0, to); rec.t = Math.min(+rec.t || 0, to);
+  } else {
+    const give = (k, n) => { const off = Math.min(owed[k] || 0, n); if (off) owed[k] -= off; return n - off; };
+    ticketsAdd({ c1: give("c1", all.c1), c10: give("c10", all.c10) });
+    if (inv.autoUse) for (const e of evActive()) setBonus(e, bonusOf(e) + give("b:" + e.code, energy(all) * rate(e)));
+    else for (const k of ["small", "medium", "large"]) inv[k] = (+inv[k] || 0) + give(k, all[k]);
+  }
+  inv.login = { ...(inv.login || {}), [b.id]: { ...rec, m, o: owed } };
 }
 // the weekday the player claims the weekly missions' potions (0 Sunday … 6 Saturday; Monday unless set): they count
 // as claimed at that day's reset
@@ -43,7 +122,7 @@ const weekPending = (inv, now = Date.now()) => { const r = lastReset(now); retur
 // the potions a reset gives: large ones from the weekly missions and the monthly card, the login rewards' ones
 function dayGifts(r, inv) {
   const d = new Date(r + 3 * 36e5), date = d.toISOString().slice(0, 10);
-  return { weekly: d.getUTCDay() === weekDay(inv) && inv.weekGot !== weekOf(r) ? 2 : 0, pack: inv.packEnd && date <= inv.packEnd ? 1 : 0, ...loginGifts(r) };
+  return { weekly: d.getUTCDay() === weekDay(inv) && inv.weekGot !== weekOf(r) ? 2 : 0, pack: inv.packEnd && date <= inv.packEnd ? 1 : 0, ...loginGifts(r, inv) };
 }
 // ---------- Event data from the game files ----------
 // data/events.json, written by the dump script: tkfmdata's event code -> {id (the game's), type ("point", "hard" or
@@ -82,7 +161,8 @@ function evLoad() {
 // ---------- Saved inputs ----------
 // state.evplan = { sel: event code, inv: the player's energy sources, ev: {code: inputs for that event} }
 // autoUse: potions are used as soon as they arrive (their points go to the estimate) instead of going to storage;
-// resetT: the last server reset whose potions were handed out.
+// resetT: the last server reset whose potions were handed out; login: the days missed on each login board (loginCount),
+// loginInit: set once the contracts of the days before it existed were handed out (evTick).
 const INV_DEF = { energy: 0, large: 0, medium: 0, small: 0, demonite: 0, packEnd: "", spend: 0, autoUse: false, resetT: 0, weekDay: 1 };
 const evOpt = () => { const o = state.evplan || {}; return { sel: o.sel || "", inv: { ...INV_DEF, ...(o.inv || {}) }, ev: o.ev || {} }; };
 const evName = e => e.name[curLang()] || e.name.en || e.code;
@@ -274,14 +354,30 @@ function evTick(now = Date.now()) {
   const inpOf = e => ({ ...evDef(e), ...(o.ev[e.code] || {}) });
   const use = (e, energy) => { const inp = inpOf(e); o.ev[e.code] = { ...inp, bonus: (+inp.bonus || 0) + energy * EV_RATE[evKind(e)] }; };
   // first visit: hand out today's potions too (the energy still to come only counts the resets ahead)
-  if (!inv.resetT) { inv.resetT = lastReset(now) - DAY; changed = true; }
+  const fresh = !inv.resetT;
+  if (fresh) { inv.resetT = lastReset(now) - DAY; changed = true; }
+  // First time with the login boards: the contracts of the days already claimed go to the pull planner, unless the
+  // player typed how many they have. A first visit gives no potions for those days, only today's.
+  if (EV_LOGINS && !inv.loginInit) {
+    const typed = state.pulls?.c1 != null || state.pulls?.c10 != null, on = loginNow(now).map(b => b.id);
+    inv.login = {};
+    for (const b of loginAt(inv.resetT)) if (on.includes(b.id)) {
+      const c = loginCount(b, inv);
+      inv.login[b.id] = { m: 0, p: fresh ? c : 0, t: typed ? c : 0 };
+      if (!typed) ticketsAdd(loginItems(b, 0, c));
+    }
+    inv.loginInit = true; changed = true;
+  }
   for (const r of resetsIn(inv.resetT, now)) {
     // all of them to storage (or used at once): the potions still to come only count the resets ahead
     const g = dayGifts(r, inv), large = g.weekly + g.pack + g.large + g.sp;
     if (inv.autoUse) { for (const e of act) if (r >= e.start) use(e, large * POT.large + g.medium * POT.medium + g.small * POT.small); }
     else { inv.large = (+inv.large || 0) + large; inv.medium = (+inv.medium || 0) + g.medium; inv.small = (+inv.small || 0) + g.small; }
+    ticketsAdd(g);
+    for (const id in inv.login || {}) if (inv.login[id].o) inv.login[id] = { ...inv.login[id], o: undefined };   // from here on, checking a day is making up for it
     inv.resetT = r; changed = true;
   }
+  if (changed && EV_LOGINS && inv.login) { const on = loginNow(now).map(b => b.id); inv.login = Object.fromEntries(Object.entries(inv.login).filter(([id]) => on.includes(id))); }
   // coming events too, so the potions of the rewards they already reached aren't counted as still to earn
   for (const e of [...act, ...evUpcoming().filter(x => x.type === "point")]) {
     const pots = evPotRewards(e);
@@ -574,19 +670,33 @@ const loginNew = x => x.end === Infinity || new Date(x.end).getUTCFullYear() > 2
 // the art is drawn 1242×840 (its 1024×1024 texture is squashed), and the slots are a grid of 200×200 cells 18 apart,
 // 5 columns, centred across and 100 below the middle, the last row filled from the left. In texture px below.
 const LOGIN_ASPECT = 1242 / 840, LOGIN_PX = 218 * 1024 / 1242, LOGIN_PY = 218 * 1024 / 840, LOGIN_CY = 512 + 100 * 1024 / 840;
-function loginCalHtml(b) {
+// A day of a board: a button that checks or unchecks it (loginToggle), up to today; the ones that can't arrive before the board ends
+// any more are greyed out. st: where the player is on it ({n: the day it's on, c: the days claimed, last: the last day
+// that can still arrive without making up for missed ones}), or null for a board that isn't running.
+function loginState(key) {
+  const b = evCache && loginNow().find(x => x.key === key); if (!b) return null;
+  const c = loginCount(b, evOpt().inv);
+  return { n: b.n, c, last: c + b.left };
+}
+function loginCell(cls, st, day, title, style, body) {
+  const can = st && day <= st.n, got = st && day <= st.c, lost = st && !can && day > st.last;
+  const name = title + (lost ? " · " + tx("login.lost") : "");
+  return can ? `<button type="button" class="${cls} logincan${got ? " got" : ""}${day === st.c ? " last" : ""}" data-loginday="${day}" aria-pressed="${!!got}" aria-label="${esc(name)}" title="${esc(name)}"${style}>${body}<i class="logincheck" aria-hidden="true"></i></button>`
+    : `<div class="${cls}${lost ? " lost" : ""}" title="${esc(name)}"${style}>${body}</div>`;
+}
+function loginCalHtml(b, st) {
   const n = b.days.length, rows = Math.ceil(n / 5), pc = v => (v / 10.24).toFixed(2) + "%";
   const slot = (r, i) => {
     const p = rewardParts([0, ...r]), col = i % 5, row = Math.floor(i / 5);
     const x = 512 + (col - 2) * LOGIN_PX, y = LOGIN_CY + (row - (rows - 1) / 2) * LOGIN_PY;
-    return `<div class="logincell" style="left:${pc(x)};top:${pc(y)}" title="${esc(tx("login.day", { n: i + 1 }) + ": " + p.name)}">
-      <b>${i + 1}</b>${rewardIco(p, true) || ""}<span>${nf(r[2])}</span></div>`;
+    return loginCell("logincell", st, i + 1, tx("login.day", { n: i + 1 }) + ": " + p.name, ` style="left:${pc(x)};top:${pc(y)}"`,
+      `<b>${i + 1}</b>${rewardIco(p, true) || ""}<span>${nf(r[2])}</span>`);
   };
   const src = `img/banners/${esc(b.banner)}_${curLang()}.webp`;
   return `<div class="logincalart" style="aspect-ratio:${LOGIN_ASPECT};background-image:url('${src}'),url('img/banners/${esc(b.banner)}_en.webp')">${b.days.map(slot).join("")}</div>`;
 }
 function loginDlgHtml() {
-  const boards = loginBoards(), on = boards.find(x => x.key === loginSel) || boards[0];
+  const boards = loginBoards(), on = boards.find(x => x.key === loginSel) || boards[0], st = on && loginState(on.key);
   const tile = x => {
     const label = x.key === "monthly" ? (x.name?.[curLang()] || x.name?.en || tx("login.monthly")) : loginNew(x) ? tx("login.new") : tx("ev.mis.until", { when: evWhen(x.end) });
     // the board's frame art (per language, English if missing), else its character, else a calendar
@@ -596,12 +706,13 @@ function loginDlgHtml() {
     return `<button type="button" role="tab" class="logintab${x === on ? " on" : ""}" data-login="${esc(x.key)}" aria-selected="${x === on}">${pic}<span>${esc(label)}</span></button>`;
   };
   const day = (r, i) => { const p = rewardParts([0, ...r]);
-    return `<div class="loginday"><span class="muted">${tx("login.day", { n: i + 1 })}</span>${rewardIco(p, true) || `<span class="evrewico"></span>`}<span>${esc(p.name.replace(/^.* × /, "× "))}</span></div>`; };
+    return loginCell("loginday", st, i + 1, tx("login.day", { n: i + 1 }) + ": " + p.name, "",
+      `<b>${i + 1}</b>${rewardIco(p, true) || ""}<span>${nf(r[2])}</span>`); };
   const body = !EV_LOGINS ? `<p class="muted">${tx("mis.loading")}</p>` : !on ? `<p class="muted">${tx("mis.none")}</p>`
-    : on.banner ? loginCalHtml(on)
+    : on.banner ? loginCalHtml(on, st)
     : `<div class="logindays">${on.days.map(day).join("")}</div>`;
   return `<div class="mishead"><h3>${tx("login.title")}</h3><button type="button" class="evx" data-misclose title="${esc(tx("mis.close"))}" aria-label="${esc(tx("mis.close"))}">×</button></div>
-    <div class="logintabs" role="tablist">${boards.map(tile).join("")}</div>${body}`;
+    <div class="logintabs" role="tablist">${boards.map(tile).join("")}</div>${st ? `<p class="muted loginhint">${tx("login.hint")}</p>` : ""}${body}`;
 }
 // The Map popup: an event's hex maps (data/hexmaps.json), each cell drawn with the energy it costs to open and what it
 // gives (its main item) or opens (a stage). Cells are axial hex coordinates {x, y}, drawn flat-top with y going up, as
@@ -831,6 +942,14 @@ function loginShow() {
     d.addEventListener("click", e => {
       if (e.target === d || e.target.closest("[data-misclose]")) return d.close();
       const b = e.target.closest("[data-login]"); if (b) { loginSel = b.dataset.login; d.innerHTML = loginDlgHtml(); }
+      const day = e.target.closest("[data-loginday]");
+      if (day) {   // a day checked or unchecked: drawn again where it was
+        const on = loginBoards().find(x => x.key === loginSel) || loginBoards()[0], top = d.querySelector(".logindays")?.scrollTop, at = d.scrollTop;
+        loginToggle(on.key, +day.dataset.loginday);
+        d.innerHTML = loginDlgHtml();
+        if (top) d.querySelector(".logindays").scrollTop = top;
+        d.scrollTop = at; d.querySelector(`[data-loginday="${day.dataset.loginday}"]`)?.focus({ preventScroll: true });
+      }
     });
   }
   d.innerHTML = loginDlgHtml();

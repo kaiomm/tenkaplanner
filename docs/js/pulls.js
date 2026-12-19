@@ -33,21 +33,22 @@ const sumDays = b => `${new Date(b.start).toLocaleDateString(document.documentEl
 function sumInfo(b) {
   const c = b.cost, w = b.wish;
   return [sumType(b), sumDays(b), tx("pu.cost10", { n: nf(c.ten), cur: tx("pu.cur." + c.currency) }),
-    b.pity ? tx("pu.pity", { n: b.pity.pulls }) : "", w?.kind === 1 ? tx("pu.wishE", { n: w.energy }) : w?.kind ? tx("pu.pickUp") : "",
+    b.pity ? tx("pu.pity", { n: b.pity.pulls }) : "", w?.energy ? tx("pu.wishE", { n: w.energy }) : w ? tx("pu.wishList", { n: w.kind }) : "",
     b.max ? tx("pu.max", { n: b.max }) : "", b.tickets?.length ? tx("pu.ticket", { n: b.tickets.map(([at]) => at).join(" / ") }) : ""].filter(Boolean).join(" · ");
 }
 
-// What one copy of a character costs on a banner. The character's own rate (ppm) from the pool; on banners where
-// the player picks the rate-ups (wish kind 3) a pickable character gets a featured share. Pity forces an SSR, drawn by
-// the SSR rates; with a Wish (kind 1) each summon adds 1 energy (assumed: the game only says "through summons"), a
-// full bar makes the next SSR the wished one, and getting the wished character in any way empties the bar. On STEP
-// banners the select tickets give the character outright once that many summons are made (each ticket once).
+// What one copy of a character costs on a banner. The character's own rate (ppm) from the pool. wish: {chars (the
+// ones to pick from), kind (how many can be picked), energy}. Without energy it's a Wish List: the picked characters
+// share the SSR rate evenly and the others can't come, so the character is taken as picked, with every slot filled.
+// Pity forces an SSR, drawn by the SSR rates; with Wish energy each summon adds 1 (assumed: the game only says
+// "through summons"), a full bar makes the next SSR the wished one, and getting the wished character in any way empties
+// the bar. On STEP banners the select tickets give the character outright once that many summons are made (each once).
 function sumRate(b, id) {
   const own = (b.pool || []).find(([c]) => c === id)?.[1] || 0;
-  if (b.wish?.kind && b.wish.kind !== 1 && b.wish.chars?.includes(id) && !b.featured.includes(id)) return Math.max(own, b.up / Math.max(1, b.featured.length));
+  if (b.wish && !b.wish.energy) return b.wish.chars.includes(id) ? b.rates.ssr / Math.min(b.wish.kind, b.wish.chars.length) : 0;
   return own;
 }
-const sumOffers = id => sumOpen().filter(b => b.featured.includes(id) || b.wish?.chars?.includes(id)).filter(b => sumRate(b, id) > 0 || (b.wish?.kind === 1 && b.wish.chars.includes(id)));
+const sumOffers = id => sumOpen().filter(b => b.featured.includes(id) || b.wish?.chars?.includes(id)).filter(b => sumRate(b, id) > 0 || (b.wish?.energy && b.wish.chars.includes(id)));
 // Monte Carlo with a fixed seed (same numbers every time): average cost and the cost to be 90% sure of n copies, or,
 // on banners with a summon limit, the chance of getting them within it.
 const sumMemo = new Map();
@@ -57,7 +58,7 @@ function sumPulls(b, id, n) {
   let seed = 12345;
   const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const pS = b.rates.ssr / 1e6, pT = sumRate(b, id) / 1e6, q = pS ? pT / pS : 0;
-  const P = b.pity?.pulls || Infinity, E = b.wish?.kind === 1 && b.wish.chars.includes(id) ? b.wish.energy : Infinity;
+  const P = b.pity?.pulls || Infinity, E = b.wish?.energy && b.wish.chars.includes(id) ? b.wish.energy : Infinity;
   const picks = new Set(sumPicks(b, id));
   const step = b.cost.one > 0 ? 1 : 10, cap = b.max || 3000, trials = 4000, pulls = [];
   let ok = 0;
@@ -183,6 +184,9 @@ const pullIds = () => (state.pulls && state.pulls.ids) || bannerPulls().map(x =>
 
 function puPickRender() {
   sumLoad();
+  // the login rewards' contracts go to the stock as they arrive (evTick, which needs the event planner's data)
+  if (evCache) evTick();
+  else evLoad()?.then(() => { if (evCache && state.view === "pull") { puPickRender(); puRender(); } });
   $("puN").value = String(pullN());
   const stock = pullStock(); $("puC1").value = stock.one || ""; $("puC10").value = stock.ten || "";
   const ids = pullIds(), custom = !!(state.pulls && state.pulls.ids);
