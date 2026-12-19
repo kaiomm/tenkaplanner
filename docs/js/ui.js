@@ -174,7 +174,7 @@ async function importInto(i) {
   const raised = [], lower = [];
   r.ids.forEach((id, k) => {
     const b = r.bonds[k], cur = state.bonds[id];
-    if (cur && cur !== b) (b > cur ? raised : lower).push({ name: nameOf(byId.get(id)), txt: `${nameOf(byId.get(id))} ${roman(cur)}→${roman(Math.max(b, cur))}` });
+    if (cur && cur !== b) (b > cur ? raised : lower).push({ name: nameById(id), txt: `${nameById(id)} ${roman(cur)}→${roman(Math.max(b, cur))}` });
     state.bonds[id] = Math.max(b, cur || 0);
   });
   state.sets[i].ids = [...new Set(r.ids)];

@@ -410,7 +410,7 @@ const evRewards = e => e.points || [];
 const gameName = n => n?.[curLang()] || n?.en || "";
 // a reward's icon and its name (with the count), e.g. "Humongo EXP Potion × 10"
 function rewardParts([, kind, id, count]) {
-  if (kind === 3) { const c = byId.get(id); return { face: id, name: c ? nameOf(c) : "#" + id }; }
+  if (kind === 3) return { face: id, name: nameById(id) };
   if (kind === 9) {   // an event's points: named and pictured as on its Points card
     const ev = evCache?.list.find(x => x.id === id), it = ev?.unit?.item && GAME_ITEMS[ev.unit.item];
     const src = it ? `img/items/${it.pic}.webp` : ev?.unit?.pic ? `img/items/${ev.unit.pic}.webp` : "";

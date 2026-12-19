@@ -49,8 +49,11 @@ const chars = chJSON.data.filter(c => c.ok && !(Math.floor(c.id / 10000) === 9))
 const order = new Map(chJSON.data.map((c, i) => [c.id, i]));
 const byId = new Map(chJSON.data.map(c => [c.id, c]));
 
+// Short name of a character by id, whether or not TenkaAssist has it yet
+const nameById = id => nameOf(byId.get(id) || { id });
 function nameOf(c) {
   if (!c) return "?";
+  if (!byId.has(c.id)) return newName(c.id) || c.name || "#" + c.id;
   const tr = typeof translate !== "undefined" ? translate[c.name] : null;
   if (state.lang === "ko" || !tr) return c.name;
   return tr[state.lang] || tr.en || c.name;
@@ -102,6 +105,9 @@ const tkfmUrl = id => { const code = (fullRec(id) || {}).code; return code ? `ht
 const gameJson = name => fetch(`data/${name}.json`).then(r => { if (!r.ok) throw new Error(`${name}.json: ${r.status}`); return r.json(); });
 let GAME_CHARS = null;
 const gameNamesOf = id => (GAME_CHARS && GAME_CHARS[id]) || null;
+// A new character TenkaAssist doesn't have yet: the game's short name with an asterisk, "*Clover" (the full name in Korean,
+// where the game files don't tell the short name apart)
+const newName = id => { const g = gameNamesOf(id), n = g && ((g[state.lang] || []).filter(Boolean).pop() || (g.en || [])[1]); return n ? "*" + n : ""; };
 const gameFullName = (id, lang) => { const g = gameNamesOf(id); return (g && g[lang] && g[lang][0]) || ""; };
 const fullNameOf = c => {
   const g = gameFullName(c.id, state.lang); if (g) return g;
@@ -149,7 +155,7 @@ function changeBond(id, d) {
   if (d < 0 && bondOf(id) <= 1) {
     // going below bond I means not obtained: drop the character from every set (asks first if that loses higher stages)
     const others = state.sets.filter(s => s.ids.includes(id) && s.name.trim().toLowerCase() !== "obtained").map(s => s.name);
-    if (others.length && !confirm(tx("msg.removeObtained", { name: nameOf(byId.get(id)), sets: others.map(nameLabel).join(", ") }))) return;
+    if (others.length && !confirm(tx("msg.removeObtained", { name: nameById(id), sets: others.map(nameLabel).join(", ") }))) return;
     for (const s of state.sets) s.ids = s.ids.filter(x => x !== id);
     delete state.bonds[id];
     save(); render(); return;

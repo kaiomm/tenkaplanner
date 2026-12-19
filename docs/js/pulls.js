@@ -107,7 +107,7 @@ function sumStrip() {
   const off = sumOff(), lang = curLang(), now = Date.now();
   return `<div class="pubanners">${open.map(b => {
     const k = sumKnown(b), on = k.length && !off.has(b.id), soon = b.start > now;
-    const names = b.featured.map(id => byId.has(id) ? nameOf(byId.get(id)) : (gameNamesOf(id)?.[lang] || gameNamesOf(id)?.en || [])[1] || "#" + id).join(", ");
+    const names = b.featured.map(nameById).join(", ");
     const tip = `${names}\n${sumInfo(b)}${soon ? "\n" + tx("ev.starts", { when: evWhen(b.start) }) : ""}`;
     const art = b.pic ? `<img src="img/banners/${esc(b.pic)}_${lang}.webp" alt="${esc(names)}" loading="lazy">` : `<span class="pubanner-txt">${esc(names)}</span>`;
     return `<button type="button" class="pubanner${on ? " on" : ""}${soon ? " soon" : ""}" data-pubanner="${esc(b.id)}" aria-pressed="${!!on}" title="${esc(tip)}"${k.length ? "" : " disabled"}>${art}
