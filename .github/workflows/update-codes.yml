@@ -1,6 +1,6 @@
-# Once a month, rebuild docs/js/fullnames.js from TenkaAssist's character list and tkfmdata's data,
-# and commit it only when a new character (or a corrected name) came in. Can also be started by hand from the Actions tab.
-name: Update full names
+# Once a month, rebuild docs/js/codes.js (TKFM Data Room page codes) for TenkaAssist's character list,
+# and commit it only when a new character (or a corrected code) came in. Can also be started by hand from the Actions tab.
+name: Update page codes
 
 on:
   schedule:
@@ -18,11 +18,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: node tools/update-fullnames.mjs
+      - run: node tools/update-codes.mjs
       - name: Commit if changed
         run: |
-          if git diff --quiet docs/js/fullnames.js; then echo "No new names"; exit 0; fi
+          if git diff --quiet docs/js/codes.js; then echo "No new codes"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Update full names" docs/js/fullnames.js
+          git commit -m "update page codes" docs/js/codes.js
           git push

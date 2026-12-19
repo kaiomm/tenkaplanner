@@ -1,4 +1,4 @@
-// TenkaPlanner: Fetching page codes (and full names the game files don't have) missing from fullnames.js from TKFM Data Room (tkfmdata.com), once.
+// TenkaPlanner: Fetching page codes (and full names the game files don't have) missing from codes.js from TKFM Data Room (tkfmdata.com), once.
 // Plain script, loaded in order by index.html; all files share one global scope.
 
 // ---------- New characters -> TKFM Data Room's repository ----------
@@ -34,13 +34,19 @@ async function namesFromRepo(wanted, found) {
   const text = async file => { const r = await fetch(TKFM_REPO + file, { cache: "no-cache" }); if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.text(); };
   const files = new Map([...(await text("index.ts")).matchAll(/General_(\d+)\s*\}\s*from\s*["']\.\/([\w-]+)["']/g)].map(m => [+m[1], m[2]]));
   if (!files.size) throw new Error("index.ts: no characters found");
-  const read = await Promise.allSettled(wanted.filter(id => files.has(id)).map(async id => {
-    const rec = parseTkfmUnit(await text(files.get(id) + ".ts"));
-    if (!rec) throw new Error(`${files.get(id)}.ts: not understood`);
-    found[id] = rec;
-  }));
-  const bad = read.find(x => x.status === "rejected");
-  if (bad) throw bad.reason;
+  const queue = wanted.filter(id => files.has(id));
+  let bad = null;
+  const reader = async () => {
+    for (let id; (id = queue.shift()); ) {
+      try {
+        const rec = parseTkfmUnit(await text(files.get(id) + ".ts"));
+        if (!rec) throw new Error(`${files.get(id)}.ts: not understood`);
+        found[id] = rec;
+      } catch (e) { bad = bad || e; }
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, reader));   // 8 at a time: the monthly script reads every character
+  if (bad) throw bad;
 }
 
 // Fallback: tkfmdata is a Nuxt app whose character records live in one of the scripts its home page loads,
@@ -79,9 +85,8 @@ function parseTkfmNames(js, wanted) {
   return out;
 }
 
-async function fillMissingFullNames(force = false) {
-  // missing: no full name yet, or one saved before page codes were kept (so its tkfmdata link is filled in too)
-  const missing = chars.filter(c => !(fullRec(c.id) || {}).code).map(c => c.id);
+async function fillMissingCodes(force = false) {
+  const missing = chars.filter(c => !codeOf(c.id)).map(c => c.id);
   if (!missing.length) return;
   // don't re-download every visit for characters tkfmdata simply doesn't have yet
   const sameAsLastTry = (nameCache.lastMissing || []).join() === missing.join();
@@ -102,7 +107,7 @@ async function fillMissingFullNames(force = false) {
     }
   }
   Object.assign(nameCache.names, found);
-  const still = missing.filter(id => !(fullRec(id) || {}).code);
+  const still = missing.filter(id => !codeOf(id));
   nameCache.lastTry = Date.now();
   nameCache.lastMissing = still;
   localStorage.setItem(NAMES_STORE, JSON.stringify(nameCache));

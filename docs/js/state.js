@@ -89,15 +89,15 @@ const styleOf = (s, i) => cssLook(s.css) || (s.color === "ssr" ? { g: SSR_STAR }
 const baseTag = s => (STYLES[s.name.trim().toLowerCase()] || {}).tag || s.name.split(/\s+/).map(w => w[0]).join("").slice(0, 3);
 const tagOf = s => s.tag || baseTag(s);
 const cssVars = (s, i) => { const st = styleOf(s, i); return `--g:${st.g || `linear-gradient(${st.c}, ${st.c})`}`; };
-// Full names fetched at runtime for characters newer than the built-in FULLNAMES table (see fillMissingFullNames)
+// Page codes and full names fetched at runtime for characters newer than the built-in CODES table (see fillMissingCodes)
 const NAMES_STORE = "tkfm-fullnames-v1";
 let nameCache;
 try { nameCache = JSON.parse(localStorage.getItem(NAMES_STORE)) || {}; } catch { nameCache = {}; }
 nameCache.names = nameCache.names || {};
-const fullRec = id => FULLNAMES[id] || nameCache.names[id];
+const codeOf = id => CODES[id] || (nameCache.names[id] || {}).code || "";
 // tkfmdata unit page for a character, in the site language (tkfmdata calls Korean "kr"), or "" when unknown
-const tkfmUrl = id => { const code = (fullRec(id) || {}).code; return code ? `https://tkfmdata.com/${curLang() === "ko" ? "kr" : curLang()}/unit/?code=${encodeURIComponent(code)}` : ""; };
-// Full names come from the game files first (data/chars.json), then tkfmdata (fullnames.js and the runtime cache), then
+const tkfmUrl = id => { const code = codeOf(id); return code ? `https://tkfmdata.com/${curLang() === "ko" ? "kr" : curLang()}/unit/?code=${encodeURIComponent(code)}` : ""; };
+// Full names come from the game files first (data/chars.json), then tkfmdata (the runtime cache), then
 // TenkaAssist. Short names stay TenkaAssist's: the game's short name drops the variant ("Ba'al" for every Ba'al), while
 // TenkaAssist's tells them apart (F.Baal, X.Baal).
 // Game data written by the dump script, in data/*.json. chars.json: character id -> {lang: [full name, short name]};
@@ -112,7 +112,7 @@ const gameFullName = (id, lang) => { const g = gameNamesOf(id); return (g && g[l
 const fullNameOf = c => {
   const g = gameFullName(c.id, state.lang); if (g) return g;
   if (state.lang === "ko") return c.fullname || c.name;
-  const f = fullRec(c.id);
+  const f = nameCache.names[c.id];
   return (f && (f[state.lang] || f.en)) || nameOf(c);
 };
 // every name the game gives a character, in all languages, for searching
