@@ -280,9 +280,14 @@ const evHard = e => e.hard ? (evCache?.list || []).find(c => c.code === e.hard) 
 // potions in storage all go to it, and the comeback counts only from then.
 const evPrev = e => evRerun(e) ? (evCache?.list || []).filter(x => x.type === "point" && !evRerun(x) && x.start < e.start && x.end > e.start && x.end < e.end).sort((a, b) => b.end - a.end)[0] || null : null;
 const evAfter = (e, inp, now = Date.now()) => { const p = inp.afterPrev ? evPrev(e) : null; return p && p.end > now ? p : null; };
+// What comes and goes by itself between two moments: friends give theirs at each server reset, and the energy used
+// elsewhere is spread over the day. The energy still to come and the points earned since (evGained) both count it
+// this way, so what leaves one enters the other.
+const evFriends = (from, to) => FRIENDS * resetsIn(from, to).length;
+const evSpent = (inv, from, to) => Math.round((+inv.spend || 0) * Math.max(0, to - from) / DAY);
 function evEnergy(e, inv, inp, now = Date.now()) {
   const after = evAfter(e, inp, now);
-  const from = Math.max(now, e.start, after ? after.end : 0), ms = Math.max(0, e.end - from), fd = Math.floor(ms / DAY);
+  const from = Math.max(now, e.start, after ? after.end : 0), ms = Math.max(0, e.end - from);
   const g = { weekly: 0, pack: 0, small: 0, medium: 0, large: 0, sp: 0 };   // the resets still to come before the event ends
   for (const r of resetsIn(from, e.end - 1)) { const d = dayGifts(r, inv); for (const k in g) g[k] += d[k]; }
   // the potions still to come, a row per source: [key, energy, {small, medium, large}, note]
@@ -299,19 +304,22 @@ function evEnergy(e, inv, inp, now = Date.now()) {
   const rows = [
     ["ev.src.now", from > now ? 0 : +inv.energy || 0],
     ["ev.src.regen", Math.floor(ms / 3e5)],
-    ["ev.src.friends", FRIENDS * fd],
+    ["ev.src.friends", evFriends(from, e.end - 1)],
     // all of them in one row, counted per size; listed per source below the storage (evPotList)
     ["ev.src.toEarn", pots.reduce((t, [, p]) => t + en(p), 0), pots.reduce((t, [, p]) => ({ small: t.small + p.small, medium: t.medium + p.medium, large: t.large + p.large }), L(0))],
     ...(st => [["ev.src.storage", en(st), st]])(after ? L(0) : { small: +inv.small || 0, medium: +inv.medium || 0, large: +inv.large || 0 }),
-    ["ev.src.spend", -(+inv.spend || 0) * fd],
+    ["ev.src.spend", -evSpent(inv, from, e.end)],
   ];
   return { rows, pots: pots.map(([k, p, note]) => [k, en(p), p, note]), total: Math.max(0, rows.reduce((s, r) => s + r[1], 0)), ms, from };
 }
 
-// Points earned since a moment from the energy regenerated since then. Potions go to storage (see evTick).
+// Points earned since a moment from the energy regenerated since then and the friends' energy, less the energy used
+// elsewhere. Potions go to storage (see evTick).
 function evGained(e, from, now = Date.now()) {
   from = Math.max(from, e.start);
-  return Math.floor(Math.floor(Math.max(0, Math.min(now, e.end) - from) / 3e5) * EV_RATE[evKind(e)]);
+  const to = Math.min(now, e.end - 1); if (to <= from) return 0;
+  const energy = Math.floor((to - from) / 3e5) + evFriends(from, to) - evSpent(evOpt().inv, from, to);
+  return Math.floor(Math.max(0, energy) * EV_RATE[evKind(e)]);
 }
 // Points the player probably has now: the points they typed, plus what they earned since; without them, all
 // that was earned since the event started. Either way, plus the potions used since (bonus).
