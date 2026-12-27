@@ -53,10 +53,15 @@ function resOpt() {
   return d;
 }
 
-const resNum = (key, val, attrs = "") => `<input type="number" min="0" inputmode="numeric" data-res="${key}" value="${val || ""}" placeholder="0" ${attrs}>`;
-// The evolution boxes are filled down each column, from the right column to the left one (tier 4 first): Tab, Enter
-// and the keyboard's Next key go to the box below, Shift+Tab back up. After the last box comes the discipline calculator.
-const EVO_ORDER = [3, 2, 1, 0].flatMap(k => ELEMENTS.map(e => `evo.${e}.${k}`));
+const resNum = (key, val, attrs = "") => `<input type="number" min="0" inputmode="numeric" data-res="${key}" value="${val || ""}" placeholder="0" enterkeyhint="${key === RES_ORDER[RES_ORDER.length - 1] ? "done" : "next"}" ${attrs}>`;
+// The order the boxes are filled in, down each column: evolution from tier 4 to tier 1, discipline, then potential's
+// tiers 3, 2, 1, 5 and 4. Tab, Enter and the keyboard's Next key go to the next box, Shift+Tab to the one before.
+const RES_ORDER = [
+  ...[3, 2, 1, 0].flatMap(k => ELEMENTS.map(e => `evo.${e}.${k}`)),
+  ...DISC_EXP.map((_, k) => `disc.${k}`),
+  ...[2, 1, 0].flatMap(k => POT_ORDER.map(e => `pot.${POT_LINE[e][k]}`)),
+  ...[[2, 3], [0, 1]].flatMap(rows => rows.flatMap(k => POT_ADV[k].map(x => `pot.${x[0]}`))),
+];
 const resLocale = () => ({ jp: "ja", sc: "zh-CN", tc: "zh-TW" }[curLang()] || curLang());
 const dec = (v, n = 2) => v.toLocaleString(resLocale(), { maximumFractionDigits: n });
 const pct = v => dec(v * 100, v < .1 ? 1 : 0) + "%";
@@ -105,7 +110,7 @@ function resRender() {
   const box = $("resOut"); if (!box || state.view !== "res") return;
   const o = resOpt();
   const evoRows = ELEMENTS.map((e, i) => `<tr><th class="l"><img src="${elIcon(i)}" alt="${tx("el." + e)}" title="${tx("el." + e)}" class="resel"> <span class="resname">${tx("el." + e)}</span></th>
-    ${o.evo[e].map((v, k) => `<td><label class="resitem">${spin(resNum(`evo.${e}.${k}`, v, 'enterkeyhint="next" data-slow="5"'))}<img src="${evoIcon(i, k)}" alt=""></label></td>`).join("")}
+    ${o.evo[e].map((v, k) => `<td><label class="resitem">${spin(resNum(`evo.${e}.${k}`, v, 'data-slow="5"'))}<img src="${evoIcon(i, k)}" alt=""></label></td>`).join("")}
     ${[3, 4].map(n => `<td class="restot"><span class="resitem"><span id="resE${n}${e}"></span><img src="${evoIcon(i, n - 1)}" alt=""></span></td>`).join("")}</tr>`).join("");
   const discIn = DISC_EXP.map((x, k) => `<label class="resdisc" style="--rc:${DISC_COL[k]}">${spin(resNum(`disc.${k}`, o.disc[k]))}<span class="resexp">+${dec(x, 0)}</span></label>`).join("");
   box.innerHTML = `<div class="evgrid">
@@ -161,34 +166,33 @@ document.addEventListener("click", e => {
 });
 
 document.addEventListener("keydown", e => {
-  const i = EVO_ORDER.indexOf(e.target.dataset?.res);
+  const i = RES_ORDER.indexOf(e.target.dataset?.res);
   if (i < 0 || !(e.key === "Tab" || e.key === "Enter") || e.altKey || e.ctrlKey || e.metaKey) return;
   const j = i + (e.key === "Tab" && e.shiftKey ? -1 : 1);
   e.preventDefault();
-  let next;
-  if (j >= EVO_ORDER.length) next = document.querySelector('[data-res="disc.0"]');   // on to the discipline calculator
-  else if (j >= 0) next = document.querySelector(`#resEvo [data-res="${EVO_ORDER[j]}"]`);
-  else {   // back past the first box: whatever comes before the table
-    const table = $("resEvo"), all = [...document.querySelectorAll("button, input, select, a[href], [tabindex]")];
-    next = all.filter(x => !x.disabled && x.offsetParent && table.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING && !table.contains(x)).pop();
+  let next = document.querySelector(`#resOut [data-res="${RES_ORDER[j]}"]`);
+  if (!next && e.key === "Tab") {   // past either end: whatever comes before or after the calculators
+    const box = $("resOut"), way = j < 0 ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+    const out = [...document.querySelectorAll("button, input, select, a[href], [tabindex]")].filter(x => !x.disabled && x.tabIndex >= 0 && x.offsetParent && !box.contains(x) && box.compareDocumentPosition(x) & way);
+    next = j < 0 ? out.pop() : out[0];
   }
   if (!next) return e.target.blur();
   next.focus(); next.select?.();
 });
 
-// The phone keyboard's Next key sends no key press: it goes to the next box in tab order. So while an evolution box has
-// the focus, the boxes are numbered in EVO_ORDER (then the first discipline one); otherwise the page keeps its own order.
-function evoTabs(on) {
-  EVO_ORDER.concat("disc.0").forEach((k, i) => { const b = document.querySelector(`#resOut [data-res="${k}"]`); if (b) on ? b.tabIndex = i + 1 : b.removeAttribute("tabindex"); });
+// The phone keyboard's Next key sends no key press: it goes to the next box in tab order. So while one of the boxes has
+// the focus, they're numbered in RES_ORDER; otherwise the page keeps its own order.
+function resTabs(on) {
+  RES_ORDER.forEach((k, i) => { const b = document.querySelector(`#resOut [data-res="${k}"]`); if (b) on ? b.tabIndex = i + 1 : b.removeAttribute("tabindex"); });
 }
 // A box's number is selected when it gets the focus, so typing replaces it. A click puts the cursor in the number
 // after that, so the click that brought the focus selects it again; one in a box that already had it is left alone.
 let resClick = null;
 document.addEventListener("focusin", e => {
   const k = e.target.dataset?.res; if (!k) return;
-  evoTabs(EVO_ORDER.includes(k)); e.target.select();
+  resTabs(true); e.target.select();
 });
-document.addEventListener("focusout", e => { if (EVO_ORDER.includes(e.target.dataset?.res) && !e.relatedTarget?.dataset?.res) evoTabs(false); });
+document.addEventListener("focusout", e => { if (e.target.dataset?.res && !e.relatedTarget?.dataset?.res) resTabs(false); });
 document.addEventListener("pointerdown", e => { resClick = e.target.dataset?.res && e.target !== document.activeElement ? e.target : null; });
 document.addEventListener("click", e => { if (resClick && e.target === resClick) resClick.select(); resClick = null; });
 
