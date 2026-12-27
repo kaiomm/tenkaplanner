@@ -167,17 +167,34 @@ function evLoad() {
 const INV_DEF = { energy: 0, large: 0, medium: 0, small: 0, demonite: 0, packEnd: "", spend: 0, autoUse: false, resetT: 0, weekDay: 1 };
 const evOpt = () => { const o = state.evplan || {}; return { sel: o.sel || "", inv: { ...INV_DEF, ...(o.inv || {}) }, ev: o.ev || {} }; };
 const evName = e => e.name[curLang()] || e.name.en || e.code;
-const evRerun = e => !!e.rerun;   // comebacks: a shop paid with the event's currency instead of point rewards
+const evRerun = e => !!e.rerun && !(e.points?.length && !e.shop?.length);   // comebacks: a shop paid with the event's currency instead of point rewards (one with points and no shop plans like a regular event)
 const evKind = e => evRerun(e) ? "rerun" : "normal";
 // What the event's energy earns: its points, or on a comeback the shop currency its stages drop (evCurId, an item id).
 const evCurId = e => { const id = evRerun(e) && e.unit?.item; return id && (e.shop || []).some(t => t.currency === id) ? id : null; };
-// How much of it one energy earns: the best of the event's stages, counting only what every run gives (chance 1).
-function evRate(e) {
-  if (e.rate) return e.rate;
+// Multiplier events: some characters on the team and the stars of a stage's clear bonuses raise the points a run gives.
+// e.bonus: [[character id, percent]]; a stage's starBonus: its 3 clear bonuses, [type, value, percent]. They all add up
+// (the game shows one total), and a stage's sweep pays at its best recorded total. The team is the best 5 of the
+// characters the player has, less the ones switched off (bonusOff), plus the ones switched on (bonusOn).
+const evMulti = e => !evCurId(e) && !!(e.bonus?.length || (e.stages || []).some(s => s.starBonus));
+const evStars = inp => inp.starsGot == null ? 3 : Math.max(0, Math.min(3, +inp.starsGot || 0));
+const evBonusHas = (inp, id) => inp.bonusOn.includes(id) || (ownedAny(id) && !inp.bonusOff.includes(id));
+const evTeam = (e, inp) => (e.bonus || []).filter(([id]) => evBonusHas(inp, id)).sort((a, b) => b[1] - a[1]).slice(0, 5);
+const starPct = (s, n) => (s.starBonus || []).slice(0, n).reduce((t, x) => t + x[2], 0);
+// The stage that earns the most for its energy, counting only what every run gives (chance 1): {s, rate, team, stars
+// (the percents added)}; s is null when no stage gives any.
+function evBest(e, inp) {
   const cur = evCurId(e), mine = d => d[3] === 1 && (cur ? d[0] === 4 && d[1] === cur : d[0] === 9 && d[1] === e.id);
-  const best = Math.max(0, ...(e.stages || []).filter(s => s.energy > 0).map(s => s.drops.filter(mine).reduce((t, d) => t + d[2], 0) / s.energy));
-  return e.rate = best || EV_RATE[evKind(e)];
+  const multi = evMulti(e), team = multi ? evTeam(e, inp).reduce((t, x) => t + x[1], 0) : 0, n = multi ? evStars(inp) : 0;
+  let best = { s: null, rate: 0, team, stars: 0 };
+  for (const s of e.stages || []) if (s.energy > 0) {
+    const stars = starPct(s, n), rate = s.drops.filter(mine).reduce((t, d) => t + d[2], 0) * (100 + team + stars) / 100 / s.energy;
+    if (rate > best.rate + 1e-9) best = { s, rate, team, stars };
+  }
+  return best;
 }
+// How much of it one energy earns, on that stage. Kept on the event, except on a multiplier one, where it follows the
+// player's team and stars.
+const evRate = e => e.rate || (evMulti(e) ? evBest(e, evInputs(e)).rate || EV_RATE.normal : e.rate = evBest(e).rate || EV_RATE[evKind(e)]);
 const rateTxt = e => String(+evRate(e).toFixed(2));
 // Event potions still to earn (evPotSplit): the ones in the point rewards up to the target (goalP, the last reward when
 // unset) that weren't handed out yet, plus potExtra, what the player added (or took away) in the box.
@@ -194,6 +211,7 @@ const evDef = e => ({
   afterPrev: null,         // comebacks: count only from the end of the point event they overlap (evPrev); on by default
                            // for the ones opened before they start (evRender), off for the others
   early: 0,                // what the potions used by themselves during that overlap gave: part of bonus only while afterPrev is off
+  starsGot: null, bonusOn: [], bonusOff: [],   // multiplier events (evMulti): the clear bonus stars reached (3 unless set), the characters switched on or off
   miles: evRerun(e) ? [3200] : [80000, 100000, 125000], goal: evRerun(e) ? 0 : 2,
 });
 const evInputs = e => ({ ...evDef(e), ...(evOpt().ev[e.code] || {}) });
@@ -605,6 +623,18 @@ function rewardsTable(e, soon = false) {
   const pts = p => soon || seen.has(p) ? nf(p) : (seen.add(p), `<label class="evgoalp"><input type="radio" name="evGoalP" data-evgoalp="${p}" title="${t}" aria-label="${t}: ${nf(p)}"${p === g ? " checked" : ""}> ${nf(p)}</label>`);
   return `<div class="evrewscroll evpoints"><table class="putable evtable"><thead><tr><th title="${esc(evUnit(e))}">${evUnitIco(e) || tx("ev.th.points")}</th><th class="l">${tx("ev.th.reward")}</th>${soon ? "" : `<th class="l">${tx("ev.th.status")}</th>`}</tr></thead>
       <tbody>${evRewards(e).map(r => `<tr data-rewp="${r[0]}"><td>${pts(r[0])}</td><td class="l"><span class="evrew">${rewardHtml(r)}</span></td>${soon ? "" : `<td class="l evrewst"></td>`}</tr>`).join("")}</tbody></table></div>`;
+}
+// A multiplier event's part of the Points card: its bonus characters (a press switches one on or off), the stars, and
+// the best stage with them.
+function bonusHtml(e, inp) {
+  if (!evMulti(e)) return "";
+  const team = evTeam(e, inp).map(x => x[0]), best = evBest(e, inp), hasStars = (e.stages || []).some(s => s.starBonus);
+  const face = ([id, pct]) => { const has = evBonusHas(inp, id), on = team.includes(id), t = esc(`${nameById(id)} +${pct}%`);
+    return `<button type="button" class="evbon${on ? " on" : has ? " spare" : ""}" data-evbonus="${id}" aria-pressed="${has}" title="${t}" aria-label="${t}">${faceImg(id)}<b>+${pct}%</b></button>`; };
+  const lab = best.s && (best.s.name?.[curLang()] || best.s.name?.en || [String(best.s.id)])[0], n = evStars(inp);
+  return `<div class="evbonus">${e.bonus?.length ? `<div class="evbonhead">${tx("ev.bon.chars", { n: team.length })}</div><div class="evbons">${[...e.bonus].sort((a, b) => b[1] - a[1]).map(face).join("")}</div>` : ""}
+    ${hasStars ? `<div class="evbonhead">${tx("ev.bon.stars")} <span class="evbonstars" role="group">${[0, 1, 2, 3].map(i => `<button type="button" data-evstars="${i}" class="${i === n ? "on" : ""}" aria-pressed="${i === n}">${i}★</button>`).join("")}</span></div>` : ""}
+    ${best.s ? `<p class="muted evnote">${tx(hasStars ? "ev.bon.best" : "ev.bon.bestC", { stage: esc(lab), e: best.s.energy, c: best.team, s: best.stars, rate: rateTxt(e) })}</p>` : ""}</div>`;
 }
 function rewardsCard(e) {
   if (!evRewards(e).length) return "";
@@ -1124,7 +1154,7 @@ function evRender() {
     const tip = soon ? `${name} · ${esc(tx("ev.starts", { when: evWhen(x.start) }))}` : over ? `${name} · ${esc(tx("ev.closes", { when: evWhen(evClose(x)) }))}` : name;
     return `<button role="tab" class="evbanner${on ? " on" : ""}${soon ? " soon" : ""}${over ? " over" : ""}" data-evsel="${esc(x.code)}" aria-selected="${on}" title="${tip}">${img}</button>`;
   }).join("")}</div>`;
-  const info = [e.type === "hard" ? "" : tx("ev.kind." + evKind(e), { rate: rateTxt(e) }), evSoon(e) ? tx("ev.starts", { when: evWhen(e.start) }) : "", tx(evOver(e) ? "ev.ended" : "ev.ends", { when: evWhen(e.end) }), evOver(e) ? tx("ev.closes", { when: evWhen(evClose(e)) }) : "", hard ? tx(hard.start > Date.now() ? "ev.hardFrom" : "ev.hardOn", { when: evWhen(hard.start) }) : ""].filter(Boolean).join(" · ");
+  const info = [e.type === "hard" ? "" : tx("ev.kind." + (evMulti(e) ? "multi" : evKind(e)), { rate: rateTxt(e) }), evSoon(e) ? tx("ev.starts", { when: evWhen(e.start) }) : "", tx(evOver(e) ? "ev.ended" : "ev.ends", { when: evWhen(e.end) }), evOver(e) ? tx("ev.closes", { when: evWhen(evClose(e)) }) : "", hard ? tx(hard.start > Date.now() ? "ev.hardFrom" : "ev.hardOn", { when: evWhen(hard.start) }) : ""].filter(Boolean).join(" · ");
   const prev = evPrev(e);   // a comeback's overlapping point event, for the afterPrev toggle
   if (prev && evSoon(e) && inp.afterPrev == null) { evSave(null, { afterPrev: true }); inp.afterPrev = true; }
   const hasRew = evRewards(e).length > 0;   // with point rewards, their table replaces the targets one
@@ -1134,6 +1164,7 @@ function evRender() {
     <section class="evcard${hasRew ? " evrewards evpts" : ""}" data-pane="points"><h3>${tx("ev.h.points")}</h3>
       <div class="evfields">${field(tx("ev.in.cur"), `<span class="evin evunit">${spin(num("cur", evEstimate(e, inp), 'class="wide" id="evCur"'))}${evUnitIco(e)}<span>${esc(evUnit(e))}</span></span>`, tx("ev.in.cur.title"))}</div>
       <p class="muted evnote" id="evEst"></p>
+      ${bonusHtml(e, inp)}
       ${hasRew ? rewardsTable(e) : `<table class="putable evtable"><thead><tr><th class="l">${tx("ev.th.mile")}</th><th class="l">${tx("ev.th.status")}</th><th></th></tr></thead>
         <tbody>${milesRows}</tbody></table>
       <div class="row evadd">${num("newMile", "", `id="evNewMile" class="wide" placeholder="${esc(tx("ev.mile.ph"))}"`)}<button id="evAddMile">${tx("ev.mile.add")}</button></div>`}
@@ -1550,6 +1581,12 @@ document.addEventListener("click", e => {
     const again = document.querySelector(`#evOut [data-evmove="${b.dataset.evmove}"]`);
     return (again && !again.disabled ? again : document.querySelector(`#evOut [data-evmove="${key}|${-d}"]`))?.focus();
   }
+  if (b.dataset.evbonus) {   // a bonus character on or off the team; kept only where it differs from Obtained
+    const id = +b.dataset.evbonus, has = evBonusHas(inp, id), own = ownedAny(id), drop = l => l.filter(x => x !== id);
+    evSave(null, { bonusOn: !has && !own ? [...drop(inp.bonusOn), id] : drop(inp.bonusOn), bonusOff: has && own ? [...drop(inp.bonusOff), id] : drop(inp.bonusOff) });
+    evRender(); return document.querySelector(`#evOut [data-evbonus="${id}"]`)?.focus({ preventScroll: true });
+  }
+  if (b.dataset.evstars) { evSave(null, { starsGot: +b.dataset.evstars }); evRender(); return document.querySelector(`#evOut [data-evstars="${b.dataset.evstars}"]`)?.focus({ preventScroll: true }); }
   if (b.dataset.evbuy) {   // a target bought once: one less in stock, its price off the currency the player has
     const key = b.dataset.evbuy, [c, i] = key.split(":").map(Number), row = (ev.shop || []).find(t => t.currency === c)?.items[i];
     if (!row) return;
