@@ -478,6 +478,8 @@ const I18N = {
   "ev.bon.stars": ["Clear bonus", "클리어 보너스", "クリアボーナス", "通关加成", "通關加成"],
   "ev.bon.best": ["Best stage: {stage} ({e} energy), +{c}% from characters and +{s}% from stars: {rate} points per energy.", "최고 효율 스테이지: {stage} (행동력 {e}), 캐릭터 +{c}%, 별 +{s}%: 행동력 1당 {rate}포인트.", "最も効率の良いステージ: {stage} (スタミナ{e})、キャラ+{c}%、星+{s}%: スタミナ1につき{rate}ポイント。", "效率最高的关卡：{stage}（{e} 体力），角色 +{c}%，星级 +{s}%：每点体力 {rate} 积分。", "效率最高的關卡：{stage}（{e} 體力），角色 +{c}%，星級 +{s}%：每點體力 {rate} 積分。"],
   "ev.bon.bestC": ["Best stage: {stage} ({e} energy), +{c}% from characters: {rate} points per energy.", "최고 효율 스테이지: {stage} (행동력 {e}), 캐릭터 +{c}%: 행동력 1당 {rate}포인트.", "最も効率の良いステージ: {stage} (スタミナ{e})、キャラ+{c}%: スタミナ1につき{rate}ポイント。", "效率最高的关卡：{stage}（{e} 体力），角色 +{c}%：每点体力 {rate} 积分。", "效率最高的關卡：{stage}（{e} 體力），角色 +{c}%：每點體力 {rate} 積分。"],
+  "ev.bon.from": ["joins at {p} points", "{p}포인트에 합류", "{p}ポイントで加入", "{p} 积分时加入", "{p} 積分時加入"],
+  "ev.bon.join": ["From {p} points, with {name} obtained: {rate} points per energy.", "{p}포인트부터 {name} 획득 후: 행동력 1당 {rate}포인트.", "{p}ポイントから、{name}入手後: スタミナ1につき{rate}ポイント。", "从 {p} 积分起，获得 {name} 后：每点体力 {rate} 积分。", "從 {p} 積分起，獲得 {name} 後：每點體力 {rate} 積分。"],
   "ev.kind.rerun": ["Rerun: {rate} points per energy", "복각: 행동력 1당 {rate}포인트", "復刻: スタミナ1につき{rate}ポイント", "复刻：每点体力 {rate} 积分", "復刻：每點體力 {rate} 積分"],
   "ev.h.energy": ["Energy until the event ends", "이벤트 종료까지의 행동력", "イベント終了までのスタミナ", "活动结束前的体力", "活動結束前的體力"],
   "ev.in.energy": ["Energy","행동력","スタミナ","体力","體力"],
