@@ -176,6 +176,22 @@ document.addEventListener("keydown", e => {
   next.focus(); next.select?.();
 });
 
+// The phone keyboard's Next key sends no key press: it goes to the next box in tab order. So while an evolution box has
+// the focus, the boxes are numbered in EVO_ORDER (then the first discipline one); otherwise the page keeps its own order.
+function evoTabs(on) {
+  EVO_ORDER.concat("disc.0").forEach((k, i) => { const b = document.querySelector(`#resOut [data-res="${k}"]`); if (b) on ? b.tabIndex = i + 1 : b.removeAttribute("tabindex"); });
+}
+// A box's number is selected when it gets the focus, so typing replaces it. A click puts the cursor in the number
+// after that, so the click that brought the focus selects it again; one in a box that already had it is left alone.
+let resClick = null;
+document.addEventListener("focusin", e => {
+  const k = e.target.dataset?.res; if (!k) return;
+  evoTabs(EVO_ORDER.includes(k)); e.target.select();
+});
+document.addEventListener("focusout", e => { if (EVO_ORDER.includes(e.target.dataset?.res) && !e.relatedTarget?.dataset?.res) evoTabs(false); });
+document.addEventListener("pointerdown", e => { resClick = e.target.dataset?.res && e.target !== document.activeElement ? e.target : null; });
+document.addEventListener("click", e => { if (resClick && e.target === resClick) resClick.select(); resClick = null; });
+
 // the percentage bubble: shown while a bar is pressed; a short click or tap pins it (until the next one elsewhere, or
 // on the same bar again), a longer hold hides it when released
 let resPress = null;
