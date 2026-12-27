@@ -511,7 +511,7 @@ function merge(a, b) {
 // Three-way merge of settings (b: the last synced copy, l: this device, r: the cloud): a value only one side changed
 // takes that side's; one both changed: objects merge key by key; lists of plain values keep what's in all three plus
 // what each side added (so a claim on one device and another claim elsewhere both stay, and an undo stays undone);
-// potions in storage and points from used potions add up both sides' changes; the last reset handed out is the later
+// potions in storage (then worked out by evMergeFix) and points from used potions add up both sides' changes; the last reset handed out is the later
 // one; anything else: this device's.
 function merge3(b, l, r, path = "") {
   const same = (x, y) => (x === undefined || y === undefined) ? x === y : canon(JSON.stringify(x)) === canon(JSON.stringify(y));
@@ -542,7 +542,7 @@ function merge3(b, l, r, path = "") {
 
 function mergeSettings(b, l, r) {
   const out = merge3(b, l, r);
-  try { window.evMergeFix?.(b, l, r, out); } catch (e) { console.warn("evMergeFix:", e); }   // potions both devices handed out: once
+  try { window.evMergeFix?.(b, l, r, out); } catch (e) { console.warn("evMergeFix:", e); }   // the potions in storage
   return out;
 }
 
