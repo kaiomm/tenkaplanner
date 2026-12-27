@@ -33,7 +33,8 @@ $("tabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b) set
 $("puN").onchange = e => { state.pulls = { ...(state.pulls || {}), n: +e.target.value }; save(); puRender(); };
 // generic contracts in storage: only the cost estimates depend on them
 for (const [id, key] of [["puC1", "c1"], ["puC10", "c10"]]) $(id).oninput = e => {
-  state.pulls = { ...(state.pulls || {}), [key]: Math.min(9999, Math.max(0, Math.floor(+e.target.value) || 0)) }; save(); puRender();
+  state.pulls = { ...(state.pulls || {}), [key]: Math.min(9999, Math.max(0, Math.floor(+e.target.value) || 0)),
+    typedT: { ...(state.pulls?.typedT || {}), [key]: Date.now() } }; save(); puRender();   // typedT: when, for sync (evMergeFix)
 };
 $("plRun").onclick = () => (state.planner.mode === "pull" ? puRun() : plRun());
 for (const id of ["plPool", "plTarget", "plHp", "plDecks"]) $(id).onchange = () => {

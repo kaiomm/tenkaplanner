@@ -99,17 +99,20 @@ function loginMove(o, b, m) {
         const got = Math.min(q[k], +inv[k] || 0), each = e ? POT[k] * rate(e) : 0;
         const used = each ? Math.min(q[k] - got, Math.max(0, Math.floor(bonusOf(e) / each))) : 0;
         inv[k] = (+inv[k] || 0) - got; if (used) setBonus(e, bonusOf(e) - used * each);
-        if (got) potStamp(inv, "potC", [k]);
         owe(k, all[k] - got - used);
       }
     }
     rec.p = Math.min(+rec.p || 0, to); rec.t = Math.min(+rec.t || 0, to);
   } else {
     const give = (k, n) => { const off = Math.min(owed[k] || 0, n); if (off) owed[k] -= off; return n - off; };
-    ticketsAdd({ c1: give("c1", all.c1), c10: give("c10", all.c10) });
+    const tk = { c1: give("c1", all.c1), c10: give("c10", all.c10) };
+    ticketsAdd(tk);
     if (inv.autoUse) for (const e of using) setBonus(e, bonusOf(e) + give("b:" + e.code, energy(all) * rate(e)));
-    else for (const k of ["small", "medium", "large"]) { const n = give(k, all[k]); if (n) { inv[k] = (+inv[k] || 0) + n; potStamp(inv, "potC", [k]); } }
+    else for (const k of ["small", "medium", "large"]) { const n = give(k, all[k]); if (n) inv[k] = (+inv[k] || 0) + n; }
   }
+  // all of them, also the ones this day doesn't give: the days still to come give theirs later or sooner
+  potStamp(inv, "potC", ["small", "medium", "large", "c1", "c10"]);
+  if (inv.autoUse) for (const e of using) if (o.ev[e.code]) o.ev[e.code] = { ...o.ev[e.code], bonT: Date.now() };
   inv.login = { ...(inv.login || {}), [b.id]: { ...rec, m, o: owed } };
 }
 // the weekday the player claims the weekly missions' potions (0 Sunday … 6 Saturday; Monday unless set): they count
@@ -137,6 +140,13 @@ function dayGifts(r, inv) {
 // data/hexmaps.json (EV_HEX): event code -> its maps -> cells, for the Map popup of the Stages card.
 // data/hexart.json (EV_HEXART): event code -> per map (as in hexmaps.json) its picture and where the cells sit on it, or null.
 let evCache = null, evLoading = null, evErr = false, GAME_ITEMS = {}, EV_MISSIONS = null, EV_LOGINS = null, EV_HEX = null, EV_HEXART = null;
+const evMisLoad = async () => { const m = await gameJson("missions/event"); EV_MISSIONS = Object.entries(m).map(([id, x]) => ({ ...x, id: +id, start: Date.parse(x.start), end: Date.parse(x.end) })); };
+// Everything evMergeFix needs, whatever page is open; fails when some of it can't be loaded (sync.js tries again later).
+async function evReady() {
+  await evLoad();
+  if (!evCache) throw new Error("event data not loaded");
+  await Promise.all([EV_MISSIONS || evMisLoad(), EV_LOGINS || gameJson("logins").then(x => EV_LOGINS = x), EV_HEX || gameJson("hexmaps").then(x => EV_HEX = x)]);
+}
 function evLoad() {
   if (evCache || evLoading) return evLoading;
   evLoading = (async () => {
@@ -147,7 +157,7 @@ function evLoad() {
         gameJson("hexart").catch(err => (console.warn("Map art failed:", err), null))]);
       GAME_ITEMS = items; if (logins) EV_LOGINS = logins; if (hex) EV_HEX = hex; if (hexArt) EV_HEXART = hexArt;
       evCache = { t: Date.parse(meta.dumped) || 0, list: Object.entries(ev).map(([code, x]) => ({ ...x, code, start: Date.parse(x.start), end: Date.parse(x.end) })) };
-      gameJson("missions/event").then(m => { EV_MISSIONS = Object.entries(m).map(([id, x]) => ({ ...x, id: +id, start: Date.parse(x.start), end: Date.parse(x.end) })); evRender(); })
+      evMisLoad().then(evRender)
         .catch(err => console.warn("Mission data failed:", err));
     } catch (err) {
       console.warn("Event data failed:", err);
@@ -304,7 +314,7 @@ function claimPots(e, pots, had, invPatch, evPatch) {
     else { inv[k] = Math.max(0, have - pots[k]); used += Math.max(0, pots[k] - have) * POT[k]; }
   }
   potStamp(inv, "potC", Object.keys(pots).filter(k => pots[k]));
-  evSave({ inv }, { ...evPatch, ...(used ? { bonus: (+inp.bonus || 0) - used * evBonRate(e) } : {}) });
+  evSave({ inv }, { ...evPatch, ...(used ? { bonus: (+inp.bonus || 0) - used * evBonRate(e), bonT: Date.now() } : {}) });
   evRender();
 }
 function evSave(patch, evPatch) {
@@ -409,43 +419,109 @@ const evHave = (e, inp, c) => +c === evCurId(e) ? evEstimate(e, inp) : +inp.wall
 // They go to storage, or with autoUse they are used at once and their points added to the estimate (which can reach
 // more rewards).
 // Events that ended are left out: what was pending for them no longer matters.
-// Sync: two devices' event planner merged value by value (sync.js merge3); this works out the potions in storage, by size.
+// Sync: two devices' settings merged value by value (sync.js merge3); this works out what the planner also changes by
+// itself: the potions in storage, the contracts of the pull planner, and the points from potions used (bonus).
 // b, l, r: the last synced, this device's and the cloud's settings; out: the merge, changed here.
-// - Typed on a device since the last sync: that number holds, the latest one when both did, plus the potions the other
-//   device handed out that this one hadn't, and what was used or claimed there after it was typed.
-// - Otherwise both devices' changes add up, with what both handed out by themselves (the same resets' gifts, the same
-//   point rewards) counted once.
-// inv.potT and inv.potC: when each size was last typed, and last used or claimed.
+// - Typed on a device since the last sync: that number holds, the latest one when both did, plus what arrived after it
+//   (evHanded), and what was used or claimed on the other device after it was typed.
+// - Otherwise: the last synced number, plus what the player did on each device (its change, less what it was handed),
+//   plus what the merged settings were handed. So a gift both devices got counts once.
+// inv.potT, pulls.typedT and an event's curT: when each was last typed; inv.potC and bonT: last used or claimed.
+// It needs all the event data: sync.js waits for evReady first.
 const potStamp = (inv, f, ks) => { const t = Date.now(); inv[f] = { ...(inv[f] || {}), ...Object.fromEntries(ks.map(k => [k, t])) }; };
+// What settings z were handed that settings y weren't (sign 1), or gave back (-1): [{sign, by, q (potions and contracts),
+// r (the reset it came at), code (the event), moved}]. by: "auto" (weekly missions, monthly card), "login", "got" (point
+// rewards), "claim" (missions, map cells, hard mode stars, weekly potions taken early: always to storage).
+// moved: a login day checked or unchecked by hand.
+function evHanded(z, y) {
+  const list = [], from = +y.inv.resetT || 0, to = Math.max(from, +z.inv.resetT || 0), rs = resetsIn(from, to);
+  const add = (sign, by, q, x) => list.push({ sign, by, q, ...x });
+  for (const t of rs) if (z.inv.packEnd && new Date(t + 3 * 36e5).toISOString().slice(0, 10) <= z.inv.packEnd) add(1, "auto", { large: 1 }, { r: t });
+  for (let w = weekOf(from); w <= weekOf(to); w += 7 * DAY) {
+    const has = x => x.inv.weekGot === w || weekClaimAt(w, x.inv) <= (+x.inv.resetT || 0);
+    if (has(z) && !has(y)) add(1, z.inv.weekGot === w ? "claim" : "auto", { large: 2 }, { r: weekClaimAt(w, z.inv) });
+  }
+  const boards = new Map();
+  for (const t of [from, ...rs]) for (const b of loginAt(t)) boards.set(b.id, { days: b.days, n0: t === from ? b.n : boards.get(b.id)?.n0 || 0, n: b.n, r: t });
+  for (const [id, b] of boards) {
+    const ry = y.inv.login?.[id] || {}, rz = z.inv.login?.[id] || ry, m = +rz.m || 0;   // a board that ended is no longer in login
+    const count = (n, miss) => Math.max(0, Math.min(b.days.length, n - miss)), c0 = count(b.n0, +ry.m || 0), c1 = count(b.n, m);
+    for (let d = Math.min(c0, c1); d < Math.max(c0, c1); d++) {
+      const t = b.r - (b.n - (d + 1 + m)) * DAY;
+      add(c1 > c0 ? 1 : -1, "login", loginItems(b, d, d + 1), { r: t, moved: c1 < c0 || t <= from });
+    }
+    // the contracts of the days before the planner knew the boards (evTick's loginInit)
+    if (z.inv.loginInit && !y.inv.loginInit) { const q = loginItems(b, +rz.t || 0, Math.min(c0, c1)); add(1, "login", { c1: q.c1, c10: q.c10 }, { r: from }); }
+  }
+  const lists = (a, b, f) => { const g = Array.isArray(a) ? a : [], h = Array.isArray(b) ? b : []; for (const v of new Set([...g, ...h])) if (g.includes(v) !== h.includes(v)) f(v, g.includes(v) ? 1 : -1); };
+  lists(z.inv.misGot, y.inv.misGot, (id, sign) => { const m = (EV_MISSIONS || []).find(x => x.id === id); if (m) add(sign, "claim", misPots(m)); });
+  for (const code of new Set([...Object.keys(z.ev), ...Object.keys(y.ev)])) {
+    const e = evCache?.list.find(x => x.code === code), iz = z.ev[code] || {}, iy = y.ev[code] || {}; if (!e) continue;
+    const pts = rows => ({ large: rows.reduce((t, x) => t + x[3], 0) });
+    lists(iz.got, iy.got, (p, sign) => add(sign, "got", pts(evPotRewards(e).filter(x => x[0] === p)), { code }));
+    lists(iz.mapGot, iy.mapGot, (id, sign) => { const cell = evMapCells(e).find(x => x.id === id); if (cell) add(sign, "claim", cellPots(cell)); });
+    lists(iz.claimed, iy.claimed, (n, sign) => add(sign, "claim", pts((e.stars || []).filter(x => x[0] === n && x[1] === 4 && x[2] === POT_REWARD))));
+  }
+  return list;
+}
 function evMergeFix(b, l, r, out) {
   const oi = out?.evplan?.inv; if (!oi || !l?.evplan?.inv || !r?.evplan?.inv) return;
-  const side = x => ({ inv: { ...INV_DEF, ...(x?.evplan?.inv || {}) }, ev: x?.evplan?.ev || {} }), B = side(b), L = side(l), R = side(r);
-  const at = (x, f, k) => +x.inv[f]?.[k] || 0, sizes = ["small", "medium", "large"];
-  // the potions x put in storage by itself since y; with also, only the ones it did too
-  const given = (x, y, also = x) => {
-    const g = { small: 0, medium: 0, large: 0 }; if (x.inv.autoUse || also.inv.autoUse) return g;
-    if (+y.inv.resetT) for (const t of resetsIn(+y.inv.resetT, Math.min(+x.inv.resetT || 0, +also.inv.resetT || 0))) {
-      const d = dayGifts(t, x.inv); g.large += d.weekly + d.pack + d.large + d.sp; g.medium += d.medium; g.small += d.small;
-    }
-    for (const code of Object.keys(x.ev)) {
-      const e = evCache?.list.find(q => q.code === code), got = z => z.ev[code]?.got || []; if (!e) continue;
-      for (const row of evPotRewards(e)) if (got(x).includes(row[0]) && got(also).includes(row[0]) && !got(y).includes(row[0])) g.large += row[3];
-    }
-    return g;
-  };
-  for (const k of sizes) {
-    const n = x => +x.inv[k] || 0, typed = x => at(x, "potT", k) > at(B, "potT", k) ? at(x, "potT", k) : 0, tl = typed(L), tr = typed(R);
+  const side = x => ({ inv: { ...INV_DEF, ...(x?.evplan?.inv || {}) }, ev: x?.evplan?.ev || {}, pulls: x?.pulls || {} });
+  const B = side(b), L = side(l), R = side(r), O = side(out), synced = !!+B.inv.resetT, now = Date.now();
+  const memo = new Map(), handed = (z, y) => { let m = memo.get(z); if (!m) memo.set(z, m = new Map()); if (!m.has(y)) m.set(y, evHanded(z, y)); return m.get(y); };
+  // val, typedAt, usedAt: of a side; gift(z, y, late): what z was handed since y, without late only what came by itself
+  const merge = (val, typedAt, usedAt, gift) => {
+    const typed = x => typedAt(x) > typedAt(B) ? typedAt(x) : 0, used = x => usedAt(x) > usedAt(B), tl = typed(L), tr = typed(R);
+    const own = x => val(x) - val(B) - gift(x, B, true);
     if (tl || tr) {
-      const [x, y] = tl >= tr ? [L, R] : [R, L], t = Math.max(tl, tr);
-      const later = !typed(y) && at(y, "potC", k) > t ? n(y) - n(B) - given(y, B)[k] : 0;
-      oi[k] = Math.max(0, n(x) + given(y, x)[k] + later);
-    } else if (n(L) !== n(R) && n(L) !== n(B) && n(R) !== n(B)) {
-      // below 0, or nothing synced before to compare to: they can't add up, so this device's
-      const v = +B.inv.resetT ? n(L) + n(R) - n(B) - given(L, B, R)[k] : -1;
-      oi[k] = v < 0 ? n(L) : v;
+      const [x, y] = tl >= tr ? [L, R] : [R, L], late = usedAt(y) > Math.max(tl, tr);
+      return Math.max(0, val(x) + gift(O, x, late) + (late && !typed(y) && synced ? own(y) : 0));
     }
+    if (used(L) && usedAt(L) === usedAt(R)) return Math.max(0, val(L) + gift(O, L, true));   // the same use: one already has the other's
+    if (!synced) return val(L) || val(R);   // nothing synced before to compare to
+    const both = used(L) && used(R);
+    if (val(L) === val(R) && !both && own(L) && own(R)) return val(L);   // the same number typed on both, before typedAt existed
+    const v = val(B) + own(L) + own(R) + gift(O, B, true);
+    return v >= 0 ? v : both ? 0 : val(L);
+  };
+  // the latest typed points (or comeback currency) hold, with the rewards that device handed out: the other one's came
+  // from an older estimate, and evTick hands them out once they're reached
+  const typedOn = new Map();
+  for (const e of evCache?.list || []) {
+    const code = e.code, oe = O.ev[code]; if (e.type !== "point" || !oe || !L.ev[code] || !R.ev[code]) continue;
+    const curT = x => +x.ev[code]?.curT || 0, cur = evCurId(e); if (Math.max(curT(L), curT(R)) <= curT(B)) continue;
+    const x = curT(L) >= curT(R) ? L : R, i = { ...evDef(e), ...x.ev[code] };
+    typedOn.set(code, x); oe.cur = i.cur; oe.curT = i.curT; oe.got = [...i.got];
+    if (cur && i.wallet[cur] !== undefined) oe.wallet = { ...(oe.wallet || {}), [cur]: i.wallet[cur] };
   }
-  for (const f of ["potT", "potC"]) if (l.evplan.inv[f] || r.evplan.inv[f]) oi[f] = Object.fromEntries(sizes.map(k => [k, Math.max(at(L, f, k), at(R, f, k))]).filter(x => x[1]));
+  const sizes = ["small", "medium", "large"], tickets = ["c1", "c10"];
+  const usedAt = k => x => +x.inv.potC?.[k] || 0;
+  for (const k of sizes) oi[k] = merge(x => +x.inv[k] || 0, x => +x.inv.potT?.[k] || 0, usedAt(k), (z, y, late) => handed(z, y)
+    .reduce((t, g) => t + ((g.by === "claim" ? late : !z.inv.autoUse && (late || !g.moved)) ? g.sign * (g.q[k] || 0) : 0), 0));
+  for (const k of tickets) if (out.pulls && (L.pulls[k] != null || R.pulls[k] != null)) out.pulls[k] = Math.min(9999, merge(x => +x.pulls[k] || 0, x => +x.pulls.typedT?.[k] || 0, usedAt(k),
+    (z, y, late) => handed(z, y).reduce((t, g) => t + (late || !g.moved ? g.sign * (g.q[k] || 0) : 0), 0)));
+  const latest = (a, c) => { const m = {}; for (const x of [a, c]) for (const k in x || {}) m[k] = Math.max(m[k] || 0, +x[k] || 0); return m; };
+  for (const f of ["potT", "potC"]) if (L.inv[f] || R.inv[f]) oi[f] = latest(L.inv[f], R.inv[f]);
+  if (out.pulls && (L.pulls.typedT || R.pulls.typedT)) out.pulls.typedT = latest(L.pulls.typedT, R.pulls.typedT);
+  // the points from potions, per event. early (what came during the overlap a comeback waits out) is part of them only
+  // while afterPrev is off, so both are put together first.
+  for (const e of evCache?.list || []) {
+    const code = e.code, oe = O.ev[code]; if (e.type !== "point" || !oe || !L.ev[code] || !R.ev[code]) continue;
+    const I = x => ({ ...evDef(e), ...(x.ev[code] || {}) }), curT = x => +I(x).curT || 0, prevEnd = evPrev(e)?.end || 0, rate = evBonRate(e);
+    const en = q => (POT.small * (q.small || 0) + POT.medium * (q.medium || 0) + POT.large * (q.large || 0)) * rate;
+    const came = (g, till) => g.r >= e.start && g.r < till;
+    const gift = (z, y, late) => !z.inv.autoUse ? 0 : handed(z, y).reduce((t, g) => t + (g.by === "claim" ? 0 : g.by === "got" ? g.code === code
+      : g.moved ? late && e.start <= now && now < e.end && evFrom(e, I(z)) <= now : came(g, e.end) ? 1 : 0) * g.sign * en(g.q), 0);
+    const all = merge(x => (+I(x).bonus || 0) + (I(x).afterPrev ? +I(x).early || 0 : 0), curT, x => +I(x).bonT || 0, gift);
+    let early = Math.max(+I(L).early || 0, +I(R).early || 0);
+    if (typedOn.has(code)) {
+      const x = typedOn.get(code);
+      early = (+I(x).early || 0) + (O.inv.autoUse ? handed(O, x).reduce((t, g) => t + (g.r && !g.moved && came(g, prevEnd) && g.by !== "claim" ? g.sign * en(g.q) : 0), 0) : 0);
+    }
+    if (early || oe.early) oe.early = early;
+    oe.bonus = Math.max(0, Math.round((all - (oe.afterPrev ? early : 0)) * 1e6) / 1e6);
+    if (I(L).bonT || I(R).bonT) oe.bonT = Math.max(+I(L).bonT || 0, +I(R).bonT || 0);
+  }
 }
 function evTick(now = Date.now()) {
   const o = evOpt(), inv = o.inv, act = evActive();
@@ -1673,7 +1749,7 @@ document.addEventListener("click", e => {
     if (!have) return b.querySelector("img")?.animate([{ transform: "translateX(0)" }, { transform: "translateX(-3px)" }, { transform: "translateX(3px)" }, { transform: "translateX(0)" }], { duration: 250 });   // none left: a shake
     potBurst(b);
     const next = { ...inv, [k]: have - 1 }; potStamp(next, "potC", [k]);
-    evSave({ inv: next }, { bonus: (+inp.bonus || 0) + POT[k] * evBonRate(ev) });
+    evSave({ inv: next }, { bonus: (+inp.bonus || 0) + POT[k] * evBonRate(ev), bonT: Date.now() });
     const box = document.querySelector(`#evOut [data-ev="inv.${k}"]`); if (box) box.value = have - 1;
     return evResults();
   }

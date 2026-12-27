@@ -115,6 +115,11 @@ window.addEventListener("online", () => { if (backend && dirty()) upload(); });
 // The cloud copy is newer than the last sync: combine it with this device's state.
 async function reconcile(remote) {
   if (remote.data == null) { remember(remote.rev, null); return upload(); }
+  if (dirty() && base() != null && window.evReady) {   // both may have changed: merging needs the event data
+    const b = backend;
+    try { await window.evReady(); } catch (e) { if (backend === b) offline(e); return; }
+    if (backend !== b || busy || choosing || remote.rev === knownRev()) return;   // changed meanwhile: that sync goes on
+  }
   const R = parts(remote.data), L = parts(local()), B = base() != null ? parts(base()) : null;
   if (R.all === L.all) { remember(remote.rev, R.all); return synced(); }
   if (!dirty()) { page.apply(R.all); remember(remote.rev, R.all); page.toast(T("sy.updated")); return synced(); }
@@ -511,8 +516,8 @@ function merge(a, b) {
 // Three-way merge of settings (b: the last synced copy, l: this device, r: the cloud): a value only one side changed
 // takes that side's; one both changed: objects merge key by key; lists of plain values keep what's in all three plus
 // what each side added (so a claim on one device and another claim elsewhere both stay, and an undo stays undone);
-// potions in storage (then worked out by evMergeFix) and points from used potions add up both sides' changes; the last reset handed out is the later
-// one; anything else: this device's.
+// the last reset handed out is the later one; anything else: this device's. The potions in storage, the contracts and
+// the points from used potions are then worked out by evMergeFix (js/eventplan.js).
 function merge3(b, l, r, path = "") {
   const same = (x, y) => (x === undefined || y === undefined) ? x === y : canon(JSON.stringify(x)) === canon(JSON.stringify(y));
   if (same(l, r)) return l;
@@ -533,8 +538,6 @@ function merge3(b, l, r, path = "") {
     return [...new Set([...B.filter(x => l.includes(x) && r.includes(x)), ...l.filter(x => !B.includes(x)), ...r.filter(x => !B.includes(x))])];
   }
   if (typeof l === "number" && typeof r === "number") {
-    const base = typeof b === "number" ? b : 0;
-    if (/\.evplan\.inv\.(small|medium|large)$|\.evplan\.ev\.[^.]+\.bonus$/.test(path)) return Math.max(0, l + r - base);
     if (/\.evplan\.inv\.resetT$/.test(path)) return Math.max(l, r);
   }
   return l;
@@ -542,7 +545,7 @@ function merge3(b, l, r, path = "") {
 
 function mergeSettings(b, l, r) {
   const out = merge3(b, l, r);
-  try { window.evMergeFix?.(b, l, r, out); } catch (e) { console.warn("evMergeFix:", e); }   // the potions in storage
+  try { window.evMergeFix?.(b, l, r, out); } catch (e) { console.warn("evMergeFix:", e); }   // potions, contracts and their points
   return out;
 }
 
