@@ -149,9 +149,10 @@ function resRender() {
 function resResults() {
   if (!$("resExp")) return;
   const o = resOpt();
-  // what the player has plus what crafting adds, shown when it adds any
+  // what the player has plus what crafting adds, shown when it adds any; Tier 1 always shows what the player has
   const total = (id, n, have) => { const el = $("resPq" + id); if (el) el.textContent = n > have ? dec(n, 0) : ""; };
-  ELEMENTS.forEach((e, i) => evoEq(o.evo[e]).forEach((n, k) => total(evoId(i, k), n, o.evo[e][k])));
+  ELEMENTS.forEach((e, i) => evoEq(o.evo[e]).forEach((n, k) => total(evoId(i, k), n, k ? o.evo[e][k] : 0)));
+  for (const e of ELEMENTS) { const id = POT_LINE[e][0]; total(id, +o.pot[id] || 0, 0); }
   for (const [id, n] of Object.entries(potEq(o.pot))) total(id, n, +o.pot[id] || 0);
   const exp = o.disc.reduce((a, n, k) => a + n * DISC_EXP[k], 0);
   $("resExp").textContent = tx("res.totalExp", { n: dec(exp, 0) });
