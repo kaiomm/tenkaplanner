@@ -31,20 +31,20 @@ function renderFilters() {
     const label = `${esc(tagOf(s))} ${esc(m === "out" ? tx("f.not", { name: setLabel(s) }) : setLabel(s))}`;
     return `<button class="chip ${m || ""} ${m === "in" ? "" : "ring"}" style="${cssVars(s, i)}" data-fset="${i}" title="${tx("f.set.title")}">${m === "in" ? label : `<span class="gt">${label}</span>`}</button>`;
   }).join("");
-  const rarChips = [3, 2, 1, 0].map(r => { const R = RARITY[r].toUpperCase(); return `<button class="chip ${filter.rar === r ? "on" : ""}" data-frar="${r}" title="${R}" aria-pressed="${filter.rar === r}"><img class="frar" src="${rarIcon(R)}" alt="${R}"></button>`; }).join("");
+  const rarChips = [3, 2, 1, 0].map(r => { const R = RARITY[r].toUpperCase(); return `<button class="chip ${filter.rar === r ? "on" : ""}" data-frar="${r}" title="${R}" aria-pressed="${filter.rar === r}"><img class="frar" style="--w:${[133, 115, 172, 234][r]}" src="${rarIcon(R)}" alt="${R}"></button>`; }).join("");
   const elChips = ELEMENTS.map((e, i) => `<button class="chip ${filter.el === i ? "on" : ""}" data-fel="${i}" title="${tx("el." + e)}"><img src="${elIcon(i)}" style="width:16px;vertical-align:-3px"></button>`).join("");
   const roChips = ROLES.map((r, i) => `<button class="chip ${filter.ro === i ? "on" : ""}" data-fro="${i}" title="${tx("ro." + i)}"><img src="${roIcon(i)}" style="width:16px;vertical-align:-3px"></button>`).join("");
   const bondChips = [1, 2, 3, 4, 5].map(b => `<button class="chip ${filter.bond === b ? "on" : ""}" data-fbond="${b}" title="${tx("f.bond", { n: b })}">${roman(b)}</button>`).join("");
   // one group per category, so a line break never splits a category
   $("filters").innerHTML = `
     <span class="fgroup"><span class="muted">${tx("f.label")}</span> ${setChips}</span>
-    <span class="fgroup">${rarChips}</span>
     <span class="fgroup">${elChips}</span>
     <span class="fgroup">${roChips}</span>
     <span class="fgroup">${bondChips}</span>
+    <span class="fgroup">${rarChips}</span>
     <span class="fgroup"><input type="text" id="q" placeholder="${tx("f.search")}" value="${esc(filter.q)}" style="width:150px">
     <button class="chip" data-freset="1">${tx("f.reset")}</button></span>
-    <span class="fgroup"><button class="chip on" data-sort="1" title="${tx("f.sort.title")}">${tx("f.sort", { by: tx(state.sort === "element" ? "f.sort.element" : "f.sort.default") })}</button></span>`;
+    <span class="fgroup"><button class="chip on" data-sort="1" title="${tx("f.sort.title")}">${tx("f.sort", { by: tx("f.sort." + sortNow()) })}</button></span>`;
 }
 
 function passes(c) {

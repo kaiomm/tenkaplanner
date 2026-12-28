@@ -43,7 +43,7 @@ window.tkPage = {
   toast: msg => toast(msg),
 };
 
-const noFilter = () => ({ sets: {}, rar: 3, el: null, ro: null, bond: null, q: "" });   // sets[i]: "in" | "out"; rar: SSR to start with
+const noFilter = () => ({ sets: {}, rar: null, el: null, ro: null, bond: null, q: "" });   // sets[i]: "in" | "out"
 let filter = noFilter();
 
 // TenkaAssist's list also holds the SR, R and N characters its simulator doesn't have (ok: false), which it never offers.
@@ -126,7 +126,11 @@ const inSet = (i, id) => state.sets[i].ids.includes(id);
 // One ordering for the grid, copied codes and the team-search link. Element sort matches TenkaAssist: element, role, id.
 const byDefault = (a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9);
 const byElement = (a, b) => (a.element ?? 9) - (b.element ?? 9) || (a.role ?? 9) - (b.role ?? 9) || a.id - b.id;
-const sortChars = list => list.sort(state.sort === "element" ? byElement : byDefault);
+// newest first, with the rarities kept apart: SSR, SR, R, then N (a character too new to have a rarity goes on top)
+const byReverse = (a, b) => (b.rarity ?? 9) - (a.rarity ?? 9) || byDefault(b, a);
+const SORTS = { default: byDefault, reverse: byReverse, element: byElement };   // in the order the button goes through them
+const sortNow = () => state.sort in SORTS ? state.sort : "default";
+const sortChars = list => list.sort(SORTS[sortNow()]);
 const sortedIds = ids => sortChars(ids.map(id => byId.get(id) || { id })).map(c => c.id);
 // what TenkaAssist can be given: its pages stop working on a character missing from its list, and its team search has no
 // use for those it doesn't offer

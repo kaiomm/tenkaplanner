@@ -43,7 +43,7 @@ document.addEventListener("click", async e => {
   if (d.fel !== undefined) { filter.el = filter.el === +d.fel ? null : +d.fel; return render(); }
   if (d.fro !== undefined) { filter.ro = filter.ro === +d.fro ? null : +d.fro; return render(); }
   if (d.fbond !== undefined) { filter.bond = filter.bond === +d.fbond ? null : +d.fbond; return render(); }
-  if (d.sort) { state.sort = state.sort === "element" ? "default" : "element"; save(); return render(); }
+  if (d.sort) { const all = Object.keys(SORTS); state.sort = all[(all.indexOf(sortNow()) + 1) % all.length]; save(); return render(); }
   if (d.freset) { filter = noFilter(); return render(); }
 });
 
