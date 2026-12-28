@@ -16,7 +16,7 @@ const box = vm.createContext({ console, fetch });
 vm.runInContext(await r.text(), box);
 vm.runInContext(fs.readFileSync(new URL("../docs/js/names.js", import.meta.url), "utf8"), box);
 const ids = vm.runInContext("chJSON.data", box)
-  .filter(c => c.ok && Math.floor(c.id / 10000) !== 9)   // same list as the site (docs/js/state.js)
+  .filter(c => Math.floor(c.id / 10000) !== 9)   // same list as the site (allChars in docs/js/state.js)
   .map(c => c.id);
 
 const src = fs.readFileSync(OUT, "utf8");

@@ -31,12 +31,14 @@ function renderFilters() {
     const label = `${esc(tagOf(s))} ${esc(m === "out" ? tx("f.not", { name: setLabel(s) }) : setLabel(s))}`;
     return `<button class="chip ${m || ""} ${m === "in" ? "" : "ring"}" style="${cssVars(s, i)}" data-fset="${i}" title="${tx("f.set.title")}">${m === "in" ? label : `<span class="gt">${label}</span>`}</button>`;
   }).join("");
+  const rarChips = [3, 2, 1, 0].map(r => { const R = RARITY[r].toUpperCase(); return `<button class="chip ${filter.rar === r ? "on" : ""}" data-frar="${r}" title="${R}" aria-pressed="${filter.rar === r}"><img class="frar" src="${rarIcon(R)}" alt="${R}"></button>`; }).join("");
   const elChips = ELEMENTS.map((e, i) => `<button class="chip ${filter.el === i ? "on" : ""}" data-fel="${i}" title="${tx("el." + e)}"><img src="${elIcon(i)}" style="width:16px;vertical-align:-3px"></button>`).join("");
   const roChips = ROLES.map((r, i) => `<button class="chip ${filter.ro === i ? "on" : ""}" data-fro="${i}" title="${tx("ro." + i)}"><img src="${roIcon(i)}" style="width:16px;vertical-align:-3px"></button>`).join("");
   const bondChips = [1, 2, 3, 4, 5].map(b => `<button class="chip ${filter.bond === b ? "on" : ""}" data-fbond="${b}" title="${tx("f.bond", { n: b })}">${roman(b)}</button>`).join("");
   // one group per category, so a line break never splits a category
   $("filters").innerHTML = `
     <span class="fgroup"><span class="muted">${tx("f.label")}</span> ${setChips}</span>
+    <span class="fgroup">${rarChips}</span>
     <span class="fgroup">${elChips}</span>
     <span class="fgroup">${roChips}</span>
     <span class="fgroup">${bondChips}</span>
@@ -51,6 +53,7 @@ function passes(c) {
     if (m === "in" && !inSet(+i, c.id)) return false;
     if (m === "out" && inSet(+i, c.id)) return false;
   }
+  if (filter.rar !== null && c.rarity !== undefined && c.rarity !== filter.rar) return false;   // a character too new to have one always shows
   if (filter.el !== null && c.element !== filter.el) return false;
   if (filter.ro !== null && c.role !== filter.ro) return false;
   if (filter.bond !== null && (!state.sets.some((_, i) => inSet(i, c.id)) || bondOf(c.id) !== filter.bond)) return false;
@@ -106,10 +109,10 @@ new ResizeObserver(() => renderCols()).observe($("grid"));
 
 function renderGrid() {
   // characters only present in imported codes but unknown to the site data still get a card
-  const known = new Set(chars.map(c => c.id));
+  const known = new Set(allChars.map(c => c.id));
   const extra = [...new Set(state.sets.flatMap(s => s.ids))].filter(id => !known.has(id))
     .map(id => byId.get(id) || { id, name: "#" + id, fullname: "", element: -1, role: -1 });
-  const list = [...chars, ...extra].filter(passes);
+  const list = [...allChars, ...extra].filter(passes);
   sortChars(list);
   $("summary").textContent = tx("grid.shown", { n: list.length }) + (nameStatus ? ` · ${nameStatus}` : "");
   renderCols();
@@ -201,7 +204,7 @@ $("grid").addEventListener("click", e => {
   // condensed cards open from anywhere on them; regular cards from the portrait (their buttons work in place)
   const card = e.target.closest(".card");
   if (!card || !($("grid").classList.contains("condensed") || e.target.closest(".pic"))) return;
-  const c = byId.get(+card.dataset.card) || chars.find(x => x.id === +card.dataset.card);
+  const c = byId.get(+card.dataset.card);
   if (c) openCard(c);
 });
 $("cardDlg").addEventListener("click", e => { if (e.target === $("cardDlg")) $("cardDlg").close(); });

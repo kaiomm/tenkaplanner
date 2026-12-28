@@ -43,9 +43,13 @@ window.tkPage = {
   toast: msg => toast(msg),
 };
 
-let filter = { sets: {}, el: null, ro: null, bond: null, q: "" }; // sets[i]: "in" | "out"
+const noFilter = () => ({ sets: {}, rar: 3, el: null, ro: null, bond: null, q: "" });   // sets[i]: "in" | "out"; rar: SSR to start with
+let filter = noFilter();
 
-const chars = chJSON.data.filter(c => c.ok && !(Math.floor(c.id / 10000) === 9));
+// TenkaAssist's list also holds the SR, R and N characters its simulator doesn't have (ok: false), which it never offers.
+// allChars is everyone, for the harem page; chars only those it offers, for everything about teams and summons.
+const allChars = chJSON.data.filter(c => Math.floor(c.id / 10000) !== 9);   // 9xxxx = "any character" placeholders
+const chars = allChars.filter(c => c.ok);
 const order = new Map(chJSON.data.map((c, i) => [c.id, i]));
 const byId = new Map(chJSON.data.map(c => [c.id, c]));
 
@@ -124,7 +128,10 @@ const byDefault = (a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9);
 const byElement = (a, b) => (a.element ?? 9) - (b.element ?? 9) || (a.role ?? 9) - (b.role ?? 9) || a.id - b.id;
 const sortChars = list => list.sort(state.sort === "element" ? byElement : byDefault);
 const sortedIds = ids => sortChars(ids.map(id => byId.get(id) || { id })).map(c => c.id);
-const codeFor = i => { const ids = sortedIds(state.sets[i].ids); return encode(ids, ids.map(bondOf)); };
+// what TenkaAssist can be given: its pages stop working on a character missing from its list, and its team search has no
+// use for those it doesn't offer
+const codeFor = i => { const ids = sortedIds(state.sets[i].ids).filter(id => byId.has(id)); return encode(ids, ids.map(bondOf)); };
+const teamIds = i => sortedIds(state.sets[i].ids).filter(id => byId.get(id)?.ok);
 
 function toggleMember(i, id) {
   const on = !inSet(i, id);

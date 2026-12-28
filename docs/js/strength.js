@@ -94,12 +94,13 @@ function strRender() {
   const out = $("strOut");
   if (!strRes || strKey !== strKeyNow()) { out.innerHTML = `<p class="muted">${tx("str.loading")}</p>`; return; }
   const o = strOpt(), q = o.q.trim().toLowerCase(), today = Date.now();
-  const shown = strRes.filter(r => {
-    const c = byId.get(r.id);
+  const ranked = strRes.filter(r => {
     if (o.show === "none" && ownedAny(r.id)) return false;
     if (o.show.startsWith("set:")) { const s = state.sets.find(s => s.name === o.show.slice(4)); if (!s || !s.ids.includes(r.id)) return false; }
-    return !q || (nameOf(c) + " " + fullNameOf(c) + " " + c.name).toLowerCase().includes(q);
-  }).sort((a, b) => b[o.sortK] - a[o.sortK]);
+    return true;
+  }).sort((a, b) => b[o.sortK] - a[o.sortK]).map((r, i) => ({ r, no: i + 1 }));
+  // the name search only hides rows: the others keep their number
+  const shown = ranked.filter(({ r }) => { const c = byId.get(r.id); return !q || (nameOf(c) + " " + fullNameOf(c) + " " + c.name).toLowerCase().includes(q); });
   const th = (k, label, tip) => `<th data-strsort="${k}" class="${o.sortK === k ? "on" : ""}" title="${tip}">${label}${o.sortK === k ? " ▾" : ""}</th>`;
   // the team list starts in June 2024, so the oldest characters all show its first day
   const minDay = Math.min(...strRes.map(r => r.since));
@@ -109,11 +110,11 @@ function strRender() {
     <p class="muted" style="margin:8px 0">${tx("str.intro", { basis: o.elv ? tx("str.basisElv") : o.basis === "1" ? "Ⅰ" : "Ⅴ", pos: posTxt, hp: state.planner.hp ? tx("str.hp", { hp: state.planner.hp }) : "" })}</p>
     <table class="putable">
       <tr><th></th><th class="l">${tx("str.colChar")}</th><th class="l">${tx("str.colSince")}</th>${th("best", tx("str.colBest"), tx("str.colBest.title"))}${th("top10", tx("str.colTop10"), tx("str.colTop10.title"))}${th("share", tx("str.colShare"), tx("str.colShare.title"))}${th("n", tx("str.colTeams"), tx("str.colTeams.title"))}</tr>
-      ${shown.map((r, i) => {
+      ${shown.map(({ r, no }) => {
         const c = byId.get(r.id), isNew = today - r.since < 45 * 864e5;
         return `
         <tr data-strrow="${r.id}" style="cursor:pointer">
-          <td class="rk">${i + 1}</td>
+          <td class="rk">${no}</td>
           <td class="l"><span class="who" style="display:flex;gap:8px;align-items:center">${plMini(r.id, { nob: !ownedAny(r.id) })}<b>${esc(nameOf(c))}</b>${isNew ? `<span class="new">NEW</span>` : ""}</span></td>
           <td class="l muted">${day(r.since)}</td>
           <td title="#${r.rank.best}">${fmtDmg(r.best)}</td>

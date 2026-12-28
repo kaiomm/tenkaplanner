@@ -74,6 +74,8 @@ body:has(.set.dragging) { cursor: grabbing; user-select: none; }
 .chip.in { background: var(--g); color: #111; border-color: transparent; }
 .chip.out { text-decoration: line-through; }
 .chip.on { background: var(--accent); color: #111; border-color: var(--accent); }
+.chip .frar { height: 16px; vertical-align: -3px; }
+.chip.on:has(.frar) { background: #4a3a1c; }   /* the pale icons vanish on the accent colour */
 .muted { color: var(--muted); }
 main { padding: 12px 14px 40px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cardw, 150px), 1fr)); gap: 8px; }

@@ -23,7 +23,7 @@ document.addEventListener("click", async e => {
   }
   if (d.import !== undefined) return importInto(+d.import);
   if (d.teams !== undefined) {
-    const ids = sortedIds(state.sets[+d.teams].ids);
+    const ids = teamIds(+d.teams);
     if (!ids.length) return toast(tx("msg.setEmpty"));
     const url = `${BASE}/make/?hpUp=30&fit13t=-1&list=${ids}&bond=${ids.map(bondOf)}&bossEl=none&options=0,0,0,0,0,0,0,0&hitAll=true&elv=false`;
     return window.open(url, "_blank");
@@ -39,11 +39,12 @@ document.addEventListener("click", async e => {
     state.sets.splice(i, 1); filter.sets = {}; save(); render(); return;
   }
   if (d.fset !== undefined) { const i = d.fset, m = filter.sets[i]; if (!m) filter.sets[i] = "in"; else if (m === "in") filter.sets[i] = "out"; else delete filter.sets[i]; return render(); }
+  if (d.frar !== undefined) { filter.rar = filter.rar === +d.frar ? null : +d.frar; return render(); }
   if (d.fel !== undefined) { filter.el = filter.el === +d.fel ? null : +d.fel; return render(); }
   if (d.fro !== undefined) { filter.ro = filter.ro === +d.fro ? null : +d.fro; return render(); }
   if (d.fbond !== undefined) { filter.bond = filter.bond === +d.fbond ? null : +d.fbond; return render(); }
   if (d.sort) { state.sort = state.sort === "element" ? "default" : "element"; save(); return render(); }
-  if (d.freset) { filter = { sets: {}, el: null, ro: null, bond: null, q: "" }; return render(); }
+  if (d.freset) { filter = noFilter(); return render(); }
 });
 
 // ---------- Moving sets ----------

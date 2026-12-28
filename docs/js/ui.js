@@ -177,7 +177,10 @@ async function importInto(i) {
     if (cur && cur !== b) (b > cur ? raised : lower).push({ name: nameById(id), txt: `${nameById(id)} ${roman(cur)}→${roman(Math.max(b, cur))}` });
     state.bonds[id] = Math.max(b, cur || 0);
   });
-  state.sets[i].ids = [...new Set(r.ids)];
+  // A code made on TenkaAssist can't hold the characters it doesn't offer (most SR, R and N), so one without any says
+  // nothing about them: the set keeps those it has.
+  const offered = id => byId.get(id)?.ok, kept = r.ids.every(offered) ? state.sets[i].ids.filter(id => !offered(id)) : [];
+  state.sets[i].ids = [...new Set([...r.ids, ...kept])];
   save(); render();
   let msg = tx("msg.imported", { n: r.ids.length, name: setLabel(state.sets[i]) });
   if (raised.length) msg += "\n" + tx("msg.bondRaised", { list: raised.map(x => x.txt).join(", ") });

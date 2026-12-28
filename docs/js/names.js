@@ -86,7 +86,7 @@ function parseTkfmNames(js, wanted) {
 }
 
 async function fillMissingCodes(force = false) {
-  const missing = chars.filter(c => !codeOf(c.id)).map(c => c.id);
+  const missing = allChars.filter(c => !codeOf(c.id)).map(c => c.id);
   if (!missing.length) return;
   // don't re-download every visit for characters tkfmdata simply doesn't have yet
   const sameAsLastTry = (nameCache.lastMissing || []).join() === missing.join();
