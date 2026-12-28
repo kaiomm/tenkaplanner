@@ -25,7 +25,7 @@ const I18N = {
   "res.tier": ["Tier {n}", "{n}단계", "Tier {n}", "{n}级", "{n}級"],
   "res.tot": ["As T{n}", "T{n} 환산", "T{n}換算", "折合T{n}", "折合T{n}"],
   "res.h.pot": ["Potential materials", "잠재 재료", "潜在素材", "潜能材料", "潛能材料"],
-  "res.pot.note": ["In green: how many more you could craft from the materials below it, each counted on its own. Hover or tap a material for its recipe.", "초록색: 아래 단계 재료로 더 만들 수 있는 수량이며, 각각 따로 계산합니다. 재료를 올리거나 누르면 레시피가 보입니다.", "緑の数字: 下の素材から追加で作れる数で、それぞれ別に計算しています。素材に触れるとレシピが表示されます。", "绿色：用下级材料还能合成的数量，各自分别计算。悬停或点按材料可查看配方。", "綠色：用下級材料還能合成的數量，各自分別計算。懸停或點按材料可查看配方。"],
+  "res.pot.note": ["In green: the total you would have after crafting from the materials below it, each counted on its own. Hover or tap a material for its recipe.", "초록색: 아래 단계 재료로 만들 수 있는 수량까지 합친 총 개수이며, 각각 따로 계산합니다. 재료를 올리거나 누르면 레시피가 보입니다.", "緑の数字: 下の素材から作れる分も含めた合計で、それぞれ別に計算しています。素材に触れるとレシピが表示されます。", "绿色：加上用下级材料可合成数量后的总数，各自分别计算。悬停或点按材料可查看配方。", "綠色：加上用下級材料可合成數量後的總數，各自分別計算。懸停或點按材料可查看配方。"],
   "res.pot.craft": ["Each one takes {r}", "1개당 {r}", "1つにつき{r}", "每个需要 {r}", "每個需要 {r}"],
   "res.h.disc": ["Discipline materials", "조련 재료", "調教素材", "调教材料", "調教材料"],
   "res.totalExp": ["Total: {n}", "합계: {n}", "合計: {n}", "合计：{n}", "合計：{n}"],

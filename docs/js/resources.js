@@ -75,7 +75,7 @@ function resBar(v, r) {
   return `<div class="resfill" data-pct="${p}" role="img" aria-label="${p}" tabindex="0"><div class="resbar"><i style="width:${(part * 100).toFixed(1)}%; background-size:${part > 0 ? (100 / part).toFixed(1) : 100}% 100%; background-image:linear-gradient(90deg, ${RAR_GRAD[r]})"></i></div><span class="resx">${full ? "x" + full : ""}</span><span class="resbub">${p}</span></div>`;
 }
 
-// the potential card: a box per material for what the player has, and next to it, in green, how many more the
+// the potential card: a box per material for what the player has, and next to it, in green, the total with what the
 // materials below it could make (its recipe on hover). Lv1 to Lv3 by element; each Lv4 on a row with the Lv5
 // it goes into.
 function potCard(o) {
@@ -137,10 +137,10 @@ function resResults() {
   const o = resOpt();
   for (const e of ELEMENTS) { $("resE3" + e).textContent = dec(Math.floor(evo3(o.evo[e]) + 1e-9), 0); $("resE4" + e).textContent = dec(Math.floor(evo4(o.evo[e]) + 1e-9), 0); }   // whole materials only
   const eq = potEq(o.pot);
-  for (const [id, n] of Object.entries(eq)) {   // what crafting adds to what the player has
+  for (const [id, n] of Object.entries(eq)) {   // what the player has plus what crafting adds, shown when it adds any
     const el = $("resPq" + id); if (!el) continue;
-    const more = n - (+o.pot[id] || 0);
-    el.textContent = more > 0 ? "+" + dec(more, 0) : "";
+    const all = n > (+o.pot[id] || 0) ? n : 0;
+    el.textContent = all ? dec(all, 0) : "";
   }
   const exp = o.disc.reduce((a, n, k) => a + n * DISC_EXP[k], 0);
   $("resExp").textContent = tx("res.totalExp", { n: dec(exp, 0) });
