@@ -74,6 +74,7 @@ const I18N = {
   "backup.title": ["Export / import your bonds and sets as JSON", "구속과 세트를 JSON으로 내보내기 / 가져오기", "絆とセットをJSONで書き出し / 読み込み", "以 JSON 导出 / 导入你的羁绊和分组", "以 JSON 匯出 / 匯入你的羈絆和分組"],
 
   // ---- filters and grid
+  "new.version": ["New version ready. Tap to update.", "새 버전이 나왔습니다. 눌러서 업데이트하세요.", "新しいバージョンがあります。タップで更新", "新版本已发布，点按更新", "新版本已發布，點按更新"],
   "f.label": ["Filter:", "필터:", "絞り込み:", "筛选：", "篩選："],
   "f.set.title": ["Click: in set → not in set → any", "클릭: 세트에 있음 → 세트에 없음 → 전체", "クリック: セット内 → セット外 → すべて", "点击：在组内 → 不在组内 → 全部", "點擊：在組內 → 不在組內 → 全部"],
   "f.not": ["not {name}", "{name} 아님", "{name}以外", "非{name}", "非{name}"],
