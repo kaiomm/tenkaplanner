@@ -97,6 +97,7 @@ const I18N = {
   "ro.3": ["Support", "서포터", "サポーター", "辅助者", "輔助者"],
   "ro.4": ["Disruptor", "디스럽터", "デバッファー", "妨碍者", "妨礙者"],
   "player.back": ["Back", "뒤로", "戻る", "返回", "返回"],
+  "player.offline": ["The player needs an internet connection", "플레이어를 열려면 인터넷 연결이 필요합니다", "プレイヤーを開くにはインターネット接続が必要です", "打开播放器需要网络连接", "開啟播放器需要網路連線"],
   "card.player": ["Open in TenkaPlayer (animations and voice lines)", "TenkaPlayer에서 열기 (애니메이션과 음성)", "TenkaPlayerで開く (アニメーションとボイス)", "在 TenkaPlayer 中打开（动画与语音）", "在 TenkaPlayer 中開啟（動畫與語音）"],
   "grid.bigger": ["Bigger cards (fewer per row)", "카드 크게 (한 줄에 더 적게)", "カードを大きく (1行の数を減らす)", "放大卡片（每行更少）", "放大卡片（每行更少）"],
   "grid.smaller": ["Smaller cards (more per row)", "카드 작게 (한 줄에 더 많이)", "カードを小さく (1行の数を増やす)", "缩小卡片（每行更多）", "縮小卡片（每行更多）"],
