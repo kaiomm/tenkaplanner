@@ -401,7 +401,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 @media (hover: hover) { .resfill:hover .resbub { opacity: 1; } }   /* touch screens keep :hover after a tap */
 .resfill:focus-visible { outline: none; }
 .resx { min-width: 22px; text-align: left; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
-#resDisc { width: 100%; }
+#resEvo, #resDisc { width: 100%; }
 #resDisc tr > :last-child { border-left: 1px solid var(--line); padding-left: 10px; }   /* "All 3 rooms" apart from the single rooms */
 #resDisc td { width: 22%; }
 #resDisc thead th:not(:first-child) { text-align: center; padding-right: 33px; }   /* centred over the bar, not the bar and its x count */
@@ -443,8 +443,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 /* resources: cards fill a phone's width, and are that width on wider screens */
 #resplan .evgrid { display: flex; flex-wrap: wrap; }
 #resplan .evcard { flex: 1 1 420px; min-width: 0; }
-#resplan .evcard:has(#resEvo) { flex: 0 1 auto; }
-@media (min-width: 701px) { #resplan .evcard, #resplan .evcard:has(#resEvo) { flex: 0 0 325px; } }   /* the phone width, like the event cards */
+@media (min-width: 701px) { #resplan .evcard { flex: 0 0 325px; } }   /* the phone width, like the event cards */
 #resEvo thead th { text-align: center; }
 /* the Points card is as wide as its rewards table: its note wraps instead of widening it */
 .evpts .evnote { width: 0; min-width: 100%; box-sizing: border-box; }
