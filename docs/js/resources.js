@@ -2,13 +2,18 @@
 // Plain script, loaded in order by index.html; all files share one global scope.
 
 // ---------- Evolution ----------
-// Evolution materials come in 4 tiers per element. 4 of tier 1 make a tier 2, 3 of tier 2 a tier 3, 5 of tier 3 a tier 4.
-// The totals count everything as tier 3 (3 to 4 stars) and tier 4 (4 to 5 stars).
-const EVO_TIERS = 4;
-// Data Room's item icons: IP310<element 0-4><tier 1-4>, fire first
-const evoIcon = (i, k) => `img/IP310${i}${k + 1}.webp`;   // evolution materials, from the game files
-const evo3 = t => t[2] + (t[0] / 4 + t[1]) / 3;
-const evo4 = t => t[3] + evo3(t) / 5;
+// Evolution materials come in 4 tiers per element (item ids 310<element 0-4><tier 1-4>, fire first).
+// 4 of tier 1 make a tier 2, 3 of tier 2 a tier 3, 5 of tier 3 a tier 4.
+const EVO_COST = [4, 3, 5];   // of the tier below, for one of tier 2, 3 and 4
+// the totals' colours: the element icons' hues, lightened to read on the dark cards
+const EL_COL = { fire: "#ff7f6e", water: "#62b3ff", wind: "#57c785", light: "#f2cf6b", dark: "#bd90f7" };
+const evoId = (i, k) => 31000 + i * 10 + k + 1;
+// what the player has of each tier, with what the tiers below could make
+function evoEq(t) {
+  const eq = [t[0]];
+  EVO_COST.forEach((n, k) => eq.push(Math.floor(eq[k] / n) + t[k + 1]));
+  return eq;
+}
 
 // ---------- Discipline ----------
 // Each character has 3 discipline rooms. The materials give 100, 200, 500 or 2000 exp, and a room costs, by rarity,
@@ -32,7 +37,8 @@ const POT_ADV = [
   [[30017, 30016, "dark"], [30019, 30018, "light"], [30021, 30020, "dark"], [30023, 30022, "water"], [30025, 30024, "light"]],
   [[30027, 30026, "wind"], [30029, 30028, "wind"], [30031, 30030, "fire"], [30033, 30032, "water"], [30035, 30034, "fire"]],
 ];
-const potIcon = id => `img/items/IP${id}.webp`;
+const isEvo = id => id > 31000 && id < 31050;
+const potIcon = id => isEvo(id) ? `img/IP${id}.webp` : `img/items/IP${id}.webp`;
 const potName = id => gameName(GAME_ITEMS[id]?.name) || "";
 // what the player has of each material, each counted with what it could be crafted into on its own (materials two
 // recipes share count for both): Lv2 and Lv3 with the lower levels, Lv4 and Lv5 with their recipes
@@ -75,17 +81,32 @@ function resBar(v, r) {
   return `<div class="resfill" data-pct="${p}" role="img" aria-label="${p}" tabindex="0"><div class="resbar"><i style="width:${(part * 100).toFixed(1)}%; background-size:${part > 0 ? (100 / part).toFixed(1) : 100}% 100%; background-image:linear-gradient(90deg, ${RAR_GRAD[r]})"></i></div><span class="resx">${full ? "x" + full : ""}</span><span class="resbub">${p}</span></div>`;
 }
 
-// the potential card: a box per material for what the player has, and next to it, in green, the total with what the
-// materials below it could make (its recipe on hover). Lv1 to Lv3 by element; each Lv4 on a row with the Lv5
-// it goes into.
+// the icon, with its recipe in a bubble (icons and counts) shown on hover or tap, like the discipline bars
+const matImg = (id, right) => { const r = potParts(id), name = esc(potName(id));
+  const bub = r.length ? `<span class="resbub${right ? " r" : ""}">${r.map(([x, n]) => `<span class="potpart"><img src="${potIcon(x)}" alt="${esc(potName(x))}">×${n}</span>`).join("")}</span>` : "";
+  return `<span class="potico${r.length ? " has" : ""}"${r.length ? ` data-pot="${id}" tabindex="0" role="button" aria-label="${name}: ${esc(tx("res.pot.craft", { r: potRecipe(id) }))}"` : ""}><img src="${potIcon(id)}" alt="${name}" title="${name}">${bub}</span>`; };
+
+// a material of one element: the icon and, in the element's colour, the total above its box
+const matCell = (id, key, val, e, right) => `<div class="potc elc" style="--ec:${EL_COL[e]}"><span class="eltop">${matImg(id, right)}<span class="potplus" id="resPq${id}"></span></span>${spin(resNum(key, val, 'data-slow="5"'))}</div>`;
+
+// the evolution card: a box per material for what the player has, with the total the tiers below could bring it to
+function evoCard(o) {
+  return `<section class="evcard"><h3>${tx("res.h.evo")}</h3>
+      <table class="putable evtable restable pottable" id="resEvo">
+        <thead><tr>${[1, 2, 3, 4].map(n => `<th>${tx("res.tier", { n })}</th>`).join("")}</tr></thead>
+        <tbody>${ELEMENTS.map((e, i) => `<tr>${o.evo[e].map((_, k) => `<td>${matCell(evoId(i, k), `evo.${e}.${k}`, o.evo[e][k], e, k > 1)}</td>`).join("")}</tr>`).join("")}</tbody>
+      </table>
+      <p class="muted evnote">${tx("res.pot.note")}</p>
+    </section>`;
+}
+
+// the potential card: Lv1 to Lv3 by element, like the evolution card; then each Lv4 on a row with the Lv5 it goes
+// into, with the total next to the box. These have no element in the game: both take the colour of the line whose
+// Lv2 the Lv4 is made from.
 function potCard(o) {
-  // the icon, with its recipe in a bubble (icons and counts) shown on hover or tap, like the discipline bars
-  const img = (id, right) => { const r = potParts(id), name = esc(potName(id));
-    const bub = r.length ? `<span class="resbub${right ? " r" : ""}">${r.map(([x, n]) => `<span class="potpart"><img src="${potIcon(x)}" alt="${esc(potName(x))}">×${n}</span>`).join("")}</span>` : "";
-    return `<span class="potico${r.length ? " has" : ""}"${r.length ? ` data-pot="${id}" tabindex="0" role="button" aria-label="${name}: ${esc(tx("res.pot.craft", { r: potRecipe(id) }))}"` : ""}><img src="${potIcon(id)}" alt="${name}" title="${name}">${bub}</span>`; };
-  const cell = (id, iconAbove, right) => `<div class="potc${iconAbove ? " up" : ""}">${img(id, right)}<span class="potin">${spin(resNum("pot." + id, o.pot[id], 'data-slow="5"'))}<span class="potplus" id="resPq${id}"></span></span></div>`;
-  const lines = POT_ORDER.map(e => `<tr>${POT_LINE[e].map((id, k) => `<td>${cell(id, true, k === 2)}</td>`).join("")}</tr>`).join("");
-  const chains = k => POT_ADV[k].map((r, i) => `<tr><td>${cell(r[0])}</td><td class="potarrow">→</td><td>${cell(POT_ADV[k + 2][i][0])}</td></tr>`).join("");
+  const cell = (id, e) => `<div class="potc" style="--ec:${EL_COL[e]}">${matImg(id)}<span class="potin">${spin(resNum("pot." + id, o.pot[id], 'data-slow="5"'))}<span class="potplus" id="resPq${id}"></span></span></div>`;
+  const lines = POT_ORDER.map(e => `<tr>${POT_LINE[e].map((id, k) => `<td>${matCell(id, "pot." + id, o.pot[id], e, k === 2)}</td>`).join("")}</tr>`).join("");
+  const chains = k => POT_ADV[k].map((r, i) => `<tr><td>${cell(r[0], r[1][0])}</td><td class="potarrow">→</td><td>${cell(POT_ADV[k + 2][i][0], r[1][0])}</td></tr>`).join("");
   return `<section class="evcard"><h3>${tx("res.h.pot")}</h3>
       <table class="putable evtable restable pottable" id="resPot">
         <thead><tr>${[1, 2, 3].map(n => `<th>${tx("res.tier", { n })}</th>`).join("")}</tr></thead>
@@ -97,8 +118,9 @@ function potCard(o) {
       <p class="muted evnote">${tx("res.pot.note")}</p>
     </section>`;
 }
-// a material's recipe: [[ingredient id, count], ...] (none for Tier 1), and in words for the green count's tooltip
+// a material's recipe: [[ingredient id, count], ...] (none for Tier 1), and in words for the icon's label
 function potParts(id) {
+  if (isEvo(id)) { const k = id % 10; return k > 1 ? [[id - 1, EVO_COST[k - 2]]] : []; }
   for (const e of ELEMENTS) { const [a, b, c] = POT_LINE[e]; if (id === b) return [[a, 6]]; if (id === c) return [[b, 3]]; }
   for (const r of POT_ADV.slice(0, 2).flat()) if (r[0] === id) return [[POT_LINE[r[1][0]][1], 4], [POT_LINE[r[2][0]][0], 4]];
   for (const r of POT_ADV.slice(2).flat()) if (r[0] === id) return [[r[1], 2], [POT_LINE[r[2]][1], 3]];
@@ -109,17 +131,9 @@ const potRecipe = id => potParts(id).map(([x, n]) => `${n} ${potName(x) || "#" +
 function resRender() {
   const box = $("resOut"); if (!box || state.view !== "res") return;
   const o = resOpt();
-  const evoRows = ELEMENTS.map((e, i) => `<tr><th class="l"><img src="${elIcon(i)}" alt="${tx("el." + e)}" title="${tx("el." + e)}" class="resel"> <span class="resname">${tx("el." + e)}</span></th>
-    ${o.evo[e].map((v, k) => `<td><label class="resitem">${spin(resNum(`evo.${e}.${k}`, v, 'data-slow="5"'))}<img src="${evoIcon(i, k)}" alt=""></label></td>`).join("")}
-    ${[3, 4].map(n => `<td class="restot"><span class="resitem"><span id="resE${n}${e}"></span><img src="${evoIcon(i, n - 1)}" alt=""></span></td>`).join("")}</tr>`).join("");
   const discIn = DISC_EXP.map((x, k) => `<label class="resdisc" style="--rc:${DISC_COL[k]}">${spin(resNum(`disc.${k}`, o.disc[k]))}<span class="resexp">+${dec(x, 0)}</span></label>`).join("");
   box.innerHTML = `<div class="evgrid">
-    <section class="evcard"><h3>${tx("res.h.evo")}</h3>
-      <table class="putable evtable restable" id="resEvo">
-        <thead><tr><th></th>${[1, 2, 3, 4].map(n => `<th>${tx("res.tier", { n })}</th>`).join("")}<th>${tx("res.tot", { n: 3 })}</th><th>${tx("res.tot", { n: 4 })}</th></tr></thead>
-        <tbody>${evoRows}</tbody>
-      </table>
-    </section>
+    ${evoCard(o)}
     <section class="evcard"><h3>${tx("res.h.disc")}</h3>
       <div class="resdiscs">${discIn}</div>
       <div class="muted" id="resExp" style="margin-top:8px"></div>
@@ -135,13 +149,10 @@ function resRender() {
 function resResults() {
   if (!$("resExp")) return;
   const o = resOpt();
-  for (const e of ELEMENTS) { $("resE3" + e).textContent = dec(Math.floor(evo3(o.evo[e]) + 1e-9), 0); $("resE4" + e).textContent = dec(Math.floor(evo4(o.evo[e]) + 1e-9), 0); }   // whole materials only
-  const eq = potEq(o.pot);
-  for (const [id, n] of Object.entries(eq)) {   // what the player has plus what crafting adds, shown when it adds any
-    const el = $("resPq" + id); if (!el) continue;
-    const all = n > (+o.pot[id] || 0) ? n : 0;
-    el.textContent = all ? dec(all, 0) : "";
-  }
+  // what the player has plus what crafting adds, shown when it adds any
+  const total = (id, n, have) => { const el = $("resPq" + id); if (el) el.textContent = n > have ? dec(n, 0) : ""; };
+  ELEMENTS.forEach((e, i) => evoEq(o.evo[e]).forEach((n, k) => total(evoId(i, k), n, o.evo[e][k])));
+  for (const [id, n] of Object.entries(potEq(o.pot))) total(id, n, +o.pot[id] || 0);
   const exp = o.disc.reduce((a, n, k) => a + n * DISC_EXP[k], 0);
   $("resExp").textContent = tx("res.totalExp", { n: dec(exp, 0) });
   $("resDisc").innerHTML = `<thead><tr><th></th>${[1, 2, 3].map(n => `<th>${tx("res.room", { n })}</th>`).join("")}<th>${tx("res.all")}</th></tr></thead><tbody>`
@@ -158,7 +169,7 @@ document.addEventListener("input", e => {
   save(); resResults();
 });
 
-// a tap on a potential material's icon or its green count shows the recipe bubble until the next tap (again on it hides it)
+// a tap on an evolution or potential material's icon or its total shows the recipe bubble until the next tap (again on it hides it)
 document.addEventListener("click", e => {
   const plus = e.target.closest?.(".potplus"), t = plus ? plus.closest(".potc")?.querySelector(".potico.has") : e.target.closest?.(".potico.has");
   for (const o of document.querySelectorAll(".potico.show")) if (o !== t) o.classList.remove("show");
