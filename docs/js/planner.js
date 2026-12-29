@@ -381,20 +381,22 @@ function plRender() {
   }
 
   const teamLink = t => `${BASE}/comp/?id=${t.d.id}&bond=${t.bonds}`;
-  const teamHtml = t => `<div class="team">${t.ids.map(id => plMini(id, { need: !target.has(id) })).join("")}<span class="dmg">${fmtDmg(t.dmg)}</span> <a href="${teamLink(t)}" target="_blank">↗</a></div>`;
-  const groupHtml = g => `<div class="grp">${g.teams.slice().sort((a, b) => b.dmg - a.dmg).map(teamHtml).join("")}${k > 1 ? `<div class="sum">${tx("up.total", { d: fmtDmg(g.sum) })}</div>` : ""}</div>`;
+  const missing = id => !target.has(id);   // outlined characters
+  const teamHtml = (t, need) => `<div class="team">${t.ids.map(id => plMini(id, { need: need(id) })).join("")}<span class="dmg">${fmtDmg(t.dmg)}</span> <a href="${teamLink(t)}" target="_blank">↗</a></div>`;
+  const groupHtml = (g, need = missing) => `<div class="grp">${g.teams.slice().sort((a, b) => b.dmg - a.dmg).map(t => teamHtml(t, need)).join("")}${k > 1 ? `<div class="sum">${tx("up.total", { d: fmtDmg(g.sum) })}</div>` : ""}</div>`;
   const one = k === 1, poolL = esc(nameLabel(P.pool)), targetL = esc(nameLabel(P.target));
   const deckInfo = ds ? `<p class="muted" style="margin:4px 0">
       ${tx("up.sets", { n: (ds.total || 0).toLocaleString() + (ds.capped ? "+" : ""), k, b: ds.upTo })}
       ${ds.autoLowered ? tx("up.lowered", { n: ds.autoLowered }) : ""}
       ${ds.combos.length < ds.total ? tx("up.kept", { n: ds.combos.length.toLocaleString() }) : ""}
       ${ds.curCalc >= 0 ? ` <button id="plLower" style="font-size:11px;padding:1px 8px">−1B</button>` : ""}</p>` : "";
-  const best = groups[0];
+  const best = groups[0], canPath = best && best.teams.some(t => t.ids.some(missing));
   out.innerHTML = `
     ${stale ? `<p style="color:var(--accent)">${tx("up.stale", { pool: poolL })}</p>` : ""}
     <p class="muted" style="margin:8px 0">${tx("up.info", { n: teams.length.toLocaleString(), pool: poolL, hp: P.hp, target: targetL })}</p>
     ${deckInfo}
-    ${best ? `<div class="plrow"><span class="n">#1</span><span class="who"><b>${one ? tx("up.best1") : tx("up.bestK", { k })}</b></span>${groupHtml(best)}<span></span></div>` : `<p class="muted">${one ? tx("up.none1") : tx("up.noneK", { k })}</p>`}
+    ${best ? `<div class="plrow"><span class="n">#1</span><span class="who"><b>${one ? tx("up.best1") : tx("up.bestK", { k })}</b>${canPath ? `<button id="plPath" class="${upPathOn ? "on" : ""}" aria-expanded="${upPathOn}">${tx("up.path")}</button>` : ""}</span>${groupHtml(best)}<span></span></div>
+      ${canPath && upPathOn ? upPathHtml(best, teams, target, k, targetL, groupHtml) : ""}` : `<p class="muted">${one ? tx("up.none1") : tx("up.noneK", { k })}</p>`}
     <h4 style="margin:12px 0 4px">${tx("up.next", { target: targetL })}</h4>
     ${rows.length ? rows.map((r, i) => `
       <div class="plrow">
@@ -405,6 +407,8 @@ function plRender() {
         ${groupHtml(r.g)}
         <span></span>
       </div>`).join("") : `<p class="muted">${one ? tx("up.allIn1", { target: targetL }) : tx("up.allInK", { k, target: targetL })}</p>`}`;
+  if (canPath) $("plPath").onclick = () => { upPathOn = !upPathOn; plRender(); };
+  if ($("plLazy")) $("plLazy").onchange = e => { upPathLazy = e.target.checked; plRender(); };
   const lower = $("plLower");
   if (lower) lower.onclick = () => { getDecks(true); plRender(); };
 }

@@ -180,6 +180,13 @@ html.playeropen { overflow: hidden; }
 .plrow .n { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .plrow .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .plrow .who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#plPath { font-size: 11px; padding: 2px 8px; } #plPath.on { border-color: var(--accent); color: var(--accent); }
+.plrow .who:has(#plPath) { flex-wrap: wrap; }
+.uppath { margin: 4px 0 10px 12px; padding: 4px 0 4px 8px; border-left: 2px solid var(--accent); }
+.uppath > p { margin: 2px 4px 6px; }
+.uplazy { display: flex; gap: 6px; align-items: flex-start; margin: 0 4px 6px; font-size: 13px; cursor: pointer; }
+.upadd { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.upgain { color: var(--accent); font-weight: 700; font-size: 13px; }
 .plrow .meta { font-size: 12px; color: var(--muted); }
 .team { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .mini { position: relative; width: 44px; height: 44px; border-radius: 6px; overflow: hidden; border: 2px solid var(--line); background: #000; flex: none; }
