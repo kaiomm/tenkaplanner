@@ -246,6 +246,7 @@ const evDef = e => ({
   cur: "", potions: 0, got: [], seeded: false, bonus: 0, goalP: null, potExtra: null,
   stock: {}, wallet: {},   // shop: stock left per "currency:row" as the player edits it; currency the player has, per currency
                            // (a comeback's own currency, evCurId, is estimated like the points: wallet is what was typed at curT)
+  paid: {},                // what the Bought button took off that currency, per "currency:row" (evShopMove)
   curOk: false,            // comebacks: set once what was saved before that estimate existed was put right (evTick)
   targets: [],             // the shop items ("currency:row") the player wants, first is most wanted: the Targets card plans them
   mats: {},                // stage materials the player wants, per item id: the Stage materials card plans their runs
@@ -655,6 +656,27 @@ function matIds(e) {
   return out;
 }
 const shopLeft = (inp, c, i, r) => { const v = inp.stock[c + ":" + i]; return v === undefined || v === "" ? r[4] : Math.max(0, Math.min(+v || 0, r[4])); };
+// The stock left of a shop item set to v: by the Bought button (buy), which takes its price off the currency the player
+// has, or by hand, which gives that back when it undoes those purchases, and takes it again when lowered once more.
+// Lowering by hand on its own takes nothing: that sets up what was bought before. inp.paid keeps the amounts taken as
+// text ("100,100", one per purchase), as sync would merge a list like a set; typing the currency starts it over.
+function evShopMove(ev, inp, key, v, buy) {
+  const [c, i] = key.split(":").map(Number), row = (ev.shop || []).find(t => t.currency === c)?.items[i], stock = { ...inp.stock, [key]: v };
+  const own = c === evCurId(ev), have = own ? (evTyped(ev, inp) != null ? evEstimate(ev, inp) : "") : inp.wallet[c];
+  // nothing typed: there's nothing to change (a comeback's own estimate already takes off what was bought)
+  if (!row || have === "" || have == null) return evSave(null, { stock });
+  const took = (inp.paid?.[key] || "").split(",").filter(Boolean).map(Number), n = took.length;
+  const undone = x => Math.max(0, n - (row[4] - shopLeft({ stock: x }, c, i, row)));   // purchases given back, the last ones first
+  const was = undone(inp.stock), now = undone(stock);
+  let w = +have || 0;
+  const take = k => { took[k] = Math.min(w, row[3]); w -= took[k]; };
+  for (let k = was; k < now; k++) w += took[n - 1 - k];
+  for (let k = was; k > now; k--) take(n - k);
+  if (buy && !was) take(n);
+  if (now === was && !buy) return evSave(null, { stock });
+  evSave(null, { stock, wallet: { ...inp.wallet, [c]: w }, paid: { ...(inp.paid || {}), [key]: took.join(",") }, ...(own ? { curT: Date.now(), bonus: 0, early: 0 } : {}) });
+  for (const x of document.querySelectorAll(`#evOut [data-evwallet="${c}"]`)) x.value = w;
+}
 function itemsPlan(e, inp) {
   const tabs = e.shop || [];
   const targets = (inp.targets || []).map(key => {
@@ -1537,9 +1559,8 @@ function targetsHtml(e, r) {
     const p = j === last ? r.items : itemsPlan(e, { ...r.inp, targets: keys.slice(0, j + 1) });
     const own = p.noDrop.includes(t.c) || (p.curs[t.c]?.via && p.noDrop.includes(p.curs[t.c].via.from));
     const n = Math.max(0, Math.ceil((p.energy - r.free) / REFILL_E - 1e-9));
-    const st = !t.left ? `<span class="gain">${tx("ev.tgt.paid")}</span>`   // all bought: the ones above don't matter
+    const st = !t.left ? `<span class="gain">${tx("ev.tgt.sold")}</span>`   // all bought: the ones above don't matter
       : own ? `<span class="evwarn">${tx("ev.tgt.noFarm")}</span>`
-      : !p.energy && (p.curs[t.c]?.get || 0) === 0 ? `<span class="gain">${tx("ev.tgt.paid")}</span>`
       : !n ? `<span class="gain">${tx("ev.ms.free")}</span>` : tx("ev.ms.refills", { n: nf(n), d: nf(n * REFILL_D), dico: demoIco() });
     return `<tr${t.left ? "" : ` class="evtgtdone"`}><td class="evmvs">${btn(`data-evmove="${t.key}|-1"`, "ev.tgt.up", "▲", j === 0)}${btn(`data-evmove="${t.key}|1"`, "ev.tgt.down", "▼", j === last)}</td>
       <td class="l"><span class="evrew">${rewardHtml([0, t.r[0], t.r[1], t.r[2]])}</span><div class="muted evsub">${tx("ev.th.stock")} ${nf(t.left)} · <span class="evprice">${nf(t.r[3] * t.left)}${ico(t.c)}</span></div></td>
@@ -1625,12 +1646,13 @@ document.addEventListener("input", e => {
     if (k === "stock") {
       const [c, i] = d.evstock.split(":").map(Number), row = (ev.shop || []).find(t => t.currency === c)?.items[i];
       const was = row ? shopLeft(inp, c, i, [...row, c, i]) : 0;
-      evSave(null, { stock: { ...inp.stock, [d.evstock]: v } });
+      evShopMove(ev, inp, d.evstock, v);
       if (v !== "") evCharShop(ev, c, i, was, +v);   // a character bought: add them, or raise their bond
     }
     else {
       // a comeback's own currency is typed like the points: the estimate goes on from here
-      evSave(null, { wallet: { ...inp.wallet, [d.evwallet]: v }, ...(+d.evwallet === evCurId(ev) ? { curT: Date.now(), bonus: 0, early: 0 } : {}) });
+      const paid = Object.fromEntries(Object.entries(inp.paid || {}).filter(([key]) => !key.startsWith(d.evwallet + ":")));   // counted in what was typed
+      evSave(null, { wallet: { ...inp.wallet, [d.evwallet]: v }, paid, ...(+d.evwallet === evCurId(ev) ? { curT: Date.now(), bonus: 0, early: 0 } : {}) });
       for (const x of document.querySelectorAll(`#evOut [data-evwallet="${d.evwallet}"]`)) if (x !== e.target) x.value = v;   // the shop's and the Targets card's
     }
     return evResults();   // the Items card's plan
@@ -1743,11 +1765,8 @@ document.addEventListener("click", e => {
     const key = b.dataset.evbuy, [c, i] = key.split(":").map(Number), row = (ev.shop || []).find(t => t.currency === c)?.items[i];
     if (!row) return;
     const was = shopLeft(inp, c, i, row); if (!was) return;
-    // a comeback's own currency: off the estimate, which goes on from now (when nothing was typed, it already takes off what was bought)
-    const own = c === evCurId(ev) && evTyped(ev, inp) != null, w = own ? evEstimate(ev, inp) : inp.wallet[c], wallet = w === "" || w == null ? w : Math.max(0, +w - row[3]);
-    evSave(null, { stock: { ...inp.stock, [key]: was - 1 }, wallet: { ...inp.wallet, [c]: wallet }, ...(own ? { curT: Date.now(), bonus: 0, early: 0 } : {}) });
+    evShopMove(ev, inp, key, was - 1, true);
     for (const x of document.querySelectorAll(`#evOut [data-evstock="${key}"]`)) x.value = was - 1;
-    for (const x of document.querySelectorAll(`#evOut [data-evwallet="${c}"]`)) x.value = wallet ?? "";
     evCharShop(ev, c, i, was, was - 1);   // a character: add them, or raise their bond
     return evResults();
   }
