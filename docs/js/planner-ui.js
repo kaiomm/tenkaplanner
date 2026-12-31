@@ -31,11 +31,19 @@ function setView(v) {
 }
 $("tabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b) setView(b.dataset.view); };
 $("puN").onchange = e => { state.pulls = { ...(state.pulls || {}), n: +e.target.value }; save(); puRender(); };
-// generic contracts in storage: only the cost estimates depend on them
+// generic contracts in storage: only the cost estimates depend on them. Ten single ones become a 10-summon one once the
+// player is done with the box (typing over, arrow let go), not while the number is still changing.
 for (const [id, key] of [["puC1", "c1"], ["puC10", "c10"]]) $(id).oninput = e => {
   state.pulls = { ...(state.pulls || {}), [key]: Math.min(9999, Math.max(0, Math.floor(+e.target.value) || 0)),
     typedT: { ...(state.pulls?.typedT || {}), [key]: Date.now() } }; save(); puRender();   // typedT: when, for sync (evMergeFix)
 };
+function puExchange() {
+  if (!((state.pulls?.c1 || 0) >= 10)) return;
+  state.pulls = { ...state.pulls, ...ticketSplit(ticketSum(state.pulls)) }; save();
+  $("puC1").value = state.pulls.c1 || ""; $("puC10").value = state.pulls.c10 || "";
+}
+$("puC1").addEventListener("change", puExchange);
+for (const t of ["pointerup", "pointercancel"]) $("puC1").closest(".evspin").querySelector(".evarrows").addEventListener(t, () => setTimeout(puExchange));
 $("plRun").onclick = () => (state.planner.mode === "pull" ? puRun() : plRun());
 for (const id of ["plPool", "plTarget", "plHp", "plDecks"]) $(id).onchange = () => {
   state.planner = { ...state.planner, pool: $("plPool").value, target: $("plTarget").value, hp: +$("plHp").value, decks: +$("plDecks").value };

@@ -57,10 +57,12 @@ function loginGifts(r, inv) {
   }
   return g;
 }
+// Ten single contracts are exchanged for a 10-summon one, so the stock is counted in summons and split again.
+const ticketSum = s => (+s?.c1 || 0) + 10 * (+s?.c10 || 0);
+const ticketSplit = n => { n = Math.max(0, n); return { c1: n % 10, c10: Math.min(9999, Math.floor(n / 10)) }; };
 const ticketsAdd = g => {
   if (!g.c1 && !g.c10) return;
-  const s = state.pulls || {}, add = k => Math.max(0, Math.min(9999, (+s[k] || 0) + g[k]));
-  state.pulls = { ...s, c1: add("c1"), c10: add("c10") };
+  state.pulls = { ...(state.pulls || {}), ...ticketSplit(ticketSum(state.pulls) + ticketSum(g)) };
 };
 // A day checked or unchecked in the Login rewards popup. Unchecked: that day and the ones after it were missed.
 // Checked: the days up to it were made up for. Each board is on its own: the others don't change.
@@ -86,8 +88,10 @@ function loginMove(o, b, m) {
   const all = loginItems(b, Math.min(c, to), Math.max(c, to));
   if (to < c) {
     const owe = (k, n) => { if (n > 0) owed[k] = (owed[k] || 0) + n; };
-    const tk = loginItems(b, Math.max(to, +rec.t || 0), c), s = state.pulls || {}, took = {};
-    for (const k of ["c1", "c10"]) { took[k] = -Math.min(tk[k], +s[k] || 0); owe(k, all[k] + took[k]); }
+    const tk = loginItems(b, Math.max(to, +rec.t || 0), c), s = ticketSplit(ticketSum(state.pulls)), took = {};
+    took.c10 = -Math.min(tk.c10, s.c10);
+    took.c1 = -Math.min(tk.c1, ticketSum(s) + 10 * took.c10);   // also out of the ones exchanged for a 10-summon contract
+    for (const k of ["c1", "c10"]) owe(k, all[k] + took[k]);
     ticketsAdd(took);
     if (inv.autoUse) for (const e of using) {   // used on every event running when they arrived, so off their points
       const before = b.n - rec.m - resetsIn(fromOf(e) - 1, lastReset()).length;   // the days that came before it
@@ -498,8 +502,16 @@ function evMergeFix(b, l, r, out) {
   const usedAt = k => x => +x.inv.potC?.[k] || 0;
   for (const k of sizes) oi[k] = merge(x => +x.inv[k] || 0, x => +x.inv.potT?.[k] || 0, usedAt(k), (z, y, late) => handed(z, y)
     .reduce((t, g) => t + ((g.by === "claim" ? late : !z.inv.autoUse && (late || !g.moved)) ? g.sign * (g.q[k] || 0) : 0), 0));
-  for (const k of tickets) if (out.pulls && (L.pulls[k] != null || R.pulls[k] != null)) out.pulls[k] = Math.min(9999, merge(x => +x.pulls[k] || 0, x => +x.pulls.typedT?.[k] || 0, usedAt(k),
-    (z, y, late) => handed(z, y).reduce((t, g) => t + (late || !g.moved ? g.sign * (g.q[k] || 0) : 0), 0)));
+  // both contracts together, in summons: either device may have exchanged ten single ones
+  if (out.pulls && tickets.some(k => L.pulls[k] != null || R.pulls[k] != null)) {
+    const at = (x, k) => +x.pulls.typedT?.[k] || 0, typedAt = x => Math.max(at(x, "c1"), at(x, "c10")), val = x => ticketSum(x.pulls);
+    const gift = (z, y, late) => handed(z, y).reduce((t, g) => t + (late || !g.moved ? g.sign * ticketSum(g.q) : 0), 0);
+    let n = merge(val, typedAt, x => Math.max(...tickets.map(k => usedAt(k)(x))), gift);
+    // one kind typed on each device: the earlier one's change counts too
+    const kinds = x => tickets.filter(k => at(x, k) > at(B, k)), kl = kinds(L), kr = kinds(R);
+    if (synced && kl.length && kr.length && !kl.some(k => kr.includes(k))) { const y = typedAt(L) >= typedAt(R) ? R : L; n += val(y) - val(B) - gift(y, B, true); }
+    Object.assign(out.pulls, ticketSplit(n));
+  }
   const latest = (a, c) => { const m = {}; for (const x of [a, c]) for (const k in x || {}) m[k] = Math.max(m[k] || 0, +x[k] || 0); return m; };
   for (const f of ["potT", "potC"]) if (L.inv[f] || R.inv[f]) oi[f] = latest(L.inv[f], R.inv[f]);
   if (out.pulls && (L.pulls.typedT || R.pulls.typedT)) out.pulls.typedT = latest(L.pulls.typedT, R.pulls.typedT);
@@ -1525,7 +1537,8 @@ function targetsHtml(e, r) {
     const p = j === last ? r.items : itemsPlan(e, { ...r.inp, targets: keys.slice(0, j + 1) });
     const own = p.noDrop.includes(t.c) || (p.curs[t.c]?.via && p.noDrop.includes(p.curs[t.c].via.from));
     const n = Math.max(0, Math.ceil((p.energy - r.free) / REFILL_E - 1e-9));
-    const st = own ? `<span class="evwarn">${tx("ev.tgt.noFarm")}</span>`
+    const st = !t.left ? `<span class="gain">${tx("ev.tgt.paid")}</span>`   // all bought: the ones above don't matter
+      : own ? `<span class="evwarn">${tx("ev.tgt.noFarm")}</span>`
       : !p.energy && (p.curs[t.c]?.get || 0) === 0 ? `<span class="gain">${tx("ev.tgt.paid")}</span>`
       : !n ? `<span class="gain">${tx("ev.ms.free")}</span>` : tx("ev.ms.refills", { n: nf(n), d: nf(n * REFILL_D), dico: demoIco() });
     return `<tr${t.left ? "" : ` class="evtgtdone"`}><td class="evmvs">${btn(`data-evmove="${t.key}|-1"`, "ev.tgt.up", "▲", j === 0)}${btn(`data-evmove="${t.key}|1"`, "ev.tgt.down", "▼", j === last)}</td>

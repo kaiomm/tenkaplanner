@@ -188,6 +188,7 @@ function puPickRender() {
   if (evCache) evTick();
   else evLoad()?.then(() => { if (evCache && state.view === "pull") { puPickRender(); puRender(); } });
   $("puN").value = String(pullN());
+  if (document.activeElement !== $("puC1")) puExchange();
   const stock = pullStock(); $("puC1").value = stock.one || ""; $("puC10").value = stock.ten || "";
   const ids = pullIds(), custom = !!(state.pulls && state.pulls.ids);
   const opts = chars.filter(c => !ids.includes(c.id)).map(c => `<option value="${esc(nameOf(c))}">${esc(fullNameOf(c))}</option>`).join("");
