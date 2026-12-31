@@ -657,24 +657,29 @@ function matIds(e) {
 }
 const shopLeft = (inp, c, i, r) => { const v = inp.stock[c + ":" + i]; return v === undefined || v === "" ? r[4] : Math.max(0, Math.min(+v || 0, r[4])); };
 // The stock left of a shop item set to v: by the Bought button (buy), which takes its price off the currency the player
-// has, or by hand, which gives that back when it undoes those purchases, and takes it again when lowered once more.
-// Lowering by hand on its own takes nothing: that sets up what was bought before. inp.paid keeps the amounts taken as
-// text ("100,100", one per purchase), as sync would merge a list like a set; typing the currency starts it over.
+// has, or by hand: raising it gives those purchases back, the latest first, and lowering it once more takes them again.
+// Lowering by hand on its own takes nothing: that sets up what was bought before. inp.paid keeps the stock the last
+// purchase left and the amounts taken, one per purchase, as text ("7|100,100"), as sync would merge a list like a set;
+// typing the currency starts it over.
 function evShopMove(ev, inp, key, v, buy) {
   const [c, i] = key.split(":").map(Number), row = (ev.shop || []).find(t => t.currency === c)?.items[i], stock = { ...inp.stock, [key]: v };
   const own = c === evCurId(ev), have = own ? (evTyped(ev, inp) != null ? evEstimate(ev, inp) : "") : inp.wallet[c];
   // nothing typed: there's nothing to change (a comeback's own estimate already takes off what was bought)
   if (!row || have === "" || have == null) return evSave(null, { stock });
-  const took = (inp.paid?.[key] || "").split(",").filter(Boolean).map(Number), n = took.length;
-  const undone = x => Math.max(0, n - (row[4] - shopLeft({ stock: x }, c, i, row)));   // purchases given back, the last ones first
-  const was = undone(inp.stock), now = undone(stock);
+  const left = shopLeft(inp, c, i, row), to = shopLeft({ stock }, c, i, row), rec = (inp.paid?.[key] || "").split("|");
+  let took = rec.pop().split(",").filter(Boolean).map(Number);
+  const n = took.length;
+  let low = rec.length ? +rec[0] : Math.min(left, row[4] - n);   // kept without the stock at first
+  const undone = x => Math.max(0, Math.min(n, x - low)), was = undone(left), now = undone(to);
+  if (now === was && !buy) return evSave(null, { stock });
   let w = +have || 0;
   const take = k => { took[k] = Math.min(w, row[3]); w -= took[k]; };
-  for (let k = was; k < now; k++) w += took[n - 1 - k];
-  for (let k = was; k > now; k--) take(n - k);
-  if (buy && !was) take(n);
-  if (now === was && !buy) return evSave(null, { stock });
-  evSave(null, { stock, wallet: { ...inp.wallet, [c]: w }, paid: { ...(inp.paid || {}), [key]: took.join(",") }, ...(own ? { curT: Date.now(), bonus: 0, early: 0 } : {}) });
+  if (buy) { took = took.slice(0, n - was); take(n - was); low = to; }   // the ones given back are over
+  else {
+    for (let k = was; k < now; k++) w += took[n - 1 - k];
+    for (let k = was; k > now; k--) take(n - k);
+  }
+  evSave(null, { stock, wallet: { ...inp.wallet, [c]: w }, paid: { ...(inp.paid || {}), [key]: low + "|" + took.join(",") }, ...(own ? { curT: Date.now(), bonus: 0, early: 0 } : {}) });
   for (const x of document.querySelectorAll(`#evOut [data-evwallet="${c}"]`)) x.value = w;
 }
 function itemsPlan(e, inp) {
