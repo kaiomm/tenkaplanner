@@ -1503,18 +1503,15 @@ function evResults() {
   $("evSum").innerHTML = sum.map(s => `<div>${s}</div>`).join("");
   evFitStages();
 }
-// On wider screens the Event stages and Mission rewards cards are as tall as the Energy card: their list scrolls
-// within that height, and a short list keeps the empty room at the card's bottom.
+// On wider screens the cards of a row are equally tall (style.css, .evfit). The ones with a long list (shop, missions,
+// stages) are at least as tall as the Energy card (--evh), and their list scrolls within the height.
 function evFitStages() {
   const en = document.querySelector('#evOut [data-pane="energy"]'); if (!en) return;
-  for (const card of document.querySelectorAll("#evOut :is(.evstages, .evmissions)")) {
-    const sc = card.querySelector(".evrewscroll"); if (!sc) continue;
-    sc.style.maxHeight = sc.style.height = "";
-    if (innerWidth <= 700) continue;   // phones show one card at a time
-    const rest = card.getBoundingClientRect().height - sc.getBoundingClientRect().height;
-    const h = Math.max(150, en.getBoundingClientRect().height - rest) + "px";
-    sc.style.maxHeight = h; if (card.matches(".evmissions")) sc.style.height = h;
-  }
+  en.style.alignSelf = "start";   // its own height, not its row's
+  const h = en.getBoundingClientRect().height;
+  en.style.alignSelf = "";
+  if (h) en.parentNode.style.setProperty("--evh", h + "px");
+  en.parentNode.classList.add("evfit");
 }
 addEventListener("resize", () => evFitStages());
 // the Items card: the targets and what they cost, the currency still to get, and the runs that get it

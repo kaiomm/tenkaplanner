@@ -2,6 +2,7 @@
   color-scheme: dark;
   --bg: #15171c; --panel: #1f222a; --panel2: #282c36; --line: #353a46;
   --text: #e6e8ee; --muted: #9aa0ad; --accent: #e8b04a;
+  --evw: 377px;   /* a planner card on computers: the 355px a 375px phone shows, plus its frame and padding */
   --s0: #5aa7ff; --s1: #57c785; --s2: #e8b04a; --s3: #e0679b; --s4: #a98bff; --s5: #4fd1c5;
 }
 * { box-sizing: border-box; }
@@ -241,7 +242,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
   .putable th, .putable td { padding: 5px 6px; }
   .putable tr:not([data-strdetail]):not([data-pudetail]) > :nth-child(2) { position: sticky; left: 0; z-index: 1; background: var(--panel); }
   /* an opened row's details stay on screen while the table is scrolled, one box per line */
-  .putable [data-pudetail] .pusets { position: sticky; left: 0; width: calc(100vw - 64px); grid-template-columns: 1fr; white-space: normal; }
+  .putable [data-pudetail] .pusets { position: sticky; left: 0; width: calc(100vw - 32px); grid-template-columns: 1fr; white-space: normal; }
   .putable [data-strdetail] > td { white-space: normal; }
 }
 .puapplied { border: 1px solid var(--accent); border-radius: 8px; padding: 8px; margin: 8px 0; }
@@ -263,8 +264,9 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 #evplan, #resplan { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 12px; }
 #evplan a { color: var(--accent); text-decoration: none; white-space: nowrap; }
 #evplan a:hover { text-decoration: underline; }
-.evbanners { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
-.evbanner { flex: 1 1 220px; max-width: 360px; padding: 0; border: 2px solid var(--line); border-radius: 8px; overflow: hidden;
+.evbanners { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--evw), 100%), 1fr)); gap: 12px; margin-top: 10px; }   /* full width on phones */
+@media (min-width: 701px) { .evbanners { grid-template-columns: repeat(auto-fill, var(--evw)); } }   /* lined up with the cards below */
+.evbanner { padding: 0; border: 2px solid var(--line); border-radius: 8px; overflow: hidden;
   background: var(--panel2); cursor: pointer; opacity: .55; transition: opacity .15s, border-color .15s; min-height: 48px; }
 .evbanner:hover { opacity: .85; }
 .evbanner.on { opacity: 1; border-color: var(--accent); }
@@ -322,14 +324,14 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(300px, calc((100% - 24px) / 3)), 1fr)); gap: 12px; align-items: start; }   /* up to 3 columns */
 .evcard { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .evcard h3 { margin: 0 0 8px; font-size: 15px; }
-.evfields { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px 10px; align-items: end; }
+.evfields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; align-items: end; }
 .evf { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
 .evf input { color: var(--text); }
 .evf > span { display: flex; align-items: center; gap: 4px; }
 .evpotrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: end; }
 .evevent { padding-bottom: 7px; }
 .evevent span { margin-right: 6px; font-size: 12px; color: var(--muted); }
-.evpots { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0 6px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.evpots { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 0; padding: 0 6px 6px; border: 1px solid var(--line); border-radius: 6px; }
 .evpot { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .evpot img { width: 32px; height: 32px; flex: none; display: block; }
 .evuse { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; }   /* a tap uses one potion */
@@ -362,9 +364,9 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
   #evplan .evgrid > section:only-child .evtable :is(th, td):first-child { width: 1%; white-space: nowrap; }   /* the reward column takes the room */
 }
 .evstarbtn { margin-left: 6px; }
-/* Every event card is as wide as on a phone (325px), on any screen: as many fit on a row as the page allows,
+/* Every event card is as wide inside as on a phone (--evw), on any screen: as many fit on a row as the page allows,
    so the cards are laid out once for all sizes. */
-@media (min-width: 701px) { #evplan .evgrid { grid-template-columns: repeat(auto-fill, 325px); } }
+@media (min-width: 701px) { #evplan .evgrid { grid-template-columns: repeat(auto-fill, var(--evw)); } }
 #evplan .evrewscroll .evtable { width: 100%; }
 #evplan .putable th, #evplan .putable td { padding: 5px 6px; }
 .evrewscroll { max-height: 380px; overflow-y: auto; margin-top: 8px; }
@@ -417,7 +419,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 #resDisc td { width: 22%; }
 #resDisc thead th:not(:first-child) { text-align: center; padding-right: 33px; }   /* centred over the bar, not the bar and its x count */
 .resbar { min-width: 40px; }
-.resdiscs { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.resdiscs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
 .resdisc { display: inline-flex; align-items: center; gap: 6px; }
 #resplan .resdisc input[type=number] { border: 2px solid var(--rc); border-radius: 999px; text-align: center; width: 64px; }
 .resexp { color: var(--rc); font-weight: 600; }
@@ -443,7 +445,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 /* resources: cards fill a phone's width, and are that width on wider screens */
 #resplan .evgrid { display: flex; flex-wrap: wrap; }
 #resplan .evcard { flex: 1 1 420px; min-width: 0; }
-@media (min-width: 701px) { #resplan .evcard { flex: 0 0 325px; } }   /* the phone width, like the event cards */
+@media (min-width: 701px) { #resplan .evcard { flex: 0 0 var(--evw); } }   /* the phone width, like the event cards */
 /* the Points card is as wide as its rewards table: its note wraps instead of widening it */
 .evpts .evnote { width: 0; min-width: 100%; box-sizing: border-box; }
 #evplan .evpts .evtable { width: 100%; }
@@ -461,6 +463,14 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 @media (min-width: 701px) {
   #evplan .evgrid > .evpts { align-self: stretch; display: flex; flex-direction: column; }
   #evplan .evpts .evrewscroll { flex: 1 1 0; min-height: 120px; max-height: none; }
+}
+/* the cards of a row are equally tall; the ones with a long list take the others' height and scroll it (evFitStages) */
+@media (min-width: 701px) {
+  #evplan .evfit > .evcard { align-self: stretch; }
+  #evplan .evfit > :is(.evshop, .evmissions, .evstages) { display: flex; flex-direction: column; min-height: var(--evh); }
+  #evplan .evfit > :is(.evshop, .evmissions, .evstages) > * { flex: none; }
+  #evplan .evfit > :is(.evshop, .evmissions, .evstages) > .evrewscroll { flex: 1 1 0; min-height: 120px; max-height: none; }
+  #evplan .evfit > .evshop > .evrewscroll { min-height: 0; max-height: max-content; }   /* no taller than its items, so the note follows them */
 }
 /* a number box's own arrows (spin in eventplan.js), stacked inside its right edge, in place of the browser's */
 .evspin { position: relative; display: inline-flex; width: max-content; align-self: flex-start; }
@@ -683,8 +693,9 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .elpickmenu button:hover, .elpickmenu button.on { background: var(--panel2); }
 .elpickmenu button.on { color: var(--accent); }
 /* pull planner: summon banner art row (click to add or remove its characters) and the cost cells */
-.pubanners { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.pubanner { flex: 0 1 170px; display: flex; flex-direction: column; padding: 0; border: 2px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel2); opacity: .55; cursor: pointer; }
+.pubanners { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px; margin-top: 10px; }   /* whole rows: two on phones */
+@media (min-width: 701px) { .pubanners { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } }
+.pubanner { min-width: 0; display: flex; flex-direction: column; padding: 0; border: 2px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel2); opacity: .55; cursor: pointer; }
 .pubanner:hover { opacity: .85; }
 .pubanner.on { opacity: 1; border-color: var(--accent); }
 .pubanner:disabled { cursor: default; opacity: .35; }
@@ -717,3 +728,23 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 .evbonstars { display: inline-flex; gap: 4px; margin-left: 6px; }
 #evplan .evbonstars button { padding: 2px 8px; font-size: 12px; }
 #evplan .evbonstars button.on { border-color: var(--accent); color: var(--accent); }
+
+/* phones: the planners fill the screen edge to edge, with no frames around them or their cards (the event planner's
+   section tabs show one card at a time anyway) */
+@media (max-width: 700px) {
+  body:not([data-view="harem"]) main { padding-top: 0; }
+  #planner, #evplan, #resplan { margin: 0 -14px 12px; border-width: 0 0 1px; border-radius: 0; }
+  .evsubtabs { margin: 10px -10px 0; padding: 6px 10px; }
+  .evcard { border: 0; border-radius: 0; padding: 0; }
+  #evplan .evgrid { margin-top: 10px; }
+  #resplan .evcard + .evcard { border-top: 1px solid var(--line); padding-top: 12px; }   /* no tabs there: a line between the cards */
+  .plrow { padding: 8px 0; }
+  .plrow > .team, .plrow > .grp { grid-column: 1 / -1; }   /* the teams take the number's column too */
+  .uppath { margin: 4px 0 10px -10px; }
+  .uppath > p, .uplazy { margin-left: 0; }
+  .plrow > .n:empty { display: none; } .plrow > .n:empty + .who { grid-column: 1 / -1; }   /* the "Now" row */
+  /* a team always stays on one line, its damage and link beside it: the portraits shrink when there's no room */
+  .team { flex-wrap: nowrap; }
+  .team .mini { flex: 0 1 44px; min-width: 0; height: auto; aspect-ratio: 1; }
+  .team .dmg { white-space: nowrap; }
+}
