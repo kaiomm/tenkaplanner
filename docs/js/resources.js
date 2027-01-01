@@ -197,16 +197,17 @@ document.addEventListener("keydown", e => {
 function resTabs(on) {
   RES_ORDER.forEach((k, i) => { const b = document.querySelector(`#resOut [data-res="${k}"]`); if (b) on ? b.tabIndex = i + 1 : b.removeAttribute("tabindex"); });
 }
-// A box's number is selected when it gets the focus, so typing replaces it. A click puts the cursor in the number
+// In every planner, a box's number is selected when it gets the focus, so typing replaces it. A click puts the cursor in the number
 // after that, so the click that brought the focus selects it again; one in a box that already had it is left alone.
-let resClick = null;
+let numClick = null;
+const isNum = x => x?.matches?.('input[type="number"]');
 document.addEventListener("focusin", e => {
-  const k = e.target.dataset?.res; if (!k) return;
-  resTabs(true); e.target.select();
+  if (e.target.dataset?.res) resTabs(true);
+  if (isNum(e.target)) e.target.select();
 });
 document.addEventListener("focusout", e => { if (e.target.dataset?.res && !e.relatedTarget?.dataset?.res) resTabs(false); });
-document.addEventListener("pointerdown", e => { resClick = e.target.dataset?.res && e.target !== document.activeElement ? e.target : null; });
-document.addEventListener("click", e => { if (resClick && e.target === resClick) resClick.select(); resClick = null; });
+document.addEventListener("pointerdown", e => { numClick = isNum(e.target) && e.target !== document.activeElement ? e.target : null; });
+document.addEventListener("click", e => { if (numClick && e.target === numClick) numClick.select(); numClick = null; });
 
 // the percentage bubble: shown while a bar is pressed; a short click or tap pins it (until the next one elsewhere, or
 // on the same bar again), a longer hold hides it when released
