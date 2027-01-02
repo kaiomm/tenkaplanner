@@ -419,8 +419,9 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 #resDisc td { width: 22%; }
 #resDisc thead th:not(:first-child) { text-align: center; padding-right: 33px; }   /* centred over the bar, not the bar and its x count */
 .resbar { min-width: 40px; }
-.resdiscs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
-.resdisc { display: inline-flex; align-items: center; gap: 6px; }
+.resdiscs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }   /* all four on a line, what each gives above its box */
+.resdisc { display: flex; flex-direction: column-reverse; align-items: center; gap: 3px; min-width: 0; }
+.resdisc .evspin { width: 100%; }
 #resplan .resdisc input[type=number] { border: 2px solid var(--rc); border-radius: 999px; text-align: center; width: 64px; }
 .resexp { color: var(--rc); font-weight: 600; }
 [id^="evRun"] { white-space: nowrap !important; }
@@ -490,7 +491,7 @@ body:not([data-view="harem"]) .tabs { margin-bottom: 0; }
 #evplan .evpot .evspin input[type=number] { width: 58px; padding-left: 4px; }
 #evplan .evshop .evspin input.evstock { width: calc(var(--d, 2) * 1ch + 30px); }
 #resplan .evspin input[type=number] { width: 78px; }
-#resplan .resdisc .evspin input[type=number] { width: 84px; }
+#resplan .resdisc .evspin input[type=number] { width: 100%; padding: 3px 26px 3px 6px; }
 @media all {
   #resplan .restable .evspin input[type=number] { width: 64px; }
 }
